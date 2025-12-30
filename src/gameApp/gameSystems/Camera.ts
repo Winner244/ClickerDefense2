@@ -114,12 +114,39 @@ export class Camera {
         return key.length === 1 ? key.toLowerCase() : key;
     }
 
+    private static normalizeCode(code: string): string | null {
+        // Use physical key codes for layout-independent controls.
+        // e.g. KeyW -> 'w', KeyA -> 'a', Digit1 -> '1'
+        if (code && code.startsWith('Key') && code.length === 4) {
+            return code.substring(3).toLowerCase();
+        }
+        if (code && code.startsWith('Digit') && code.length === 6) {
+            return code.substring(5);
+        }
+        return null;
+    }
+
+    private static getKeyTokens(event: KeyboardEvent): string[] {
+        const tokens: string[] = [];
+
+        if (event.key) {
+            tokens.push(Camera.normalizeKey(event.key));
+        }
+
+        const fromCode = Camera.normalizeCode(event.code);
+        if (fromCode) {
+            tokens.push(fromCode);
+        }
+
+        return tokens;
+    }
+
     private static onKeyDown(event: KeyboardEvent): void {
-        Camera._keysDown.add(Camera.normalizeKey(event.key));
+        Camera.getKeyTokens(event).forEach(k => Camera._keysDown.add(k));
     }
 
     private static onKeyUp(event: KeyboardEvent): void {
-        Camera._keysDown.delete(Camera.normalizeKey(event.key));
+        Camera.getKeyTokens(event).forEach(k => Camera._keysDown.delete(k));
     }
 
     private static onWheel(event: WheelEvent): void {

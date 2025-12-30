@@ -83,7 +83,7 @@ export default class EditMapPage extends React.Component<{}, State> {
             <div className='edit-map__panel' onMouseEnter={() => MapEditor.setUiBlocked(true)} onMouseLeave={() => MapEditor.setUiBlocked(false)}>
                 <div className='edit-map__header'>
                     <div className='edit-map__title'>Редактор карты</div>
-                    <div className='edit-map__subtitle'>Все действия пишутся в temp-map автоматически</div>
+                    <div className='edit-map__subtitle'>Все действия сохраняются автоматически</div>
                 </div>
 
                 <div className='edit-map__section'>
@@ -109,7 +109,10 @@ export default class EditMapPage extends React.Component<{}, State> {
                     <div className='edit-map__sectionTitle'>Управление</div>
                     <div className='edit-map__hint'>
                         ЛКМ — поставить дерево или выделить существующее. Перетаскивайте выделенный объект.
-                        ПКМ или Esc — сбросить выбор. Delete или кнопка корзины — удалить объект.
+                        <br></br>
+                        ПКМ или Esc — сбросить выбор. 
+                        <br></br>
+                        Delete или кнопка корзины — удалить объект.
                     </div>
                     <button className='edit-map__saveButton' onClick={() => this.onSave()}>Сохранить</button>
                     {this.state.saveStatus

@@ -141,22 +141,26 @@ export class Game {
 
 	private static onKeyDown(event: KeyboardEvent) : void{
 		Keypad.isEnter = true;
+		const key = event.key;
+		const code = event.code;
 
 		if(MapEditor.isActive){
-			switch(event.key){
-				case 'Escape':
-					MapEditor.handleEscape();
-					Keypad.isEnter = false;
-					return;
-				case 'Delete':
+			switch(true){
+				case key === 'Escape' || key === 'Esc' || code === 'Escape':
+					if (MapEditor.handleEscape()) {
+						Keypad.isEnter = false;
+						return;
+					}
+					break;
+				case key === 'Delete' || key === 'Del' || code === 'Delete':
 					MapEditor.handleDelete();
 					Keypad.isEnter = false;
 					return;
 			}
 		}
 
-		switch(event.key){
-			case 'Escape':
+		switch(true){
+			case key === 'Escape' || key === 'Esc' || code === 'Escape':
 				if(!Game.isPaused){
 					Game.pause();
 				}

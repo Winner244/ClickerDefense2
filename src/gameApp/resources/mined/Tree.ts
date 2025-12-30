@@ -4,6 +4,7 @@ import {Wood} from "../collected/Wood";
 
 import {ImageHandler} from "../../ImageHandler";
 import {AudioSystem} from "../../gameSystems/AudioSystem";
+import {Helper} from "../../helpers/Helper";
 
 
 import Tree1Image from '../../../assets/img/resources/tree/tree1.png';  
@@ -43,17 +44,34 @@ export class Tree extends ResourceMined{
         6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
     };
 
-	constructor(x: number, y: number, variant: number = 0){
-		super(x, y,  
+    private static normalizeVariant(variant: number): number {
+        const fallbackVariants = 7;
+        const variantsCount = Tree.images.length || fallbackVariants;
+        return Math.abs(Math.floor(variant)) % Math.max(1, variantsCount);
+    }
+
+    static getEditorImage(variant: number): HTMLImageElement | null {
+        if (!Tree.images.length) {
+            return null;
+        }
+        const safeVariant = Tree.normalizeVariant(variant);
+        return Tree.images[safeVariant % Tree.images.length] ?? null;
+    }
+
+    constructor(x: number, y: number, variant: number = 0){
+        super(x, y,  
 			Tree.HEALTH_MAX, //health max
 			1, //scale size
             Tree.name,
-            Tree.images[variant % Tree.images.length], 
+            (Tree.images.length
+                ? Tree.images[Tree.normalizeVariant(variant) % Tree.images.length]
+                : new Image()), 
             Tree.imageHandler, 0, 0);
-			
+		
+        const safeVariant = Tree.normalizeVariant(variant);
         this.cursorHover = Tree.cursorAxe;
-        this.clickOffset = Tree.CLICK_OFFSET_VARIANT[variant];
-        this.variant = variant;
+        this.clickOffset = Tree.CLICK_OFFSET_VARIANT[safeVariant] ?? this.clickOffset;
+        this.variant = safeVariant;
 	}
 
 	static init(): void{

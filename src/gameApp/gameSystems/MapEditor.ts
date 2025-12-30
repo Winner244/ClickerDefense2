@@ -19,6 +19,8 @@ export class MapEditor {
     static isActive: boolean = false;
     private static isPointerBlocked: boolean = false;
 
+    private static lastPointerWorld: { x: number; y: number } | null = null;
+
     private static palette: PaletteSelection | null = null;
     private static hoveredResourceId: string | null = null;
     private static selectedResourceId: string | null = null;
@@ -57,6 +59,7 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
+        MapEditor.lastPointerWorld = null;
         MapEditor.notify();
     }
 
@@ -68,6 +71,7 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
+        MapEditor.lastPointerWorld = null;
         MapEditor.notify();
     }
 
@@ -92,11 +96,14 @@ export class MapEditor {
         MapEditor.notify();
     }
 
-    static handleEscape(): void {
+    static handleEscape(): boolean {
         if (MapEditor.palette || MapEditor.selectedResourceId) {
             MapEditor.setPalette(null);
             MapEditor.clearSelection();
+            return true;
         }
+
+        return false;
     }
 
     static handleDelete(): void {
@@ -112,8 +119,11 @@ export class MapEditor {
             return;
         }
 
+        MapEditor.lastPointerWorld = { x: worldX, y: worldY };
+
 		if (MapEditor.isPointerBlocked) {
 			Mouse.isClick = false;
+            MapEditor.lastPointerWorld = null;
 			return;
 		}
 
@@ -172,6 +182,10 @@ export class MapEditor {
             return;
         }
 
+        if (MapEditor.palette && MapEditor.lastPointerWorld) {
+            MapEditor.drawPaletteGhost(MapEditor.lastPointerWorld.x, MapEditor.lastPointerWorld.y, MapEditor.palette);
+        }
+
         const resource = MapEditor.getResourceById(MapEditor.selectedResourceId)
             || (!MapEditor.palette ? MapEditor.getResourceById(MapEditor.hoveredResourceId) : null);
 
@@ -193,6 +207,29 @@ export class MapEditor {
 
         MapEditor.drawDeleteButton(resource, bounds);
         Draw.ctx.restore();
+    }
+
+    private static drawPaletteGhost(worldX: number, worldY: number, palette: PaletteSelection): void {
+        switch (palette.type) {
+            case 'tree': {
+                Tree.init();
+                const image = Tree.getEditorImage(palette.variant);
+                if (!image || !image.complete) {
+                    return;
+                }
+
+                const width = image.width || 120;
+                const height = image.height || 140;
+                const x = worldX - width / 2;
+                const y = worldY - height / 2;
+
+                Draw.ctx.save();
+                Draw.ctx.globalAlpha = 0.9;
+                Draw.ctx.drawImage(image, x, y, width, height);
+                Draw.ctx.restore();
+                return;
+            }
+        }
     }
 
     private static drawDeleteButton(resource: ResourceCollected | ResourceMined, bounds: { x: number; y: number; width: number; height: number }): void {

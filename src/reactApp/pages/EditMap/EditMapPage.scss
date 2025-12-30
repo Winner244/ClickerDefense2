@@ -9,7 +9,7 @@
         pointer-events: auto;
         position: absolute;
         top: 70px;
-        right: 18px;
+        right: 0;
         width: 320px;
         max-height: calc(100% - 90px);
         overflow-y: auto;
@@ -34,7 +34,7 @@
     &__subtitle{
         font-size: 13px;
         color: #4b2d14;
-        opacity: 0.8;
+        font-family: Courier;
     }
 
     &__section{
@@ -112,6 +112,7 @@
         border-radius: 8px;
         padding: 8px 10px;
         margin-bottom: 10px;
+        font-family: Courier, monospace;
     }
 
     &__saveButton{
