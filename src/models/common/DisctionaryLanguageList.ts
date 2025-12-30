@@ -3,6 +3,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         HeaderLabel: string,
         ContinueButtonLabel: string,
         SettingsButtonLabel: string,
+        HelpButtonLabel: string,
         Settings: {
             HeaderLabel: string,
             BackButtonLabel: string,
@@ -10,6 +11,12 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
             LanguageEnglishLabel: string,
             LanguageRussianLabel: string,
             SoundsVolumeLabel: string
+        },
+        Help: {
+            HeaderLabel: string,
+            TextEscMenu: string,
+            TextMoveCamera: string,
+            TextInteract: string
         }
     },
     TopHeader: {

@@ -8,10 +8,11 @@ interface IState {
 
 type Props = {
   isOpen: boolean;
-  view: 'main' | 'settings';
+  view: 'main' | 'settings' | 'help';
   language: DisctionaryLanguageList;
   onClickContinue: () => void;
   onClickOpenSettings: () => void;
+  onClickOpenHelp: () => void;
   onClickBackFromSettings: () => void;
 };
 
@@ -89,13 +90,6 @@ export class MenuModal extends React.Component<Props, IState> {
   }
 
   private getMenuActions(): Array<{ label: string; onClick: () => void }> {
-    if (this.props.view === 'settings') {
-      return [{
-        label: this.props.language.Menu.Settings.BackButtonLabel,
-        onClick: () => this.props.onClickBackFromSettings(),
-      }];
-    }
-
     return [
       {
         label: this.props.language.Menu.ContinueButtonLabel,
@@ -104,6 +98,10 @@ export class MenuModal extends React.Component<Props, IState> {
       {
         label: this.props.language.Menu.SettingsButtonLabel,
         onClick: () => this.props.onClickOpenSettings(),
+      },
+      {
+        label: this.props.language.Menu.HelpButtonLabel,
+        onClick: () => this.props.onClickOpenHelp(),
       },
     ];
   }

@@ -21,7 +21,7 @@ import './Menu.scss';
 import SelectingSoundUrl from '../../../assets/sounds/menu/selecting.mp3';
 
 interface IState {
-  view: 'main' | 'settings';
+  view: 'main' | 'settings' | 'help';
 }
 
 interface OwnProps {
@@ -80,7 +80,12 @@ export class Menu extends React.Component<Props, IState> {
 
   onClickOpenSettings() {
     Menu.playSoundSelect();
-    this.setState({ view: 'settings' });
+	this.setState({ view: this.state.view === 'settings' ? 'main' : 'settings' });
+  }
+
+  onClickOpenHelp() {
+    Menu.playSoundSelect();
+    this.setState({ view: this.state.view === 'help' ? 'main' : 'help' });
   }
 
   onClickBackFromSettings() {
@@ -95,25 +100,11 @@ export class Menu extends React.Component<Props, IState> {
           ? <div className="menu noselect">
             <div className="menu__body">
               <div className="menu__title">
-                {this.state.view === 'settings'
-                  ? this.props.language.Menu.Settings.HeaderLabel
-                  : this.props.language.Menu.HeaderLabel
-                }
+                {this.props.language.Menu.HeaderLabel}
               </div>
               <div className="menu__close" onClick={() => this.onClickContinue()}>
                 <div className="menu__close-body">x</div>
               </div>
-
-              {this.state.view === 'settings'
-                ? <SettingsModal
-                  language={this.props.language}
-                  languageCode={this.props.languageCode}
-                  soundsVolumePercent={this.props.soundsVolumePercent}
-                  setLanguageCode={this.props.setLanguageCode}
-                  setSoundsVolumePercent={this.props.setSoundsVolumePercent}
-                />
-                : null
-              }
 
               <MenuModal
                 isOpen={!!this.props.isOpen}
@@ -121,9 +112,54 @@ export class Menu extends React.Component<Props, IState> {
                 language={this.props.language}
                 onClickContinue={() => this.onClickContinue()}
                 onClickOpenSettings={() => this.onClickOpenSettings()}
+                onClickOpenHelp={() => this.onClickOpenHelp()}
                 onClickBackFromSettings={() => this.onClickBackFromSettings()}
               />
             </div>
+
+            {this.state.view === 'settings'
+              ? <div className='menu__settingsPanel'>
+                <div className='menu__settingsBody'>
+                  <div className='menu__settingsTitle'>
+                    {this.props.language.Menu.Settings.HeaderLabel}
+                  </div>
+
+				  <div className="menu__settingsClose" onClick={() => this.onClickBackFromSettings()}>
+					<div className="menu__close-body">x</div>
+				  </div>
+
+                  <SettingsModal
+                    language={this.props.language}
+                    languageCode={this.props.languageCode}
+                    soundsVolumePercent={this.props.soundsVolumePercent}
+                    setLanguageCode={this.props.setLanguageCode}
+                    setSoundsVolumePercent={this.props.setSoundsVolumePercent}
+                  />
+                </div>
+              </div>
+              : null
+            }
+
+            {this.state.view === 'help'
+              ? <div className='menu__helpPanel'>
+                <div className='menu__helpBody'>
+                  <div className='menu__helpTitle'>
+                    {this.props.language.Menu.Help.HeaderLabel}
+                  </div>
+
+                  <div className="menu__helpClose" onClick={() => this.setState({ view: 'main' })}>
+                    <div className="menu__close-body">x</div>
+                  </div>
+
+                  <div className='menu__helpText'>
+                    {this.props.language.Menu.Help.TextEscMenu + '\n'
+                      + this.props.language.Menu.Help.TextMoveCamera + '\n'
+                      + this.props.language.Menu.Help.TextInteract}
+                  </div>
+                </div>
+              </div>
+              : null
+            }
           </div>
           : null
         }
