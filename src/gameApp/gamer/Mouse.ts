@@ -4,11 +4,12 @@ import { Draw } from "../gameSystems/Draw";
 
 /** Данные по вводу клавиш через мышку - единичный статичный класс */
 export class Mouse {
-    static x: number;
-    static y: number;
+    static x: number = 0;
+    static y: number = 0;
     static isClick: boolean;
     static isRightClick: boolean;
     static isRightDown: boolean;
+    static isLeftDown: boolean;
 
     static get canvasX(): number {
         return Mouse.x / (Draw.canvas.clientWidth / Draw.canvas.width)
@@ -27,17 +28,24 @@ export class Mouse {
         window.addEventListener('mouseup', Mouse.onMouseUp);
         this.isClick = false;
         this.isRightDown = false;
+        this.isLeftDown = false;
     }
 
     static onClick(event: MouseEvent): void {
         Mouse.isClick = event.button == 0;
         Mouse.isRightClick = event.button == 2;
+        if (event.button == 0) {
+            Mouse.isLeftDown = true;
+        }
         if (event.button == 2) {
             Mouse.isRightDown = true;
         }
     }
 
     static onMouseUp(event: MouseEvent): void {
+        if (event.button == 0) {
+            Mouse.isLeftDown = false;
+        }
         if (event.button == 2) {
             Mouse.isRightDown = false;
         }

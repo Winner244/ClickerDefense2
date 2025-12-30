@@ -1,0 +1,146 @@
+.edit-map{
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+
+    &__panel{
+        pointer-events: auto;
+        position: absolute;
+        top: 70px;
+        right: 18px;
+        width: 320px;
+        max-height: calc(100% - 90px);
+        overflow-y: auto;
+        background: linear-gradient(180deg, #f4e1b7 0%, #f5d797 100%);
+        border: 2px solid #7a3b00;
+        box-shadow: 0 14px 26px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+        border-radius: 12px;
+        padding: 14px 16px 18px;
+        color: #2b1b0f;
+    }
+
+    &__header{
+        margin-bottom: 10px;
+    }
+
+    &__title{
+        font-size: 22px;
+        letter-spacing: 0.5px;
+        color: #2c1200;
+    }
+
+    &__subtitle{
+        font-size: 13px;
+        color: #4b2d14;
+        opacity: 0.8;
+    }
+
+    &__section{
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px dashed rgba(76, 41, 7, 0.4);
+    }
+
+    &__sectionTitle{
+        font-size: 15px;
+        color: #4c1e00;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        margin-bottom: 6px;
+    }
+
+    &__sectionSubtitle{
+        font-size: 13px;
+        color: #5a3410;
+        margin-bottom: 8px;
+    }
+
+    &__items{
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    &__itemButton{
+        background: #ffe8c2;
+        border: 2px solid #8b4d08;
+        border-radius: 8px;
+        padding: 6px 6px 4px;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+
+        &:hover{
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.28);
+            border-color: #a55706;
+        }
+
+        &--selected{
+            border-color: #d8a000;
+            box-shadow: 0 0 0 2px rgba(216,160,0,0.4), 0 6px 14px rgba(0,0,0,0.28);
+            background: #fff0c9;
+        }
+
+        img{
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            pointer-events: none;
+        }
+    }
+
+    &__itemLabel{
+        font-size: 11px;
+        color: #5a3410;
+        margin-top: 4px;
+    }
+
+    &__hint{
+        font-size: 12px;
+        line-height: 16px;
+        color: #3b240f;
+        background: rgba(255, 248, 233, 0.8);
+        border: 1px dashed #8f5d1e;
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 10px;
+    }
+
+    &__saveButton{
+        width: 100%;
+        height: 38px;
+        border: 2px solid #2d6b1f;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #5cb34a 0%, #3b8b2c 100%);
+        color: #0f2209;
+        font-size: 16px;
+        font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+        cursor: pointer;
+        box-shadow: 0 6px 14px rgba(0,0,0,0.28);
+        transition: transform 80ms ease, box-shadow 120ms ease;
+
+        &:hover{
+            transform: translateY(-1px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.32);
+        }
+
+        &:active{
+            transform: translateY(1px);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.24);
+        }
+    }
+
+    &__status{
+        margin-top: 8px;
+        font-size: 12px;
+        color: #2d6b1f;
+    }
+}

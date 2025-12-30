@@ -24,6 +24,15 @@ export class Resources
         this.allMined = this.allMined.filter(r => r.id !== resourceId);
     }
 
+	static clear(): void{
+		Resources.allCollected = [];
+		Resources.allMined = [];
+	}
+
+	static resortMined(): void{
+		Resources.allMined.sort((a, b) => (a.y + a.height) - (b.y + b.height));
+	}
+
     static logic(drawsDiffMs: number): void{
         Resources.allCollected.forEach(resource => resource.logic(drawsDiffMs));
     }

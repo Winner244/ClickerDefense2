@@ -1,0 +1,336 @@
+import { Draw } from './Draw';
+import { Camera } from './Camera';
+import { Mouse } from '../gamer/Mouse';
+import { Resources } from '../resources/Resources';
+import { ResourceCollected } from '../resources/collected/ResourceCollected';
+import { ResourceMined } from '../resources/mined/ResourceMined';
+import { MapStorage } from '../resources/MapStorage';
+import { Tree } from '../resources/mined/Tree';
+
+export type PaletteSelection = { type: 'tree'; variant: number };
+
+export type MapEditorUiState = {
+    palette: PaletteSelection | null;
+    selectedResourceId: string | null;
+    hoveredResourceId: string | null;
+};
+
+export class MapEditor {
+    static isActive: boolean = false;
+    private static isPointerBlocked: boolean = false;
+
+    private static palette: PaletteSelection | null = null;
+    private static hoveredResourceId: string | null = null;
+    private static selectedResourceId: string | null = null;
+    private static draggingResourceId: string | null = null;
+    private static dragOffset: { x: number; y: number } | null = null;
+    private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
+
+    private static listeners: Array<(state: MapEditorUiState) => void> = [];
+
+    static subscribe(listener: (state: MapEditorUiState) => void): () => void {
+        this.listeners.push(listener);
+        listener(this.getUiState());
+        return () => {
+            this.listeners = this.listeners.filter(x => x !== listener);
+        };
+    }
+
+    private static notify(): void {
+        const state = this.getUiState();
+        this.listeners.forEach(listener => listener(state));
+    }
+
+    private static getUiState(): MapEditorUiState {
+        return {
+            palette: this.palette,
+            selectedResourceId: this.selectedResourceId,
+            hoveredResourceId: this.hoveredResourceId,
+        };
+    }
+
+    static enter(): void {
+        MapEditor.isActive = true;
+        MapEditor.palette = null;
+        MapEditor.hoveredResourceId = null;
+        MapEditor.selectedResourceId = null;
+        MapEditor.draggingResourceId = null;
+        MapEditor.dragOffset = null;
+        MapEditor.deleteButtonRect = null;
+        MapEditor.notify();
+    }
+
+    static exit(): void {
+        MapEditor.isActive = false;
+        MapEditor.palette = null;
+        MapEditor.hoveredResourceId = null;
+        MapEditor.selectedResourceId = null;
+        MapEditor.draggingResourceId = null;
+        MapEditor.dragOffset = null;
+        MapEditor.deleteButtonRect = null;
+        MapEditor.notify();
+    }
+
+    static setPalette(palette: PaletteSelection | null): void {
+        MapEditor.palette = palette;
+        MapEditor.selectedResourceId = null;
+        MapEditor.draggingResourceId = null;
+        MapEditor.dragOffset = null;
+        MapEditor.notify();
+    }
+
+    static setUiBlocked(isBlocked: boolean): void {
+        MapEditor.isPointerBlocked = isBlocked;
+    }
+
+    static clearSelection(): void {
+        MapEditor.selectedResourceId = null;
+        MapEditor.hoveredResourceId = null;
+        MapEditor.draggingResourceId = null;
+        MapEditor.dragOffset = null;
+        MapEditor.deleteButtonRect = null;
+        MapEditor.notify();
+    }
+
+    static handleEscape(): void {
+        if (MapEditor.palette || MapEditor.selectedResourceId) {
+            MapEditor.setPalette(null);
+            MapEditor.clearSelection();
+        }
+    }
+
+    static handleDelete(): void {
+        if (!MapEditor.selectedResourceId) {
+            return;
+        }
+
+        MapEditor.deleteResource(MapEditor.selectedResourceId);
+    }
+
+    static handleMouse(worldX: number, worldY: number): void {
+        if (!MapEditor.isActive) {
+            return;
+        }
+
+		if (MapEditor.isPointerBlocked) {
+			Mouse.isClick = false;
+			return;
+		}
+
+        const hovered = MapEditor.palette ? null : MapEditor.findResource(worldX, worldY);
+        MapEditor.hoveredResourceId = hovered?.id ?? null;
+
+        if (Mouse.isRightClick) {
+            MapEditor.setPalette(null);
+            MapEditor.clearSelection();
+            Mouse.isRightClick = false;
+            return;
+        }
+
+        if (MapEditor.draggingResourceId && !Mouse.isLeftDown) {
+            MapEditor.draggingResourceId = null;
+            MapEditor.dragOffset = null;
+            MapEditor.saveTempMap();
+        }
+
+        if (MapEditor.draggingResourceId && Mouse.isLeftDown) {
+            const dragged = MapEditor.getResourceById(MapEditor.draggingResourceId);
+            if (dragged && MapEditor.dragOffset) {
+                dragged.x = worldX - MapEditor.dragOffset.x;
+                dragged.y = worldY - MapEditor.dragOffset.y;
+                Resources.resortMined();
+            }
+            return;
+        }
+
+        if (Mouse.isClick) {
+            if (MapEditor.tryClickDeleteButton(worldX, worldY)) {
+                Mouse.isClick = false;
+                return;
+            }
+
+            if (MapEditor.palette) {
+                MapEditor.placePalette(worldX, worldY, MapEditor.palette);
+                Mouse.isClick = false;
+                return;
+            }
+
+            if (hovered) {
+                MapEditor.selectedResourceId = hovered.id;
+                MapEditor.draggingResourceId = hovered.id;
+                MapEditor.dragOffset = { x: worldX - hovered.x, y: worldY - hovered.y };
+                MapEditor.notify();
+            }
+            else {
+                MapEditor.clearSelection();
+            }
+        }
+    }
+
+    static draw(): void {
+        if (!MapEditor.isActive) {
+            return;
+        }
+
+        const resource = MapEditor.getResourceById(MapEditor.selectedResourceId)
+            || (!MapEditor.palette ? MapEditor.getResourceById(MapEditor.hoveredResourceId) : null);
+
+        MapEditor.deleteButtonRect = null;
+        if (!resource) {
+            return;
+        }
+
+        const bounds = MapEditor.getBounds(resource);
+        const padding = 6 / Camera.zoom;
+        Draw.ctx.save();
+        Draw.ctx.lineWidth = 3 / Camera.zoom;
+        Draw.ctx.strokeStyle = MapEditor.selectedResourceId === resource.id ? '#ffd200' : '#000000';
+        Draw.ctx.strokeRect(
+            bounds.x - padding,
+            bounds.y - padding,
+            bounds.width + padding * 2,
+            bounds.height + padding * 2);
+
+        MapEditor.drawDeleteButton(resource, bounds);
+        Draw.ctx.restore();
+    }
+
+    private static drawDeleteButton(resource: ResourceCollected | ResourceMined, bounds: { x: number; y: number; width: number; height: number }): void {
+        const size = 26 / Camera.zoom;
+        const offset = 8 / Camera.zoom;
+        const x = bounds.x + bounds.width - size;
+        const y = bounds.y - size - offset;
+
+        Draw.ctx.lineWidth = 2 / Camera.zoom;
+        Draw.ctx.fillStyle = '#fff7e0';
+        Draw.ctx.strokeStyle = '#111111';
+        Draw.ctx.fillRect(x, y, size, size);
+        Draw.ctx.strokeRect(x, y, size, size);
+
+        // simple trash icon with a few lines
+        Draw.ctx.strokeStyle = '#d14300';
+        Draw.ctx.beginPath();
+        Draw.ctx.moveTo(x + size * 0.3, y + size * 0.35);
+        Draw.ctx.lineTo(x + size * 0.3, y + size * 0.75);
+        Draw.ctx.moveTo(x + size * 0.5, y + size * 0.35);
+        Draw.ctx.lineTo(x + size * 0.5, y + size * 0.75);
+        Draw.ctx.moveTo(x + size * 0.7, y + size * 0.35);
+        Draw.ctx.lineTo(x + size * 0.7, y + size * 0.75);
+        Draw.ctx.moveTo(x + size * 0.25, y + size * 0.35);
+        Draw.ctx.lineTo(x + size * 0.75, y + size * 0.35);
+        Draw.ctx.moveTo(x + size * 0.35, y + size * 0.3);
+        Draw.ctx.lineTo(x + size * 0.65, y + size * 0.3);
+        Draw.ctx.stroke();
+
+        MapEditor.deleteButtonRect = { resourceId: resource.id, x, y, size };
+    }
+
+    private static tryClickDeleteButton(worldX: number, worldY: number): boolean {
+        if (!MapEditor.deleteButtonRect) {
+            return false;
+        }
+
+        const rect = MapEditor.deleteButtonRect;
+        const isInside = worldX >= rect.x && worldX <= rect.x + rect.size
+            && worldY >= rect.y && worldY <= rect.y + rect.size;
+
+        if (isInside) {
+            MapEditor.deleteResource(rect.resourceId);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static deleteResource(resourceId: string): void {
+        Resources.DestroyResource(resourceId);
+        Resources.resortMined();
+        MapEditor.clearSelection();
+        MapEditor.saveTempMap();
+    }
+
+    private static placePalette(worldX: number, worldY: number, palette: PaletteSelection): void {
+        let newResource: ResourceMined | null = null;
+        switch (palette.type) {
+            case 'tree':
+                Tree.init();
+                newResource = new Tree(worldX, worldY, palette.variant ?? 0);
+                // Align tree center to click point for easier placement
+                const width = newResource.width || 120;
+                const height = newResource.height || 140;
+                newResource.x = worldX - width / 2;
+                newResource.y = worldY - height / 2;
+                break;
+        }
+
+        if (newResource) {
+            Resources.AddResource(newResource);
+            Resources.resortMined();
+            MapEditor.selectedResourceId = newResource.id;
+            MapEditor.saveTempMap();
+            MapEditor.notify();
+        }
+    }
+
+    private static saveTempMap(): void {
+        MapStorage.persistTempFromResources();
+    }
+
+    private static findResource(worldX: number, worldY: number): ResourceCollected | ResourceMined | null {
+        const all: Array<ResourceCollected | ResourceMined> = [
+            ...Resources.allCollected,
+            ...Resources.allMined
+        ];
+
+        for (let i = all.length - 1; i >= 0; i--) {
+            const resource = all[i];
+            if (MapEditor.isPointInside(resource, worldX, worldY)) {
+                return resource;
+            }
+        }
+
+        return null;
+    }
+
+    private static isPointInside(resource: ResourceCollected | ResourceMined, worldX: number, worldY: number): boolean {
+        const bounds = MapEditor.getBounds(resource);
+        if (worldX < bounds.x || worldX > bounds.x + bounds.width || worldY < bounds.y || worldY > bounds.y + bounds.height) {
+            return false;
+        }
+
+        if (resource.containsPoint(worldX - resource.x, worldY - resource.y)) {
+            return true;
+        }
+
+        return true; // fallback to bounding box if currentCanvas is not ready
+    }
+
+    private static getBounds(resource: ResourceCollected | ResourceMined): { x: number; y: number; width: number; height: number } {
+        if (resource.currentCanvas) {
+            const width = resource.currentCanvas.width;
+            const height = resource.currentCanvas.height;
+            return {
+                x: resource.centerX - width / 2,
+                y: resource.centerY - height / 2,
+                width,
+                height,
+            };
+        }
+
+        return {
+            x: resource.x,
+            y: resource.y,
+            width: resource.width,
+            height: resource.height,
+        };
+    }
+
+    private static getResourceById(resourceId: string | null): ResourceCollected | ResourceMined | null {
+        if (!resourceId) {
+            return null;
+        }
+
+        const found = Resources.allMined.find(r => r.id === resourceId) || Resources.allCollected.find(r => r.id === resourceId);
+        return found || null;
+    }
+}

@@ -11,6 +11,8 @@ import {Cursor} from '../gamer/Cursor';
 import {Gamer} from '../gamer/Gamer';
 
 import {Resources} from '../resources/Resources';
+import {MapStorage} from '../resources/MapStorage';
+import {MapEditor} from './MapEditor';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
 
@@ -48,6 +50,7 @@ export class Game {
 		Labels.init();
 
 		if(isLoadResources){
+			MapStorage.loadSavedToResources();
 			Menu.loadSelectSound();
 			
 			this._primaryImages = [];
@@ -104,7 +107,7 @@ export class Game {
 	}
 
 	private static mouseLogic(drawsDiffMs: number) : void {
-		if(Game.isBlockMouseLogic || !Mouse.x || !Mouse.y){
+		if((Game.isBlockMouseLogic || !Mouse.x || !Mouse.y) && !MapEditor.isActive){
 			return;
 		}
 
@@ -115,6 +118,13 @@ export class Game {
 		const worldY = Camera.screenToWorldY(screenY);
 		let alpha = Draw.ctx.getImageData(screenX, screenY, 1, 1).data[3]; //pixel alpha
 		let isHoverFound = alpha > 200; //если какой-либо объект находится под курсором (минимум 179 - затемнение фона)
+
+		if(MapEditor.isActive){
+			MapEditor.handleMouse(worldX, worldY);
+			Mouse.isClick = false;
+			Mouse.isRightClick = false;
+			return;
+		}
 
         let isCursorChanged = false;
 
@@ -131,6 +141,20 @@ export class Game {
 
 	private static onKeyDown(event: KeyboardEvent) : void{
 		Keypad.isEnter = true;
+
+		if(MapEditor.isActive){
+			switch(event.key){
+				case 'Escape':
+					MapEditor.handleEscape();
+					Keypad.isEnter = false;
+					return;
+				case 'Delete':
+					MapEditor.handleDelete();
+					Keypad.isEnter = false;
+					return;
+			}
+		}
+
 		switch(event.key){
 			case 'Escape':
 				if(!Game.isPaused){
@@ -152,6 +176,7 @@ export class Game {
 		Resources.draw(drawsDiffMs);
 		AnimationsSystem.draw(drawsDiffMs);
 		Labels.draw();
+		MapEditor.draw();
 		Camera.endWorld();
 
         Cursor.draw(drawsDiffMs);

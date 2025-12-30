@@ -28,6 +28,8 @@ export class Tree extends ResourceMined{
 
 	private static readonly images: HTMLImageElement[] = []; //разные деревья
 
+    readonly variant: number;
+
 	static readonly HEALTH_MAX: number = 100;
 
     clickOffset: ClickOffsetVariant = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
@@ -46,11 +48,12 @@ export class Tree extends ResourceMined{
 			Tree.HEALTH_MAX, //health max
 			1, //scale size
             Tree.name,
-			Tree.images[variant % Tree.images.length], 
+            Tree.images[variant % Tree.images.length], 
             Tree.imageHandler, 0, 0);
 			
         this.cursorHover = Tree.cursorAxe;
         this.clickOffset = Tree.CLICK_OFFSET_VARIANT[variant];
+        this.variant = variant;
 	}
 
 	static init(): void{
