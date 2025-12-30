@@ -26,6 +26,7 @@
     }
 
     &__canvas{ 
+        display: block;
         width: 100%;
         position: relative;
         z-index: 10;

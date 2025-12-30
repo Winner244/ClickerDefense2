@@ -27,6 +27,7 @@ class GameDisplay extends React.Component<Props, State> {
 
     private canvas: React.RefObject<HTMLCanvasElement>;
     private unsubscribeWoodCount?: () => void;
+    private boundOnResize?: () => void;
 
     constructor(props: any) {
         super(props);
@@ -47,6 +48,10 @@ class GameDisplay extends React.Component<Props, State> {
             this.setState({ woodCount });
         });
 
+        this.applyCanvasSize();
+        this.boundOnResize = () => this.applyCanvasSize();
+        window.addEventListener('resize', this.boundOnResize, { passive: true });
+
         Game.init(this.canvas.current || new HTMLCanvasElement());
 
         document.addEventListener('visibilitychange', () => {
@@ -58,6 +63,37 @@ class GameDisplay extends React.Component<Props, State> {
 
     componentWillUnmount() {
         this.unsubscribeWoodCount?.();
+
+        if (this.boundOnResize) {
+            window.removeEventListener('resize', this.boundOnResize);
+        }
+    }
+
+    private applyCanvasSize(): void {
+        const canvas = this.canvas.current;
+        if (!canvas) {
+            return;
+        }
+
+        // Fill the viewport height; if the top header is visible, subtract its height.
+        const headerEl = this.props.hideTopHeader ? null : document.getElementById('topHeader');
+        const headerHeight = headerEl?.offsetHeight ?? 0;
+        const cssHeight = Math.max(1, window.innerHeight - headerHeight);
+
+        canvas.style.width = '100%';
+        canvas.style.height = `${cssHeight}px`;
+
+        // Match internal resolution to displayed CSS size (avoids stretching).
+        const rect = canvas.getBoundingClientRect();
+        const nextWidth = Math.max(1, Math.floor(rect.width));
+        const nextHeight = Math.max(1, Math.floor(rect.height));
+
+        if (canvas.width !== nextWidth) {
+            canvas.width = nextWidth;
+        }
+        if (canvas.height !== nextHeight) {
+            canvas.height = nextHeight;
+        }
     }
 
     onMenuClick() {
@@ -87,7 +123,7 @@ class GameDisplay extends React.Component<Props, State> {
                     </button>
                 </div>
             )}
-            <canvas width="1920" height="1200" className={s.gameDisplay__canvas} ref={this.canvas}></canvas>
+            <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>
         </>
     }
 }
