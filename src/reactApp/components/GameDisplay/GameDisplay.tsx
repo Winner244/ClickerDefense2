@@ -13,7 +13,11 @@ import s from './GameDisplay.module.scss';
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import { Menu } from '../Menu/Menu';
 
-type Props = SettingsStore.SettingsState;
+type OwnProps = {
+    hideTopHeader?: boolean;
+};
+
+type Props = SettingsStore.SettingsState & OwnProps;
 
 type State = {
     woodCount: number;
@@ -68,19 +72,21 @@ class GameDisplay extends React.Component<Props, State> {
 
     render() {
         return <>
-            <div id='topHeader' className={s.gameDisplay__header}>
-                <div className={s.gameDisplay__resources}>
-                    <span className={s.gameDisplay__resourceValue}>{this.state.woodCount}</span>
-                    <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={woodImg} alt="Wood" />
-                </div>
+            {this.props.hideTopHeader ? null : (
+                <div id='topHeader' className={s.gameDisplay__header}>
+                    <div className={s.gameDisplay__resources}>
+                        <span className={s.gameDisplay__resourceValue}>{this.state.woodCount}</span>
+                        <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={woodImg} alt="Wood" />
+                    </div>
 
-                <button 
-                    className={s.gameDisplay__menuButton} 
-                    onClick={this.onMenuClick}
-                >
-                    {this.props.language.TopHeader.MenuButtonLabel}
-                </button>
-            </div>
+                    <button 
+                        className={s.gameDisplay__menuButton} 
+                        onClick={this.onMenuClick}
+                    >
+                        {this.props.language.TopHeader.MenuButtonLabel}
+                    </button>
+                </div>
+            )}
             <canvas width="1920" height="1200" className={s.gameDisplay__canvas} ref={this.canvas}></canvas>
         </>
     }

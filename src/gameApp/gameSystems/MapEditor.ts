@@ -244,19 +244,40 @@ export class MapEditor {
         Draw.ctx.fillRect(x, y, size, size);
         Draw.ctx.strokeRect(x, y, size, size);
 
-        // simple trash icon with a few lines
+        // trash can icon (lid + handle + body)
         Draw.ctx.strokeStyle = '#d14300';
+        Draw.ctx.lineCap = 'round';
+        Draw.ctx.lineJoin = 'round';
+
+        const lidY = y + size * 0.28;
+        const bodyTopY = y + size * 0.38;
+        const bodyBottomY = y + size * 0.78;
+        const leftX = x + size * 0.30;
+        const rightX = x + size * 0.70;
+
         Draw.ctx.beginPath();
-        Draw.ctx.moveTo(x + size * 0.3, y + size * 0.35);
-        Draw.ctx.lineTo(x + size * 0.3, y + size * 0.75);
-        Draw.ctx.moveTo(x + size * 0.5, y + size * 0.35);
-        Draw.ctx.lineTo(x + size * 0.5, y + size * 0.75);
-        Draw.ctx.moveTo(x + size * 0.7, y + size * 0.35);
-        Draw.ctx.lineTo(x + size * 0.7, y + size * 0.75);
-        Draw.ctx.moveTo(x + size * 0.25, y + size * 0.35);
-        Draw.ctx.lineTo(x + size * 0.75, y + size * 0.35);
-        Draw.ctx.moveTo(x + size * 0.35, y + size * 0.3);
-        Draw.ctx.lineTo(x + size * 0.65, y + size * 0.3);
+        // lid
+        Draw.ctx.moveTo(x + size * 0.26, lidY);
+        Draw.ctx.lineTo(x + size * 0.74, lidY);
+        // handle
+        Draw.ctx.moveTo(x + size * 0.44, y + size * 0.22);
+        Draw.ctx.lineTo(x + size * 0.56, y + size * 0.22);
+        Draw.ctx.moveTo(x + size * 0.46, y + size * 0.22);
+        Draw.ctx.lineTo(x + size * 0.46, y + size * 0.26);
+        Draw.ctx.moveTo(x + size * 0.54, y + size * 0.22);
+        Draw.ctx.lineTo(x + size * 0.54, y + size * 0.26);
+        // body outline
+        Draw.ctx.moveTo(leftX, bodyTopY);
+        Draw.ctx.lineTo(leftX, bodyBottomY);
+        Draw.ctx.lineTo(rightX, bodyBottomY);
+        Draw.ctx.lineTo(rightX, bodyTopY);
+        // inner slats
+        Draw.ctx.moveTo(x + size * 0.40, bodyTopY + size * 0.04);
+        Draw.ctx.lineTo(x + size * 0.40, bodyBottomY - size * 0.04);
+        Draw.ctx.moveTo(x + size * 0.50, bodyTopY + size * 0.04);
+        Draw.ctx.lineTo(x + size * 0.50, bodyBottomY - size * 0.04);
+        Draw.ctx.moveTo(x + size * 0.60, bodyTopY + size * 0.04);
+        Draw.ctx.lineTo(x + size * 0.60, bodyBottomY - size * 0.04);
         Draw.ctx.stroke();
 
         MapEditor.deleteButtonRect = { resourceId: resource.id, x, y, size };

@@ -71,7 +71,7 @@ export default class EditMapPage extends React.Component<{}, State> {
 
     onSave(): void {
         MapStorage.commitTempToSaved();
-        this.setState({ saveStatus: 'Сохранено в saved-map' });
+        this.setState({ saveStatus: 'Сохранено' });
         if (this.saveTimer) {
             window.clearTimeout(this.saveTimer);
         }
