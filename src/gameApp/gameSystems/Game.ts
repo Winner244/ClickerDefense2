@@ -15,6 +15,7 @@ import {MapStorage} from '../resources/MapStorage';
 import {MapEditor} from './MapEditor';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
+import { Animals } from '../animals/Animals';
 
 
 
@@ -95,9 +96,11 @@ export class Game {
 
 		AnimationsSystem.logic();
 
-        Cursor.logic(drawsDiffMs);
-
         Resources.logic(drawsDiffMs);
+
+        Animals.logic(drawsDiffMs, Resources.allCollected);
+
+        Cursor.logic(drawsDiffMs);
 
 		//FPS.counting();
 
@@ -178,6 +181,7 @@ export class Game {
 
 		Camera.beginWorld();
 		Resources.draw(drawsDiffMs);
+        Animals.draw(drawsDiffMs);
 		AnimationsSystem.draw(drawsDiffMs);
 		Labels.draw();
 		MapEditor.draw();

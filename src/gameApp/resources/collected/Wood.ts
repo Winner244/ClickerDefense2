@@ -141,3 +141,4 @@ export class Wood extends ResourceCollected{
         super.onClicked(damage, mouseX, mouseY);
     }
 }
+Object.defineProperty(Wood, "name", { value: 'Wood', writable: false }); //fix production minification class names

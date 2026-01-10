@@ -9,13 +9,13 @@ import {ResourceCollected} from '../resources/collected/ResourceCollected';
 
 
 
-/** Система управления всеми мирными животными - единичный статичный класс */
+/** Система управления всеми животными - единичный статичный класс */
 export class Animals{
 	static all: Animal[] = []; //все животные
 
 	static init(){
 		Animals.all = [];
-        AudioSystem.load(BowAttackSound);
+        //AudioSystem.load(BowAttackSound); TODO
 	}
 
 	static mouseLogic(mouseX: number, mouseY: number, isClick: boolean, isHoverFound: boolean): boolean{
@@ -32,13 +32,13 @@ export class Animals{
 			{
 				if (animal.containsPoint(mouseX - animal.x, mouseY - animal.y)) 
 				{
-					Cursor.setCursor(Cursor.bow);
+					//Cursor.setCursor(Cursor.bow); //TODO
 
 					//игрок наносит урон по животному
 					if(isClick){
 						animal.onClicked(Gamer.cursorDamage, mouseX, mouseY - 10);
-						Cursor.setCursor(Cursor.bowRed);
-						AudioSystem.play(mouseX, BowAttackSound, -2, 1, true);
+						//Cursor.setCursor(Cursor.bowRed); TODO
+						//AudioSystem.play(mouseX, BowAttackSound, -2, 1, true); TODO
 					}
 
 					return true;

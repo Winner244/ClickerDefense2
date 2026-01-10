@@ -116,3 +116,4 @@ export class Tree extends ResourceMined{
         super.drawHealthBase(this.x + 10, this.y - 2, this.width - 10, "#0b5503", "#053000");
     }
 }
+Object.defineProperty(Tree, "name", { value: 'Tree', writable: false }); //fix production minification class names

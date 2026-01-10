@@ -6,29 +6,32 @@ import {ResourceCollected} from '../resources/collected/ResourceCollected';
 
 import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
+import { AnimalImages } from '../../models/BaseSpaceCollectionImages';
 
 
-/** Базовый класс для всех мирных животных */
+/** Базовый класс для всех животных */
 export class Animal extends AttackedObject{
 	//поля свойства экземпляра
 	speed: number; //скорость передвижения (пикселей в секунду)
     isDead: boolean = false; //мертв?
+
+    imageCollection: AnimalImages; //коллекция изображений животного для анимаций разного состояния
 
 	constructor(
 		x: number, 
 		y: number, 
 		scaleSize: number,
 		name: string, 
-		image: HTMLImageElement, 
-		frames: number, 
-		animationDurationMs: number,
+		imageInitial: HTMLImageElement, 
+		imageCollection: AnimalImages, 
 		healthMax: number, 
 		speed: number,
 		imageHandler: ImageHandler)
 	{
-		super(x, y, healthMax * scaleSize, scaleSize, name, image, imageHandler, frames, animationDurationMs);
+		super(x, y, healthMax * scaleSize, scaleSize, name, imageInitial, imageHandler, 1, 0);
 
 		this.speed = speed; //скорость (пикселей в секунду)
+        this.imageCollection = imageCollection;
 	}
 
 	logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[]): void{
@@ -36,7 +39,6 @@ export class Animal extends AttackedObject{
 			return;
 		}
 
-        //TODO: добавить входной параметр: травянные области - будет использоваться для поиска травы
         //TODO: Логика передвижения животного, поиска травки, поедания травки, убегания от игрока/хищников, осматривание время от времени
 	}
 
