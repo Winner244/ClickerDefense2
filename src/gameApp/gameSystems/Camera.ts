@@ -7,6 +7,9 @@ export class Camera {
     static y: number = 0;
     static zoom: number = 1;
 
+    private static readonly MIN_ZOOM: number = 0.1;
+    private static readonly MAX_ZOOM: number = 1;
+
     private static _keysDown: Set<string> = new Set<string>();
     private static _lastPanMouseX: number | null = null;
     private static _lastPanMouseY: number | null = null;
@@ -21,7 +24,7 @@ export class Camera {
         if (!Number.isFinite(value)) {
             return 1;
         }
-        return Math.max(0.3, Math.min(3, value));
+        return Math.max(Camera.MIN_ZOOM, Math.min(Camera.MAX_ZOOM, value));
     }
 
     static reset(): void {
