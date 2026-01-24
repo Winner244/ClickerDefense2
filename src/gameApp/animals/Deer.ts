@@ -35,23 +35,95 @@ import ImageHearing1 from '../../assets/img/animals/deer/hearing1.png';
 
 
 /** Мирное животное: Оленёнок */
-export class Deer extends Animal{
-	static readonly imageHandler: ImageHandler = new ImageHandler();
+export class Deer extends Animal {
+    static readonly imageHandler: ImageHandler = new ImageHandler();
 
-	private static readonly imageCollection: AnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
+    private static readonly imageCollection: AnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
 
-   /* constructor(x: number, y: number, scaleSize: number){
-		let variant = Helper.getRandom(1, Deer.imageCollection.length) - 1;
+    constructor(x: number, y: number) {
+        let variant = Helper.getRandom(1, Deer.imageCollection.length) - 1;
         super(
-            x, 
+            x,
             y,
-            scaleSize,
-            Deer.name, 
-            Deer.imageCollection[variant], 
-            30, //здоровье
+            Deer.name,
+            Deer.imageCollection[variant],
+            3, //здоровье
             30, //скорость (пикселей в секунду)
-            imageHandler
+            Deer.imageHandler
         );
-    }*/
+    }
+
+	static init(): void {
+		if (Deer.imageHandler.isEmpty && !Deer.imageCollection.length) {
+            Deer.imageCollection.push({
+                initialImage: new Image(),
+                imageEatingStart: {
+                    images: [new Image()],
+                    frames: 1
+                },
+                imageEating: {
+                    images: [],
+                    frames: 0
+                },
+                imageLooking: {
+                    images: [],
+                    frames: 0
+                },
+                imageHearing: {
+                    images: [],
+                    frames: 0
+                },
+                imageWalking: {
+                    imageTop: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageBottom: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageLeft: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageLeftTop: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageLeftBottom: {
+                        images: [],
+                        frames: 0
+                    },
+                },
+                imageRunning: {
+                    imageTop: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageBottom: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageLeft: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageLeftTop: {
+                        images: [],
+                        frames: 0
+                    },
+                    imageLeftBottom: {
+                        images: [],
+                        frames: 0
+                    },
+                },
+            });
+
+            Deer.imageCollection.forEach((images, index) => {
+			    Deer.imageHandler.new(images.initialImage).src = ImageInitial1;
+                //TODO: other
+            });
+		}
+	}
 }
 Object.defineProperty(Deer, "name", { value: 'Deer', writable: false }); //fix production minification class names

@@ -47,14 +47,12 @@ export class AttackedObject {
 	}
 	protected _health: number;
 
-	scaleSize: number; //1 - размер объекта по размеру картинки, 0.5 - объект в 2 раза меньше картинки по высоте и ширине, 2 - объект в 2 раза больше.
-
 	x: number;
 	y: number;
 
 	modifiers: Modifier[]; //бафы/дебафы
 
-	constructor(x: number, y: number, healthMax: number, scaleSize: number, name: string, 
+	constructor(x: number, y: number, healthMax: number, name: string, 
         image: HTMLImageElement,
 		imageHandler: ImageHandler,
 		frames: number, 
@@ -68,8 +66,6 @@ export class AttackedObject {
 		this.image = image;
 
 		this.healthMax = this._health = healthMax; //максимум хп
-
-		this.scaleSize = scaleSize;
 
 		this.x = x;
 		this.y = y;
@@ -86,14 +82,14 @@ export class AttackedObject {
 			return this.width / ((this.animation.image.width || 1) / this.animation.frames) * (this.animation.image.height || 1);
 		}
 
-		return this.image.height * this.scaleSize;
+		return this.image.height;
 	}
 	get width(): number {
 		if(this.animation){
-			return this.animation.image.width / this.animation.frames * this.scaleSize;
+			return this.animation.image.width / this.animation.frames;
 		}
 
-		return this.image.width * this.scaleSize;
+		return this.image.width;
 	}
 
 	get shiftXForCenter(){
@@ -190,13 +186,13 @@ export class AttackedObject {
 		var src = imageOrAnimation instanceof HTMLImageElement 
 			? imageOrAnimation.src 
 			: imageOrAnimation.image.src;
-		var key = src + '|' + frame + '|' + this.angle + '|' + (this.isInvertDraw ? '1' : '0') + '|' + this.scaleSize;
+		var key = src + '|' + frame + '|' + this.angle + '|' + (this.isInvertDraw ? '1' : '0');
 		if(key in this._canvas){
 			this.currentCanvas = this._canvas[key];
 		}
 		else{
-            var width = imageOrAnimation.width * this.scaleSize;
-            var height = imageOrAnimation.height * this.scaleSize;
+            var width = imageOrAnimation.width;
+            var height = imageOrAnimation.height;
 
 			const angleRad = Math.abs(this.angle * Math.PI / 180);
 			const canvasWidth = Math.max(1, Math.ceil(Math.abs(width * Math.cos(angleRad)) + Math.abs(height * Math.sin(angleRad))));

@@ -7,9 +7,13 @@ import {Helper} from '../../helpers/Helper';
 
 import {ImageHandler} from '../../../gameApp/ImageHandler';
 import {Resources} from '../../../gameApp/resources/Resources';
+import {Animals} from '../../../gameApp/animals/Animals';
 
 import {Menu} from '../../components/Menu/Menu';
 import {Game} from '../../../gameApp/gameSystems/Game';
+import {Deer} from '../../../gameApp/animals/Deer';
+import { Tree } from '../../../gameApp/resources/mined/Tree';
+import { Wood } from '../../../gameApp/resources/collected/Wood';
 
 import './TestPage.scss';  
 
@@ -20,7 +24,6 @@ class TestPage extends React.Component {
         {
             key: 'Tree resource test',
             code: () => {
-                const { Tree } = require('../../../gameApp/resources/mined/Tree');
                 Tree.init();
 
                 Resources.AddResource(new Tree(0, 50, 0));
@@ -39,12 +42,32 @@ class TestPage extends React.Component {
         {
             key: 'Wood',
             code: () => {
-                const { Wood } = require('../../../gameApp/resources/collected/Wood');
                 Wood.init();
 
                 Resources.AddResource(new Wood(200, 200, 0));
             }
-        }
+        },
+
+        {
+            key: 'Deer',
+            code: () => {
+                Deer.init();
+
+                Resources.AddResource(new Tree(0, 50, 0));
+                Resources.AddResource(new Tree(200, 550, 1));
+                Resources.AddResource(new Tree(500, 50, 2));
+                Resources.AddResource(new Tree(700, 450, 3));
+                Resources.AddResource(new Tree(900, 50, 4));
+                Resources.AddResource(new Tree(1200, 350, 5));
+                Resources.AddResource(new Tree(1400, 50, 6));
+
+                Animals.add(new Deer(750, 350));
+
+                Menu.hide();
+                Game.continue();
+            }
+        },
+
     ];
 
     waitLoadingImage(imageHandler: ImageHandler, callback: Function){

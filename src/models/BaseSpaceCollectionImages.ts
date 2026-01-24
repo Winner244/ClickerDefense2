@@ -25,6 +25,7 @@ export interface BaseMovingImages {
 
 /// Интерфейс для всех изображений животного
 export interface AnimalImages extends BaseMovingImages {
+    initialImage: HTMLImageElement;  //начальная картинка животного - для редактора карты - обозначает зону спавна животного и его ареал обитания
     imageEating: ImagesToAnimation;  //поедание пищи
     imageEatingStart: ImagesToAnimation;  //приступаем к поеданию пищи (наклон головы вниз)
     imageLooking: ImagesToAnimation;  //осматривание окрестностей

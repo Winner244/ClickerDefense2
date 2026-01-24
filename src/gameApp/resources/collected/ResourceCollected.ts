@@ -19,11 +19,10 @@ export class ResourceCollected extends AttackedObject{
 
     constructor(x: number, y: number, bottomY: number,
         healthMax: number, 
-        scaleSize: number, 
         name: string, 
         image: HTMLImageElement, imageHandler: any, frames: number, animationDurationMs: number)
     {
-        super(x, y, healthMax, scaleSize, name, image, imageHandler, frames, animationDurationMs);
+        super(x, y, healthMax, name, image, imageHandler, frames, animationDurationMs);
         this.bottomY = bottomY;
     }
 

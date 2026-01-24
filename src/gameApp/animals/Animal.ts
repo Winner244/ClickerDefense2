@@ -20,15 +20,13 @@ export class Animal extends AttackedObject{
 	constructor(
 		x: number, 
 		y: number, 
-		scaleSize: number,
 		name: string, 
-		imageInitial: HTMLImageElement, 
 		imageCollection: AnimalImages, 
 		healthMax: number, 
 		speed: number,
 		imageHandler: ImageHandler)
 	{
-		super(x, y, healthMax * scaleSize, scaleSize, name, imageInitial, imageHandler, 1, 0);
+		super(x, y, healthMax, name, imageCollection.initialImage, imageHandler, 1, 0);
 
 		this.speed = speed; //скорость (пикселей в секунду)
         this.imageCollection = imageCollection;
