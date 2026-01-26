@@ -50,12 +50,16 @@
         text-transform: uppercase;
         letter-spacing: 0.6px;
         margin-bottom: 6px;
+        cursor: pointer;
+        user-select: none;
     }
 
     &__sectionSubtitle{
         font-size: 13px;
         color: #5a3410;
         margin-bottom: 8px;
+        cursor: pointer;
+        user-select: none;
     }
 
     &__items{

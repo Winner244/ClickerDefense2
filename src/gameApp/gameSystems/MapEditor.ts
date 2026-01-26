@@ -6,8 +6,12 @@ import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { ResourceMined } from '../resources/mined/ResourceMined';
 import { MapStorage } from '../resources/MapStorage';
 import { Tree } from '../resources/mined/Tree';
+import { Floor } from '../floor/Floor';
+import { Grass } from '../floor/Grass';
 
-export type PaletteSelection = { type: 'tree'; variant: number };
+export type PaletteSelection =
+    | { type: 'tree'; variant: number }
+    | { type: 'grass'; variant: number };
 
 export type MapEditorUiState = {
     palette: PaletteSelection | null;
@@ -144,11 +148,14 @@ export class MapEditor {
         }
 
         if (MapEditor.draggingResourceId && Mouse.isLeftDown) {
-            const dragged = MapEditor.getResourceById(MapEditor.draggingResourceId);
+            const dragged = MapEditor.getObjectById(MapEditor.draggingResourceId);
             if (dragged && MapEditor.dragOffset) {
                 dragged.x = worldX - MapEditor.dragOffset.x;
                 dragged.y = worldY - MapEditor.dragOffset.y;
-                Resources.resortMined();
+
+				if (!(dragged instanceof Grass)) {
+					Resources.resortMined();
+				}
             }
             return;
         }
@@ -186,8 +193,8 @@ export class MapEditor {
             MapEditor.drawPaletteGhost(MapEditor.lastPointerWorld.x, MapEditor.lastPointerWorld.y, MapEditor.palette);
         }
 
-        const resource = MapEditor.getResourceById(MapEditor.selectedResourceId)
-            || (!MapEditor.palette ? MapEditor.getResourceById(MapEditor.hoveredResourceId) : null);
+        const resource = MapEditor.getObjectById(MapEditor.selectedResourceId)
+            || (!MapEditor.palette ? MapEditor.getObjectById(MapEditor.hoveredResourceId) : null);
 
         MapEditor.deleteButtonRect = null;
         if (!resource) {
@@ -229,10 +236,37 @@ export class MapEditor {
                 Draw.ctx.restore();
                 return;
             }
+
+            case 'grass': {
+                Grass.init();
+                const image = Grass.getEditorImage(palette.variant);
+                if (!image || !image.complete) {
+                    return;
+                }
+
+				const bg = Draw.backgroundCtx;
+				if (!bg) {
+					return;
+				}
+
+                const width = image.width || 64;
+                const height = image.height || 64;
+                const x = worldX - width / 2;
+                const y = worldY - height / 2;
+
+				// Grass must be previewed on the background layer.
+				Camera.beginWorldFor(bg);
+				bg.save();
+				bg.globalAlpha = 0.9;
+				bg.drawImage(image, x, y, width, height);
+				bg.restore();
+				Camera.endWorldFor(bg);
+                return;
+            }
         }
     }
 
-    private static drawDeleteButton(resource: ResourceCollected | ResourceMined, bounds: { x: number; y: number; width: number; height: number }): void {
+    private static drawDeleteButton(resource: EditorSelectable, bounds: { x: number; y: number; width: number; height: number }): void {
         const size = 26 / Camera.zoom;
         const offset = 8 / Camera.zoom;
         const x = bounds.x + bounds.width - size;
@@ -301,14 +335,25 @@ export class MapEditor {
     }
 
     private static deleteResource(resourceId: string): void {
-        Resources.DestroyResource(resourceId);
-        Resources.resortMined();
+        const obj = MapEditor.getObjectById(resourceId);
+        if (!obj) {
+            return;
+        }
+
+        if (obj instanceof Grass) {
+            Floor.removeGrass(obj.id);
+        }
+        else {
+            Resources.DestroyResource(resourceId);
+            Resources.resortMined();
+        }
         MapEditor.clearSelection();
         MapEditor.saveTempMap();
     }
 
     private static placePalette(worldX: number, worldY: number, palette: PaletteSelection): void {
         let newResource: ResourceMined | null = null;
+        let newGrass: Grass | null = null;
         switch (palette.type) {
             case 'tree':
                 Tree.init();
@@ -319,6 +364,14 @@ export class MapEditor {
                 newResource.x = worldX - width / 2;
                 newResource.y = worldY - height / 2;
                 break;
+
+            case 'grass':
+                Grass.init();
+                newGrass = new Grass(worldX, worldY, palette.variant ?? 0);
+                // Align to click center for easier placement
+                newGrass.x = worldX - newGrass.width / 2;
+                newGrass.y = worldY - newGrass.height / 2;
+                break;
         }
 
         if (newResource) {
@@ -328,13 +381,21 @@ export class MapEditor {
             MapEditor.saveTempMap();
             MapEditor.notify();
         }
+
+		if (newGrass) {
+			Floor.addGrass(newGrass);
+			MapEditor.selectedResourceId = newGrass.id;
+			MapEditor.saveTempMap();
+			MapEditor.notify();
+		}
     }
 
     private static saveTempMap(): void {
         MapStorage.persistTempFromResources();
     }
 
-    private static findResource(worldX: number, worldY: number): ResourceCollected | ResourceMined | null {
+    private static findResource(worldX: number, worldY: number): EditorSelectable | null {
+        // First check normal resources (they are visually above the floor)
         const all: Array<ResourceCollected | ResourceMined> = [
             ...Resources.allCollected,
             ...Resources.allMined
@@ -344,6 +405,14 @@ export class MapEditor {
             const resource = all[i];
             if (MapEditor.isPointInside(resource, worldX, worldY)) {
                 return resource;
+            }
+        }
+
+        // Then check floor grass
+        for (let i = Floor.grass.length - 1; i >= 0; i--) {
+            const g = Floor.grass[i];
+            if (g.containsPoint(worldX, worldY)) {
+                return g;
             }
         }
 
@@ -363,7 +432,16 @@ export class MapEditor {
         return true; // fallback to bounding box if currentCanvas is not ready
     }
 
-    private static getBounds(resource: ResourceCollected | ResourceMined): { x: number; y: number; width: number; height: number } {
+    private static getBounds(resource: EditorSelectable): { x: number; y: number; width: number; height: number } {
+        if (resource instanceof Grass) {
+            return {
+                x: resource.x,
+                y: resource.y,
+                width: resource.width,
+                height: resource.height,
+            };
+        }
+
         if (resource.currentCanvas) {
             const width = resource.currentCanvas.width;
             const height = resource.currentCanvas.height;
@@ -383,12 +461,19 @@ export class MapEditor {
         };
     }
 
-    private static getResourceById(resourceId: string | null): ResourceCollected | ResourceMined | null {
+    private static getObjectById(resourceId: string | null): EditorSelectable | null {
         if (!resourceId) {
             return null;
         }
 
-        const found = Resources.allMined.find(r => r.id === resourceId) || Resources.allCollected.find(r => r.id === resourceId);
-        return found || null;
+        const found = Resources.allMined.find(r => r.id === resourceId)
+            || Resources.allCollected.find(r => r.id === resourceId);
+        if (found) {
+            return found;
+        }
+
+        return Floor.getGrassById(resourceId);
     }
 }
+
+type EditorSelectable = ResourceCollected | ResourceMined | Grass;

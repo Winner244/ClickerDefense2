@@ -17,7 +17,7 @@ export class Animal extends AttackedObject{
     isDead: boolean = false; //мертв?
 
     imageCollection: AnimalImages; //коллекция изображений животного для анимаций разного состояния
-    currentState: State; //текущее состояние животного
+    currentState: State|null; //текущее состояние животного
     states: {[key: string]: State} = {}; //все состояния животного
 
 	constructor(
@@ -33,6 +33,7 @@ export class Animal extends AttackedObject{
 
 		this.speed = speed; //скорость (пикселей в секунду)
         this.imageCollection = imageCollection;
+		this.currentState = null;
 	}
 
 	logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[]): void{

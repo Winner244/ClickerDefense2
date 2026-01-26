@@ -1,5 +1,10 @@
 .gameDisplay{
 
+    &__canvasStack{
+        position: relative;
+        width: 100%;
+    }
+
     &__header{
         height: 50px;
         background-color: rgb(189 128 22);
@@ -28,8 +33,20 @@
     &__canvas{ 
         display: block;
         width: 100%;
-        position: relative;
+        position: absolute;
+        left: 0;
+        top: 0;
         z-index: 10;
+    }
+
+    &__backgroundCanvas{
+        display: block;
+        width: 100%;
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 0;
+        pointer-events: none;
     }
 
     &__menuButton{

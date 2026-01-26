@@ -61,7 +61,6 @@ export class Tree extends ResourceMined{
     constructor(x: number, y: number, variant: number = 0){
         super(x, y,  
 			Tree.HEALTH_MAX, //health max
-			1, //scale size
             Tree.name,
             (Tree.images.length
                 ? Tree.images[Tree.normalizeVariant(variant) % Tree.images.length]

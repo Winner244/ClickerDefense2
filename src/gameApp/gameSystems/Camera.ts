@@ -180,14 +180,22 @@ export class Camera {
     }
 
     static beginWorld(): void {
-        Draw.ctx.save();
+        Camera.beginWorldFor(Draw.ctx);
+    }
+
+    static beginWorldFor(ctx: CanvasRenderingContext2D): void {
+        ctx.save();
         const z = Camera._clampZoom(Camera.zoom);
         // World -> Screen: (world - (x,y)) * zoom
-        Draw.ctx.setTransform(z, 0, 0, z, -Camera.x * z, -Camera.y * z);
+        ctx.setTransform(z, 0, 0, z, -Camera.x * z, -Camera.y * z);
     }
 
     static endWorld(): void {
-        Draw.ctx.restore();
+        Camera.endWorldFor(Draw.ctx);
+    }
+
+    static endWorldFor(ctx: CanvasRenderingContext2D): void {
+        ctx.restore();
     }
 
     static screenToWorldX(screenX: number): number {

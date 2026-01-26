@@ -1,10 +1,13 @@
 import { Resources } from './Resources';
 import { Tree } from './mined/Tree';
+import { Floor } from '../floor/Floor';
+import { Grass } from '../floor/Grass';
 
-export type MapResourceType = 'tree';
+export type MapResourceType = 'tree' | 'grass';
 
 export interface MapResourceDto {
     type: MapResourceType;
+    id?: string;
     x: number;
     y: number;
     variant?: number;
@@ -33,6 +36,7 @@ export class MapStorage {
 
     static applyMap(map: MapResourceDto[]): void {
         Resources.clear();
+        Floor.clear();
         map.forEach(item => this.spawnResource(item));
         Resources.resortMined();
     }
@@ -75,6 +79,16 @@ export class MapStorage {
             }
         });
 
+        Floor.grass.forEach(item => {
+            map.push({
+                type: 'grass',
+                id: item.id,
+                x: item.x,
+                y: item.y,
+                variant: item.variant,
+            });
+        });
+
         return map;
     }
 
@@ -93,6 +107,7 @@ export class MapStorage {
         }
         else {
             Resources.clear();
+            Floor.clear();
         }
         return map;
     }
@@ -103,6 +118,11 @@ export class MapStorage {
                 Tree.init();
                 Resources.AddResource(new Tree(item.x, item.y, item.variant ?? 0));
                 break;
+
+            case 'grass':
+                Grass.init();
+                Floor.addGrass(new Grass(item.x, item.y, item.variant ?? 0, item.id));
+                break;
         }
     }
 
@@ -111,7 +131,7 @@ export class MapStorage {
             return null;
         }
 
-        if (raw.type !== 'tree') {
+        if (raw.type !== 'tree' && raw.type !== 'grass') {
             return null;
         }
 
@@ -121,9 +141,13 @@ export class MapStorage {
             return null;
         }
 
+
         const variant = Number(raw.variant);
+        const id = typeof raw.id === 'string' ? raw.id : undefined;
+
         return {
-            type: 'tree',
+            type: raw.type,
+            id,
             x,
             y,
             variant: Number.isFinite(variant) ? variant : 0,

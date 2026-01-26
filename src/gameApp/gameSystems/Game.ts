@@ -16,6 +16,7 @@ import {MapEditor} from './MapEditor';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
 import { Animals } from '../animals/Animals';
+import { Floor } from '../floor/Floor';
 
 
 
@@ -33,7 +34,7 @@ export class Game {
 	private static _animationId: number = 0; //техническая переменная для браузера
 
 	/** Инициализация игры */
-	static init(canvas: HTMLCanvasElement, isLoadResources: boolean = true): void{
+	static init(canvas: HTMLCanvasElement, backgroundCanvas: HTMLCanvasElement | null = null, isLoadResources: boolean = true): void{
 		Game.isWasInit = true;
 		Game.isPaused = true;
 		Game.isBlockMouseLogic = false;
@@ -42,7 +43,7 @@ export class Game {
 		Cursor.init();
 		Cursor.setCursor(Cursor.default);
 
-		Draw.init(canvas);
+		Draw.init(canvas, backgroundCanvas);
 		Camera.reset();
 		Camera.init(Draw.canvas);
 		Camera.setInputState(Game.isPaused, Game.isBlockMouseLogic);
@@ -177,6 +178,14 @@ export class Game {
 	}
 
 	private static drawAll(millisecondsFromStart: number, drawsDiffMs: number) : void{
+		// Background layer (floor/grass)
+		Draw.clearBackground();
+		if (Draw.backgroundCtx) {
+			Camera.beginWorldFor(Draw.backgroundCtx);
+			Floor.draw(Draw.backgroundCtx);
+			Camera.endWorldFor(Draw.backgroundCtx);
+		}
+
 		Draw.clear(); //очищаем холст
 
 		Camera.beginWorld();
@@ -192,6 +201,8 @@ export class Game {
 		if (Game.isPaused){
 			Draw.drawBlackout(); //затемняем фон
 		}
+        
+        Draw.drawBackgroundBlackout();
 
 		Game.lastDrawTime = millisecondsFromStart;
 	}

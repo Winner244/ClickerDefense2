@@ -26,6 +26,8 @@ type State = {
 class GameDisplay extends React.Component<Props, State> {
 
     private canvas: React.RefObject<HTMLCanvasElement>;
+    private backgroundCanvas: React.RefObject<HTMLCanvasElement>;
+    private canvasStack: React.RefObject<HTMLDivElement>;
     private unsubscribeWoodCount?: () => void;
     private boundOnResize?: () => void;
 
@@ -33,6 +35,8 @@ class GameDisplay extends React.Component<Props, State> {
         super(props);
 
         this.canvas = React.createRef();
+        this.backgroundCanvas = React.createRef();
+        this.canvasStack = React.createRef();
 
         this.state = {
             woodCount: Gamer.woodCount.value,
@@ -44,6 +48,10 @@ class GameDisplay extends React.Component<Props, State> {
             this.canvas.current.oncontextmenu = () => false;
         }
 
+		if (this.backgroundCanvas.current != null) {
+			this.backgroundCanvas.current.oncontextmenu = () => false;
+		}
+
         this.unsubscribeWoodCount = Gamer.woodCount.subscribe((woodCount) => {
             this.setState({ woodCount });
         });
@@ -52,7 +60,10 @@ class GameDisplay extends React.Component<Props, State> {
         this.boundOnResize = () => this.applyCanvasSize();
         window.addEventListener('resize', this.boundOnResize, { passive: true });
 
-        Game.init(this.canvas.current || new HTMLCanvasElement());
+        Game.init(
+            this.canvas.current || new HTMLCanvasElement(),
+            this.backgroundCanvas.current,
+        );
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
@@ -71,6 +82,8 @@ class GameDisplay extends React.Component<Props, State> {
 
     private applyCanvasSize(): void {
         const canvas = this.canvas.current;
+		const bgCanvas = this.backgroundCanvas.current;
+		const stack = this.canvasStack.current;
         if (!canvas) {
             return;
         }
@@ -80,11 +93,20 @@ class GameDisplay extends React.Component<Props, State> {
         const headerHeight = headerEl?.offsetHeight ?? 0;
         const cssHeight = Math.max(1, window.innerHeight - headerHeight);
 
-        canvas.style.width = '100%';
-        canvas.style.height = `${cssHeight}px`;
+        if (stack) {
+            stack.style.height = `${cssHeight}px`;
+        }
+
+        [canvas, bgCanvas].forEach(c => {
+            if (!c) {
+                return;
+            }
+            c.style.width = '100%';
+            c.style.height = `${cssHeight}px`;
+        });
 
         // Match internal resolution to displayed CSS size (avoids stretching).
-        const rect = canvas.getBoundingClientRect();
+		const rect = (stack || canvas).getBoundingClientRect();
         const nextWidth = Math.max(1, Math.floor(rect.width));
         const nextHeight = Math.max(1, Math.floor(rect.height));
 
@@ -93,6 +115,15 @@ class GameDisplay extends React.Component<Props, State> {
         }
         if (canvas.height !== nextHeight) {
             canvas.height = nextHeight;
+        }
+
+        if (bgCanvas) {
+            if (bgCanvas.width !== nextWidth) {
+                bgCanvas.width = nextWidth;
+            }
+            if (bgCanvas.height !== nextHeight) {
+                bgCanvas.height = nextHeight;
+            }
         }
     }
 
@@ -123,7 +154,10 @@ class GameDisplay extends React.Component<Props, State> {
                     </button>
                 </div>
             )}
-            <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>
+            <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
+                <canvas className={s.gameDisplay__backgroundCanvas} ref={this.backgroundCanvas}></canvas>
+                <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>
+            </div>
         </>
     }
 }

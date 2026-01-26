@@ -2,13 +2,18 @@
 export class Draw{
 	static canvas: HTMLCanvasElement;
 	static ctx: CanvasRenderingContext2D;
+	static backgroundCanvas: HTMLCanvasElement | null;
+	static backgroundCtx: CanvasRenderingContext2D | null;
 
 	private static filteredImages: { [Key: string]: { [Key: string]: OffscreenCanvas } } = {};
 	
-	static init(element: HTMLCanvasElement): void{
+	static init(element: HTMLCanvasElement, backgroundElement: HTMLCanvasElement | null = null): void{
 		this.canvas = element;
 		this.ctx = element.getContext('2d') || new CanvasRenderingContext2D();
 		this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+		this.backgroundCanvas = backgroundElement;
+		this.backgroundCtx = backgroundElement ? (backgroundElement.getContext('2d') || new CanvasRenderingContext2D()) : null;
 	}
 
 	/** Прорисовка жизней */
@@ -34,10 +39,27 @@ export class Draw{
 		Draw.ctx.clearRect(0, 0, Draw.canvas.width, Draw.canvas.height);
 	}
 
+	/** Очистка фонового холста (если есть) */
+	static clearBackground(){
+		if(!Draw.backgroundCtx || !Draw.backgroundCanvas){
+			return;
+		}
+		Draw.backgroundCtx.clearRect(0, 0, Draw.backgroundCanvas.width, Draw.backgroundCanvas.height);
+	}
+
 	/** Затемнение холста */
 	static drawBlackout(){
 		Draw.ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
 		Draw.ctx.fillRect(0, 0, Draw.canvas.width, Draw.canvas.height);
+	}
+
+	/** Затемнение фонового холста (если есть) */
+	static drawBackgroundBlackout(){
+		if(!Draw.backgroundCtx || !Draw.backgroundCanvas){
+			return;
+		}
+		Draw.backgroundCtx.fillStyle = "rgba(0, 0, 0, 0.3)";
+		Draw.backgroundCtx.fillRect(0, 0, Draw.backgroundCanvas.width, Draw.backgroundCanvas.height);
 	}
 
 	public static getFilteredImage(filter: string|null = null, image: HTMLImageElement, width: number, height: number): HTMLImageElement|OffscreenCanvas{

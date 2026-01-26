@@ -36,7 +36,6 @@ export class Wood extends ResourceCollected{
 	constructor(x: number, y: number, bottomY: number, variant: number = 0){
 		super(x, y, bottomY, 
 			1, //health max
-			0.5, //scale size
             Wood.name,
 			Wood.images[variant % Wood.images.length], 
             Wood.imageHandler, 0, 0);
