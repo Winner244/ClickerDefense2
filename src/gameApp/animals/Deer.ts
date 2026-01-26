@@ -2,6 +2,7 @@ import { ImageHandler } from "../ImageHandler";
 import { Animal } from "./Animal";
 import { Helper } from "../helpers/Helper";
 import { AnimalImages } from "../../models/BaseSpaceCollectionImages";
+import { ResourceCollected } from "../resources/collected/ResourceCollected";
 
 import ImageInitial1 from '../../assets/img/animals/deer/initial1.png';
 
@@ -27,9 +28,14 @@ import ImageRunningSideBottom1 from '../../assets/img/animals/deer/RunningSideBo
 
 import ImageLooking1 from '../../assets/img/animals/deer/looking1.png';
 
-import ImageEating1 from '../../assets/img/animals/deer/eating1.png';
+import ImageEating1 from '../../assets/img/animals/deer/eating/eating1.png';
 
-import ImageEatingStart1 from '../../assets/img/animals/deer/eatingStart1.png';
+import ImageEatingStart1 from '../../assets/img/animals/deer/eatingStart/eatingStart1.png';
+import ImageEatingStart2 from '../../assets/img/animals/deer/eatingStart/eatingStart2.png';
+import ImageEatingStart3 from '../../assets/img/animals/deer/eatingStart/eatingStart3.png';
+import ImageEatingStart4 from '../../assets/img/animals/deer/eatingStart/eatingStart4.png';
+import ImageEatingStart5 from '../../assets/img/animals/deer/eatingStart/eatingStart5.png';
+import ImageEatingStart6 from '../../assets/img/animals/deer/eatingStart/eatingStart6.png';
 
 import ImageHearing1 from '../../assets/img/animals/deer/hearing1.png';
 
@@ -58,8 +64,8 @@ export class Deer extends Animal {
             Deer.imageCollection.push({
                 initialImage: new Image(),
                 imageEatingStart: {
-                    images: [new Image()],
-                    frames: 1
+                    images: [new Image(), new Image(), new Image(), new Image(), new Image(), new Image()],
+                    frames: 6
                 },
                 imageEating: {
                     images: [],
@@ -121,9 +127,25 @@ export class Deer extends Animal {
 
             Deer.imageCollection.forEach((images, index) => {
 			    Deer.imageHandler.new(images.initialImage).src = ImageInitial1;
+                Deer.imageHandler.new(images.imageEatingStart.images[0]).src = ImageEatingStart1;
+                Deer.imageHandler.new(images.imageEatingStart.images[1]).src = ImageEatingStart2;
+                Deer.imageHandler.new(images.imageEatingStart.images[2]).src = ImageEatingStart3;
+                Deer.imageHandler.new(images.imageEatingStart.images[3]).src = ImageEatingStart4;
+                Deer.imageHandler.new(images.imageEatingStart.images[4]).src = ImageEatingStart5;
+                Deer.imageHandler.new(images.imageEatingStart.images[5]).src = ImageEatingStart6;
                 //TODO: other
             });
 		}
 	}
+
+    logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[]): void {
+        if (!this.imageHandler.isImagesCompleted) {
+            return;
+        }
+
+        //TODO: logic   AnimalPeacefulStates
+            //нужно сделать машину состояний
+            //анимации напрямую должны быть связаны с состояниями
+    }
 }
 Object.defineProperty(Deer, "name", { value: 'Deer', writable: false }); //fix production minification class names

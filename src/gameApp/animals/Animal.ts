@@ -7,6 +7,7 @@ import {ResourceCollected} from '../resources/collected/ResourceCollected';
 import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
 import { AnimalImages } from '../../models/BaseSpaceCollectionImages';
+import { State } from '../../models/State';
 
 
 /** Базовый класс для всех животных */
@@ -16,6 +17,8 @@ export class Animal extends AttackedObject{
     isDead: boolean = false; //мертв?
 
     imageCollection: AnimalImages; //коллекция изображений животного для анимаций разного состояния
+    currentState: State; //текущее состояние животного
+    states: {[key: string]: State} = {}; //все состояния животного
 
 	constructor(
 		x: number, 
