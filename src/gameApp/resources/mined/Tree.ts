@@ -4,7 +4,6 @@ import {Wood} from "../collected/Wood";
 
 import {ImageHandler} from "../../ImageHandler";
 import {AudioSystem} from "../../gameSystems/AudioSystem";
-import {Helper} from "../../helpers/Helper";
 
 
 import Tree1Image from '../../../assets/img/resources/tree/tree1.png';  
