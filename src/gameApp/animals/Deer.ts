@@ -45,18 +45,40 @@ export class Deer extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
 
     static readonly DEFAULT_RADIUS: number = 220;
+	static readonly DISPLAY_WIDTH_PX: number = 250;
+
+    private static readonly EATING_START_FRAME_DURATION_MS: number = 120;
 
     radius: number;
+
+    private _eatingLoopStage: 'forward' | 'holdLast' | 'reverse' | 'wait' = 'forward';
+    private _eatingLoopWaitMs: number = 0;
+    private _eatingLoopHoldLastMs: number = 0;
+    private _eatingStartFrameIndex: number = 0;
+    private _eatingStartFrameTimeAccMs: number = 0;
+
+    get width(): number {
+        return Deer.DISPLAY_WIDTH_PX;
+    }
+
+    get height(): number {
+        const img = this.image;
+        const imgW = img?.width || 0;
+        const imgH = img?.height || 0;
+        if (imgW <= 0 || imgH <= 0) {
+            return Deer.DISPLAY_WIDTH_PX;
+        }
+        return Deer.DISPLAY_WIDTH_PX / imgW * imgH;
+    }
 
     private static readonly imageCollection: AnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
 
     constructor(x: number, y: number, radius: number = Deer.DEFAULT_RADIUS) {
-        let variant = Helper.getRandom(1, Deer.imageCollection.length) - 1;
         super(
             x,
             y,
             Deer.name,
-            Deer.imageCollection[variant],
+            Deer.imageCollection[Helper.getRandom(1, Deer.imageCollection.length) - 1],
             3, //здоровье
             30, //скорость (пикселей в секунду)
             Deer.imageHandler
@@ -149,9 +171,75 @@ export class Deer extends Animal {
             return;
         }
 
-        //TODO: logic   AnimalPeacefulStates
-            //нужно сделать машину состояний
-            //анимации напрямую должны быть связаны с состояниями
+        super.logicBase(drawsDiffMs);
+
+        const eatingStartImages = this.imageCollection.imageEatingStart.images;
+        if (!eatingStartImages || eatingStartImages.length === 0) {
+            return;
+        }
+
+        // Ensure we always use EatingStart as the idle pose for this loop.
+        if (this._eatingLoopStage === 'wait') {
+            this._eatingLoopWaitMs -= drawsDiffMs;
+            this._eatingStartFrameIndex = 0;
+            this.image = eatingStartImages[0];
+            if (this._eatingLoopWaitMs <= 0) {
+                this._eatingLoopStage = 'forward';
+                this._eatingStartFrameTimeAccMs = 0;
+            }
+            return;
+        }
+
+        if (this._eatingLoopStage === 'holdLast') {
+            this._eatingLoopHoldLastMs -= drawsDiffMs;
+            this._eatingStartFrameIndex = eatingStartImages.length - 1;
+            this.image = eatingStartImages[this._eatingStartFrameIndex];
+            if (this._eatingLoopHoldLastMs <= 0) {
+                this._eatingLoopStage = 'reverse';
+                this._eatingStartFrameTimeAccMs = 0;
+            }
+            return;
+        }
+
+        this._eatingStartFrameTimeAccMs += drawsDiffMs;
+        const frameMs = Deer.EATING_START_FRAME_DURATION_MS;
+        while (this._eatingStartFrameTimeAccMs >= frameMs) {
+            this._eatingStartFrameTimeAccMs -= frameMs;
+
+            if (this._eatingLoopStage === 'forward') {
+                if (this._eatingStartFrameIndex < eatingStartImages.length - 1) {
+                    this._eatingStartFrameIndex++;
+                    this.image = eatingStartImages[this._eatingStartFrameIndex];
+                }
+                else {
+                    // Hold the last frame for random 1..3 seconds, then reverse.
+                    this._eatingLoopStage = 'holdLast';
+                    this._eatingLoopHoldLastMs = Helper.getRandom(1000, 3000);
+                    this._eatingStartFrameTimeAccMs = 0;
+                    this._eatingStartFrameIndex = eatingStartImages.length - 1;
+                    this.image = eatingStartImages[this._eatingStartFrameIndex];
+                    break;
+                }
+            }
+            else {
+                // reverse
+                if (this._eatingStartFrameIndex > 0) {
+                    this._eatingStartFrameIndex--;
+                    this.image = eatingStartImages[this._eatingStartFrameIndex];
+                }
+                else {
+                    // Finished reverse, wait random 1..5 seconds then repeat.
+                    this._eatingLoopStage = 'wait';
+                    this._eatingLoopWaitMs = Helper.getRandom(1000, 5000);
+                    this._eatingStartFrameTimeAccMs = 0;
+                    this.image = eatingStartImages[0];
+                    break;
+                }
+            }
+        }
+
+        // Keep image in sync even when frame accumulator didn't cross a boundary.
+        this.image = eatingStartImages[Math.max(0, Math.min(this._eatingStartFrameIndex, eatingStartImages.length - 1))];
     }
 }
 Object.defineProperty(Deer, "name", { value: 'Deer', writable: false }); //fix production minification class names

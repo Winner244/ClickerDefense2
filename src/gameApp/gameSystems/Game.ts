@@ -97,9 +97,11 @@ export class Game {
 
 		AnimationsSystem.logic();
 
-        Resources.logic(drawsDiffMs);
-
-        Animals.logic(drawsDiffMs, Resources.allCollected);
+		// In Map Editor we keep rendering, but avoid applying gameplay logic.
+		if (!MapEditor.isActive) {
+			Resources.logic(drawsDiffMs);
+			Animals.logic(drawsDiffMs, Resources.allCollected);
+		}
 
         Cursor.logic(drawsDiffMs);
 
