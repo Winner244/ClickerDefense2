@@ -8,15 +8,23 @@ import { MapStorage } from '../resources/MapStorage';
 import { Tree } from '../resources/mined/Tree';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
+import { Animals } from '../animals/Animals';
+import { Animal } from '../animals/Animal';
+import { Deer } from '../animals/Deer';
+
+import DeerInitialImageUrl from '../../assets/img/animals/deer/initial1.png';
 
 export type PaletteSelection =
     | { type: 'tree'; variant: number }
-    | { type: 'grass'; variant: number };
+    | { type: 'grass'; variant: number }
+    | { type: 'deer' };
 
 export type MapEditorUiState = {
     palette: PaletteSelection | null;
     selectedResourceId: string | null;
     hoveredResourceId: string | null;
+    selectedKind: 'tree' | 'grass' | 'deer' | null;
+    deerRadius: number | null;
 };
 
 export class MapEditor {
@@ -31,6 +39,9 @@ export class MapEditor {
     private static draggingResourceId: string | null = null;
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
+
+    private static deerRadius: number = Deer.DEFAULT_RADIUS;
+    private static deerGhostImage: HTMLImageElement | null = null;
 
     private static listeners: Array<(state: MapEditorUiState) => void> = [];
 
@@ -48,10 +59,29 @@ export class MapEditor {
     }
 
     private static getUiState(): MapEditorUiState {
+        const selectedObject = this.getObjectById(this.selectedResourceId);
+        const selectedKind: 'tree' | 'grass' | 'deer' | null =
+            selectedObject instanceof Deer
+                ? 'deer'
+                : selectedObject instanceof Grass
+                    ? 'grass'
+                    : selectedObject
+                        ? 'tree'
+                        : null;
+
+        const deerRadius: number | null =
+            selectedObject instanceof Deer
+                ? selectedObject.radius
+                : this.palette?.type === 'deer'
+                    ? this.deerRadius
+                    : null;
+
         return {
             palette: this.palette,
             selectedResourceId: this.selectedResourceId,
             hoveredResourceId: this.hoveredResourceId,
+            selectedKind,
+            deerRadius,
         };
     }
 
@@ -84,6 +114,18 @@ export class MapEditor {
         MapEditor.selectedResourceId = null;
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
+        MapEditor.notify();
+    }
+
+    static setDeerRadius(radius: number): void {
+        MapEditor.deerRadius = radius;
+
+        const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
+        if (selected instanceof Deer) {
+            selected.radius = radius;
+            MapEditor.saveTempMap();
+        }
+
         MapEditor.notify();
     }
 
@@ -153,7 +195,7 @@ export class MapEditor {
                 dragged.x = worldX - MapEditor.dragOffset.x;
                 dragged.y = worldY - MapEditor.dragOffset.y;
 
-				if (!(dragged instanceof Grass)) {
+				if (!(dragged instanceof Grass) && !(dragged instanceof Deer)) {
 					Resources.resortMined();
 				}
             }
@@ -199,6 +241,10 @@ export class MapEditor {
         MapEditor.deleteButtonRect = null;
         if (!resource) {
             return;
+        }
+
+        if (MapEditor.selectedResourceId && resource instanceof Deer) {
+            MapEditor.drawRadiusCircle(resource.centerX, resource.centerY, resource.radius);
         }
 
         const bounds = MapEditor.getBounds(resource);
@@ -263,7 +309,45 @@ export class MapEditor {
 				Camera.endWorldFor(bg);
                 return;
             }
+
+            case 'deer': {
+                if (!MapEditor.deerGhostImage) {
+                    MapEditor.deerGhostImage = new Image();
+                    MapEditor.deerGhostImage.src = DeerInitialImageUrl;
+                }
+
+                const image = MapEditor.deerGhostImage;
+                if (!image.complete) {
+                    return;
+                }
+
+                const width = image.width || 96;
+                const height = image.height || 96;
+                const x = worldX - width / 2;
+                const y = worldY - height / 2;
+
+                MapEditor.drawRadiusCircle(worldX, worldY, MapEditor.deerRadius);
+
+                Draw.ctx.save();
+                Draw.ctx.globalAlpha = 0.9;
+                Draw.ctx.drawImage(image, x, y, width, height);
+                Draw.ctx.restore();
+                return;
+            }
         }
+    }
+
+    private static drawRadiusCircle(centerX: number, centerY: number, radius: number): void {
+        const r = Math.max(1, radius);
+        Draw.ctx.save();
+        Draw.ctx.beginPath();
+        Draw.ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
+        Draw.ctx.fillStyle = 'rgba(38, 200, 80, 0.16)';
+        Draw.ctx.fill();
+        Draw.ctx.lineWidth = 2 / Camera.zoom;
+        Draw.ctx.strokeStyle = 'rgba(38, 200, 80, 0.95)';
+        Draw.ctx.stroke();
+        Draw.ctx.restore();
     }
 
     private static drawDeleteButton(resource: EditorSelectable, bounds: { x: number; y: number; width: number; height: number }): void {
@@ -343,6 +427,9 @@ export class MapEditor {
         if (obj instanceof Grass) {
             Floor.removeGrass(obj.id);
         }
+        else if (obj instanceof Deer) {
+            Animals.removeById(obj.id);
+        }
         else {
             Resources.DestroyResource(resourceId);
             Resources.resortMined();
@@ -354,6 +441,7 @@ export class MapEditor {
     private static placePalette(worldX: number, worldY: number, palette: PaletteSelection): void {
         let newResource: ResourceMined | null = null;
         let newGrass: Grass | null = null;
+        let newAnimal: Animal | null = null;
         switch (palette.type) {
             case 'tree':
                 Tree.init();
@@ -372,6 +460,17 @@ export class MapEditor {
                 newGrass.x = worldX - newGrass.width / 2;
                 newGrass.y = worldY - newGrass.height / 2;
                 break;
+
+            case 'deer': {
+                Deer.init();
+                const deer = new Deer(worldX, worldY, MapEditor.deerRadius);
+                const width = deer.width || 96;
+                const height = deer.height || 96;
+                deer.x = worldX - width / 2;
+                deer.y = worldY - height / 2;
+                newAnimal = deer;
+                break;
+            }
         }
 
         if (newResource) {
@@ -388,6 +487,13 @@ export class MapEditor {
 			MapEditor.saveTempMap();
 			MapEditor.notify();
 		}
+
+        if (newAnimal) {
+            Animals.add(newAnimal);
+            MapEditor.selectedResourceId = newAnimal.id;
+            MapEditor.saveTempMap();
+            MapEditor.notify();
+        }
     }
 
     private static saveTempMap(): void {
@@ -395,6 +501,14 @@ export class MapEditor {
     }
 
     private static findResource(worldX: number, worldY: number): EditorSelectable | null {
+        // Animals are visually above resources, so check them first
+        for (let i = Animals.all.length - 1; i >= 0; i--) {
+            const animal = Animals.all[i];
+            if (MapEditor.isPointInside(animal, worldX, worldY)) {
+                return animal;
+            }
+        }
+
         // First check normal resources (they are visually above the floor)
         const all: Array<ResourceCollected | ResourceMined> = [
             ...Resources.allCollected,
@@ -419,7 +533,7 @@ export class MapEditor {
         return null;
     }
 
-    private static isPointInside(resource: ResourceCollected | ResourceMined, worldX: number, worldY: number): boolean {
+    private static isPointInside(resource: EditorSelectable, worldX: number, worldY: number): boolean {
         const bounds = MapEditor.getBounds(resource);
         if (worldX < bounds.x || worldX > bounds.x + bounds.width || worldY < bounds.y || worldY > bounds.y + bounds.height) {
             return false;
@@ -466,6 +580,11 @@ export class MapEditor {
             return null;
         }
 
+        const animal = Animals.all.find(a => a.id === resourceId);
+        if (animal) {
+            return animal;
+        }
+
         const found = Resources.allMined.find(r => r.id === resourceId)
             || Resources.allCollected.find(r => r.id === resourceId);
         if (found) {
@@ -476,4 +595,4 @@ export class MapEditor {
     }
 }
 
-type EditorSelectable = ResourceCollected | ResourceMined | Grass;
+type EditorSelectable = ResourceCollected | ResourceMined | Grass | Animal;

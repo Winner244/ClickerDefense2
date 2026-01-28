@@ -72,4 +72,14 @@ export class Animals{
 	static add(animal: Animal): void{
 		Animals.all.push(animal);
 	}
+
+	static removeById(id: string): boolean {
+		const index = Animals.all.findIndex(a => a.id === id);
+		if (index === -1) {
+			return false;
+		}
+		Animals.all[index].destroy();
+		Animals.all.splice(index, 1);
+		return true;
+	}
 }

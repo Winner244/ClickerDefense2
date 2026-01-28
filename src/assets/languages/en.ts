@@ -23,5 +23,28 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
     },
     TopHeader: {
         MenuButtonLabel: 'Menu'
+    },
+    EditMap: {
+        HeaderLabel: 'Map editor',
+        SubtitleLabel: 'All actions are saved automatically',
+
+        SectionResourcesLabel: 'Resources',
+        SectionResourcesTreesLabel: 'Trees',
+
+        SectionFloorLabel: 'Floor',
+        SectionFloorGrassLabel: 'Grass',
+
+        SectionAnimalsLabel: 'Animals',
+        SectionAnimalsDeerLabel: 'Deer',
+
+        AnimalCreatingRadiusLabel: 'Creating radius',
+
+        SectionControlsLabel: 'Controls',
+        SectionControlsHintsLabel: 'Hints',
+        HintLine1: 'LMB — place an item or select an existing one. Drag the selected object.',
+        HintLine2: 'RMB or Esc — clear selection.',
+        HintLine3: 'Delete or trash button — delete the object.',
+        SaveButtonLabel: 'Save',
+        SavedStatusLabel: 'Saved',
     }
 }

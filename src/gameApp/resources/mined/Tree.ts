@@ -13,6 +13,7 @@ import Tree4Image from '../../../assets/img/resources/tree/tree4.png';
 import Tree5Image from '../../../assets/img/resources/tree/tree5.png';  
 import Tree6Image from '../../../assets/img/resources/tree/tree6.png';  
 import Tree7Image from '../../../assets/img/resources/tree/tree7.png'; 
+import Tree8Image from '../../../assets/img/resources/tree/tree8.png'; 
 
 import Axe1Image from '../../../assets/img/cursors/axe1.png';  
 
@@ -41,12 +42,11 @@ export class Tree extends ResourceMined{
         4: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
         5: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.88 },
         6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
+        7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
     };
 
     private static normalizeVariant(variant: number): number {
-        const fallbackVariants = 7;
-        const variantsCount = Tree.images.length || fallbackVariants;
-        return Math.abs(Math.floor(variant)) % Math.max(1, variantsCount);
+        return Math.abs(Math.floor(variant)) % Math.max(1, Tree.images.length);
     }
 
     static getEditorImage(variant: number): HTMLImageElement | null {
@@ -81,6 +81,7 @@ export class Tree extends ResourceMined{
 			Tree.imageHandler.add(Tree.images).src = Tree5Image;
 			Tree.imageHandler.add(Tree.images).src = Tree6Image;
 			Tree.imageHandler.add(Tree.images).src = Tree7Image;
+			Tree.imageHandler.add(Tree.images).src = Tree8Image;
 			Tree.imageHandler.new(Tree.cursorAxe).src = Axe1Image;
 			AudioSystem.load(Axe1Sound);
 		}

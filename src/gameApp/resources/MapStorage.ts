@@ -2,8 +2,10 @@ import { Resources } from './Resources';
 import { Tree } from './mined/Tree';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
+import { Animals } from '../animals/Animals';
+import { Deer } from '../animals/Deer';
 
-export type MapResourceType = 'tree' | 'grass';
+export type MapResourceType = 'tree' | 'grass' | 'deer';
 
 export interface MapResourceDto {
     type: MapResourceType;
@@ -11,6 +13,7 @@ export interface MapResourceDto {
     x: number;
     y: number;
     variant?: number;
+    radius?: number;
 }
 
 export class MapStorage {
@@ -37,6 +40,7 @@ export class MapStorage {
     static applyMap(map: MapResourceDto[]): void {
         Resources.clear();
         Floor.clear();
+        Animals.init();
         map.forEach(item => this.spawnResource(item));
         Resources.resortMined();
     }
@@ -89,6 +93,17 @@ export class MapStorage {
             });
         });
 
+        Animals.all.forEach(animal => {
+            if (animal instanceof Deer) {
+                map.push({
+                    type: 'deer',
+                    x: animal.x,
+                    y: animal.y,
+                    radius: animal.radius,
+                });
+            }
+        });
+
         return map;
     }
 
@@ -123,6 +138,11 @@ export class MapStorage {
                 Grass.init();
                 Floor.addGrass(new Grass(item.x, item.y, item.variant ?? 0, item.id));
                 break;
+
+            case 'deer':
+                Deer.init();
+                Animals.add(new Deer(item.x, item.y, item.radius ?? Deer.DEFAULT_RADIUS));
+                break;
         }
     }
 
@@ -131,7 +151,7 @@ export class MapStorage {
             return null;
         }
 
-        if (raw.type !== 'tree' && raw.type !== 'grass') {
+        if (raw.type !== 'tree' && raw.type !== 'grass' && raw.type !== 'deer') {
             return null;
         }
 
@@ -143,6 +163,7 @@ export class MapStorage {
 
 
         const variant = Number(raw.variant);
+        const radius = Number(raw.radius);
         const id = typeof raw.id === 'string' ? raw.id : undefined;
 
         return {
@@ -151,6 +172,7 @@ export class MapStorage {
             x,
             y,
             variant: Number.isFinite(variant) ? variant : 0,
+            radius: Number.isFinite(radius) ? radius : undefined,
         };
     }
 

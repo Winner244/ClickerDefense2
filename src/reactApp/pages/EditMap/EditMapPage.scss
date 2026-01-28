@@ -149,4 +149,23 @@
         font-size: 12px;
         color: #2d6b1f;
     }
+
+    &__slider{
+        margin-top: 10px;
+        padding: 8px 10px;
+        background: rgba(255, 248, 233, 0.8);
+        border: 1px dashed #8f5d1e;
+        border-radius: 8px;
+
+        input[type='range']{
+            width: 100%;
+        }
+    }
+
+    &__sliderLabel{
+        font-size: 12px;
+        color: #3b240f;
+        margin-bottom: 6px;
+        font-family: Courier, monospace;
+    }
 }

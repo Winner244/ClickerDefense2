@@ -21,5 +21,28 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
     },
     TopHeader: {
         MenuButtonLabel: string
+    },
+    EditMap: {
+        HeaderLabel: string;
+        SubtitleLabel: string;
+
+        SectionResourcesLabel: string;
+        SectionResourcesTreesLabel: string;
+
+        SectionFloorLabel: string;
+        SectionFloorGrassLabel: string;
+
+        SectionAnimalsLabel: string;
+        SectionAnimalsDeerLabel: string;
+
+        AnimalCreatingRadiusLabel: string;
+
+        SectionControlsLabel: string;
+        SectionControlsHintsLabel: string;
+        HintLine1: string;
+        HintLine2: string;
+        HintLine3: string;
+        SaveButtonLabel: string;
+        SavedStatusLabel: string;
     }
 }

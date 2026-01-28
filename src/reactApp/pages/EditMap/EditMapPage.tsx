@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { connect } from 'react-redux';
 
 import { MapEditor, PaletteSelection, MapEditorUiState } from '../../../gameApp/gameSystems/MapEditor';
 import { MapStorage } from '../../../gameApp/resources/MapStorage';
@@ -6,6 +7,10 @@ import { Game } from '../../../gameApp/gameSystems/Game';
 import { Menu } from '../../components/Menu/Menu';
 import { Tree } from '../../../gameApp/resources/mined/Tree';
 import { Grass } from '../../../gameApp/floor/Grass';
+import { Deer } from '../../../gameApp/animals/Deer';
+
+import { ApplicationState } from '../../store';
+import * as SettingsStore from '../../store/SettingsStore';
 
 import './EditMapPage.scss';
 
@@ -16,35 +21,42 @@ import tree4 from '../../../assets/img/resources/tree/tree4.png';
 import tree5 from '../../../assets/img/resources/tree/tree5.png';
 import tree6 from '../../../assets/img/resources/tree/tree6.png';
 import tree7 from '../../../assets/img/resources/tree/tree7.png';
+import tree8 from '../../../assets/img/resources/tree/tree8.png';
 
 import grass1 from '../../../assets/img/floor/grass1.png';
 import grass2 from '../../../assets/img/floor/grass2.png';
 import grass3 from '../../../assets/img/floor/grass3.png';
 import grass4 from '../../../assets/img/floor/grass4.png';
 
+import deerInitial from '../../../assets/img/animals/deer/initial1.png';
+
 type State = {
     ui: MapEditorUiState;
     saveStatus: string | null;
     isResourcesOpen: boolean;
     isGrassOpen: boolean;
+    isAnimalsOpen: boolean;
     isControlsOpen: boolean;
 };
-
-const treeVariants = [tree1, tree2, tree3, tree4, tree5, tree6, tree7];
+    
+const treeVariants = [tree1, tree2, tree3, tree4, tree5, tree6, tree7, tree8];
 const grassVariants = [grass1, grass2, grass3, grass4];
 
-export default class EditMapPage extends React.Component<{}, State> {
+type Props = SettingsStore.SettingsState;
+
+export class EditMapPage extends React.Component<Props, State> {
     private unsubscribe?: () => void;
     private saveTimer?: number;
 
-    constructor(props: {}) {
+    constructor(props: Props) {
         super(props);
 
         this.state = {
-            ui: { palette: null, hoveredResourceId: null, selectedResourceId: null },
+            ui: { palette: null, hoveredResourceId: null, selectedResourceId: null, selectedKind: null, deerRadius: null },
             saveStatus: null,
             isResourcesOpen: true,
             isGrassOpen: true,
+            isAnimalsOpen: true,
             isControlsOpen: true,
         };
     }
@@ -52,6 +64,7 @@ export default class EditMapPage extends React.Component<{}, State> {
     componentDidMount(): void {
         Tree.init();
         Grass.init();
+        Deer.init();
         MapStorage.loadWorkingToResources();
         MapStorage.persistTempFromResources();
         MapEditor.enter();
@@ -78,7 +91,9 @@ export default class EditMapPage extends React.Component<{}, State> {
 
     onSelectTree(variantIndex: number): void {
         const nextPalette: PaletteSelection | null =
-            this.state.ui.palette?.variant === variantIndex ? null : { type: 'tree', variant: variantIndex };
+            this.state.ui.palette?.type === 'tree' && this.state.ui.palette?.variant === variantIndex
+                ? null
+                : { type: 'tree', variant: variantIndex };
 
         MapEditor.setPalette(nextPalette);
     }
@@ -92,13 +107,21 @@ export default class EditMapPage extends React.Component<{}, State> {
         MapEditor.setPalette(nextPalette);
     }
 
-    toggleSection(section: 'resources' | 'grass' | 'controls'): void {
+    onSelectDeer(): void {
+        const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'deer' ? null : { type: 'deer' };
+        MapEditor.setPalette(nextPalette);
+    }
+
+    toggleSection(section: 'resources' | 'grass' | 'animals' | 'controls'): void {
         switch (section) {
             case 'resources':
                 this.setState({ isResourcesOpen: !this.state.isResourcesOpen });
                 return;
             case 'grass':
                 this.setState({ isGrassOpen: !this.state.isGrassOpen });
+                return;
+            case 'animals':
+                this.setState({ isAnimalsOpen: !this.state.isAnimalsOpen });
                 return;
             case 'controls':
                 this.setState({ isControlsOpen: !this.state.isControlsOpen });
@@ -108,7 +131,7 @@ export default class EditMapPage extends React.Component<{}, State> {
 
     onSave(): void {
         MapStorage.commitTempToSaved();
-        this.setState({ saveStatus: 'Сохранено' });
+        this.setState({ saveStatus: this.props.language.EditMap.SavedStatusLabel });
         if (this.saveTimer) {
             window.clearTimeout(this.saveTimer);
         }
@@ -116,16 +139,21 @@ export default class EditMapPage extends React.Component<{}, State> {
     }
 
     render(): React.ReactNode {
+        const lang = this.props.language.EditMap;
+        const isDeerPaletteSelected = this.state.ui.palette?.type === 'deer';
+        const isDeerSelected = this.state.ui.selectedKind === 'deer';
+        const deerRadius = this.state.ui.deerRadius;
+
         return <div className='edit-map'>
             <div className='edit-map__panel' onMouseEnter={() => MapEditor.setUiBlocked(true)} onMouseLeave={() => MapEditor.setUiBlocked(false)}>
                 <div className='edit-map__header'>
-                    <div className='edit-map__title'>Редактор карты</div>
-                    <div className='edit-map__subtitle'>Все действия сохраняются автоматически</div>
+                    <div className='edit-map__title'>{lang.HeaderLabel}</div>
+                    <div className='edit-map__subtitle'>{lang.SubtitleLabel}</div>
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('resources')}>Ресурсы</div>
-                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('resources')}>Деревья</div>
+                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('resources')}>{lang.SectionResourcesLabel}</div>
+                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('resources')}>{lang.SectionResourcesTreesLabel}</div>
                     {this.state.isResourcesOpen ? (
                         <div className='edit-map__items'>
                             {treeVariants.map((src, i) => {
@@ -145,8 +173,8 @@ export default class EditMapPage extends React.Component<{}, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('grass')}>Пол</div>
-                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('grass')}>Трава</div>
+                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('grass')}>{lang.SectionFloorLabel}</div>
+                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('grass')}>{lang.SectionFloorGrassLabel}</div>
                     {this.state.isGrassOpen ? (
                         <div className='edit-map__items'>
                             {grassVariants.map((src, i) => {
@@ -166,25 +194,60 @@ export default class EditMapPage extends React.Component<{}, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('controls')}>Управление</div>
-                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('controls')}>Подсказки</div>
+                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('animals')}>{lang.SectionAnimalsLabel}</div>
+                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('animals')}>{lang.SectionAnimalsDeerLabel}</div>
+                    {this.state.isAnimalsOpen ? (
+                        <>
+                            <div className='edit-map__items'>
+                                <button
+                                    className={'edit-map__itemButton' + (isDeerPaletteSelected ? ' edit-map__itemButton--selected' : '')}
+                                    onClick={() => this.onSelectDeer()}
+                                    aria-pressed={isDeerPaletteSelected}
+                                >
+                                    <img src={deerInitial} alt={lang.SectionAnimalsDeerLabel} />
+                                    <span className='edit-map__itemLabel'>{lang.SectionAnimalsDeerLabel}</span>
+                                </button>
+                            </div>
+
+                            {(isDeerPaletteSelected || isDeerSelected) && deerRadius != null ? (
+                                <div className='edit-map__slider'>
+                                    <div className='edit-map__sliderLabel'>
+                                        {lang.AnimalCreatingRadiusLabel}: <b>{deerRadius}</b>
+                                    </div>
+                                    <input
+                                        type='range'
+                                        min={200}
+                                        max={3000}
+                                        step={100}
+                                        value={deerRadius}
+                                        onChange={(e) => MapEditor.setDeerRadius(Number(e.target.value))}
+                                    />
+                                </div>
+                            ) : null}
+                        </>
+                    ) : null}
+                </div>
+
+                <div className='edit-map__section'>
+                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('controls')}>{lang.SectionControlsLabel}</div>
+                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('controls')}>{lang.SectionControlsHintsLabel}</div>
                     {this.state.isControlsOpen ? (
                         <>
                             <div className='edit-map__hint'>
-                                ЛКМ — поставить дерево/траву или выделить существующее. Перетаскивайте выделенный объект.
+                                {lang.HintLine1}
                                 <br></br>
-                                ПКМ или Esc — сбросить выбор. 
+                                {lang.HintLine2}
                                 <br></br>
-                                Delete или кнопка корзины — удалить объект.
+                                {lang.HintLine3}
                             </div>
-                            <button className='edit-map__saveButton' onClick={() => this.onSave()}>Сохранить</button>
+                            <button className='edit-map__saveButton' onClick={() => this.onSave()}>{lang.SaveButtonLabel}</button>
                             {this.state.saveStatus
                                 ? <div className='edit-map__status'>{this.state.saveStatus}</div>
                                 : null}
                         </>
                     ) : (
                         <>
-                            <button className='edit-map__saveButton' onClick={() => this.onSave()}>Сохранить</button>
+                            <button className='edit-map__saveButton' onClick={() => this.onSave()}>{lang.SaveButtonLabel}</button>
                             {this.state.saveStatus
                                 ? <div className='edit-map__status'>{this.state.saveStatus}</div>
                                 : null}
@@ -195,3 +258,9 @@ export default class EditMapPage extends React.Component<{}, State> {
         </div>;
     }
 }
+
+export default connect((state: ApplicationState) => {
+    return {
+        ...(state.settings as SettingsStore.SettingsState),
+    };
+})(EditMapPage);

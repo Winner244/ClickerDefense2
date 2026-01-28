@@ -44,9 +44,13 @@ import ImageHearing1 from '../../assets/img/animals/deer/hearing1.png';
 export class Deer extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
 
+    static readonly DEFAULT_RADIUS: number = 220;
+
+    radius: number;
+
     private static readonly imageCollection: AnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
 
-    constructor(x: number, y: number) {
+    constructor(x: number, y: number, radius: number = Deer.DEFAULT_RADIUS) {
         let variant = Helper.getRandom(1, Deer.imageCollection.length) - 1;
         super(
             x,
@@ -57,6 +61,8 @@ export class Deer extends Animal {
             30, //скорость (пикселей в секунду)
             Deer.imageHandler
         );
+
+        this.radius = radius;
     }
 
 	static init(): void {

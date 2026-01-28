@@ -23,5 +23,28 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
     },
     TopHeader: {
         MenuButtonLabel: 'Меню'
+    },
+    EditMap: {
+        HeaderLabel: 'Редактор карты',
+        SubtitleLabel: 'Все действия сохраняются автоматически',
+
+        SectionResourcesLabel: 'Ресурсы',
+        SectionResourcesTreesLabel: 'Деревья',
+
+        SectionFloorLabel: 'Пол',
+        SectionFloorGrassLabel: 'Трава',
+
+        SectionAnimalsLabel: 'Животные',
+        SectionAnimalsDeerLabel: 'Олень',
+
+        AnimalCreatingRadiusLabel: 'Радиус спавна',
+
+        SectionControlsLabel: 'Управление',
+        SectionControlsHintsLabel: 'Подсказки',
+        HintLine1: 'ЛКМ — поставить объект или выделить существующее. Перетаскивайте выделенный объект.',
+        HintLine2: 'ПКМ или Esc — сбросить выбор.',
+        HintLine3: 'Delete или кнопка корзины — удалить объект.',
+        SaveButtonLabel: 'Сохранить',
+        SavedStatusLabel: 'Сохранено',
     }
 }
