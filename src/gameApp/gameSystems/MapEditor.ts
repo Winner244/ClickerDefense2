@@ -13,7 +13,6 @@ import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
 import { Deer } from '../animals/Deer';
 
-import DeerInitialImageUrl from '../../assets/img/animals/deer/initial1.png';
 
 export type PaletteSelection =
     | { type: 'tree'; variant: number }
@@ -336,7 +335,7 @@ export class MapEditor {
             case 'deer': {
                 if (!MapEditor.deerGhostImage) {
                     MapEditor.deerGhostImage = new Image();
-                    MapEditor.deerGhostImage.src = DeerInitialImageUrl;
+					MapEditor.deerGhostImage.src = Deer.EDITOR_IMAGE_URL;
                 }
 
                 const image = MapEditor.deerGhostImage;

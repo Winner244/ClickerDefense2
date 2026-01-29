@@ -18,6 +18,7 @@ type ClickOffsetVariant = { xMin: number; xMax: number; yMin: number; yMax: numb
 /** Ресурс - фруктовое дерево (еда) */
 export class FruitTree extends ResourceMined {
 	static readonly imageHandler: ImageHandler = new ImageHandler();
+	static readonly EDITOR_IMAGE_URL: string = AppleTreeImage;
 	private static readonly images: HTMLImageElement[] = [];
 	private static readonly imagesEmpty: HTMLImageElement[] = [];
 	private static readonly cursorAxe: HTMLImageElement = new Image();

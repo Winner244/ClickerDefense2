@@ -43,6 +43,7 @@ import ImageHearing1 from '../../assets/img/animals/deer/hearing1.png';
 /** Мирное животное: Оленёнок */
 export class Deer extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
+	static readonly EDITOR_IMAGE_URL: string = ImageInitial1;
 
     static readonly DEFAULT_RADIUS: number = 220;
 	static readonly DISPLAY_WIDTH_PX: number = 250;

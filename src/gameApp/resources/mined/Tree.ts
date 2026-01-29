@@ -24,6 +24,16 @@ type ClickOffsetVariant = { xMin: number; xMax: number; yMin: number; yMax: numb
 /// Ресурс - дерево
 export class Tree extends ResourceMined{
 	static readonly imageHandler: ImageHandler = new ImageHandler();
+    static readonly EDITOR_VARIANT_IMAGE_URLS: string[] = [
+        Tree1Image,
+        Tree2Image,
+        Tree3Image,
+        Tree4Image,
+        Tree5Image,
+        Tree6Image,
+        Tree7Image,
+        Tree8Image,
+    ];
 
 	private static readonly cursorAxe: HTMLImageElement = new Image();
 

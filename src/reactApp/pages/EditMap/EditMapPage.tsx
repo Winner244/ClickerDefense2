@@ -15,20 +15,7 @@ import * as SettingsStore from '../../store/SettingsStore';
 
 import './EditMapPage.scss';
 
-import tree1 from '../../../assets/img/resources/tree/tree1.png';
-import tree2 from '../../../assets/img/resources/tree/tree2.png';
-import tree3 from '../../../assets/img/resources/tree/tree3.png';
-import tree4 from '../../../assets/img/resources/tree/tree4.png';
-import tree5 from '../../../assets/img/resources/tree/tree5.png';
-import tree6 from '../../../assets/img/resources/tree/tree6.png';
-import tree7 from '../../../assets/img/resources/tree/tree7.png';
-import tree8 from '../../../assets/img/resources/tree/tree8.png';
 
-import fruitTreeApple from '../../../assets/img/resources/tree/fruit_tree/apple.png';
-
-import grass1 from '../../../assets/img/decorations/grass/1.png';
-
-import deerInitial from '../../../assets/img/animals/deer/initial1.png';
 
 type State = {
     ui: MapEditorUiState;
@@ -39,8 +26,8 @@ type State = {
     isControlsOpen: boolean;
 };
     
-const treeVariants = [tree1, tree2, tree3, tree4, tree5, tree6, tree7, tree8];
-const grassVariants = [grass1];
+const treeVariants = Tree.EDITOR_VARIANT_IMAGE_URLS;
+const grassVariants = Grass.EDITOR_VARIANT_IMAGE_URLS;
 
 type Props = SettingsStore.SettingsState;
 
@@ -183,7 +170,7 @@ export class EditMapPage extends React.Component<Props, State> {
                                     onClick={() => this.onSelectFruitTree()}
                                     aria-pressed={isSelected}
                                 >
-                                    <img src={fruitTreeApple} alt='Fruit Tree' />
+                                    <img src={FruitTree.EDITOR_IMAGE_URL} alt='Fruit Tree' />
                                     <span className='edit-map__itemLabel'>Fruit</span>
                                 </button>;
                             })()}
@@ -223,7 +210,7 @@ export class EditMapPage extends React.Component<Props, State> {
                                     onClick={() => this.onSelectDeer()}
                                     aria-pressed={isDeerPaletteSelected}
                                 >
-                                    <img src={deerInitial} alt={lang.SectionAnimalsDeerLabel} />
+                                    <img src={Deer.EDITOR_IMAGE_URL} alt={lang.SectionAnimalsDeerLabel} />
                                     <span className='edit-map__itemLabel'>{lang.SectionAnimalsDeerLabel}</span>
                                 </button>
                             </div>
