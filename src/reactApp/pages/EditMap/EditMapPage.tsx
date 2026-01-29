@@ -26,10 +26,7 @@ import tree8 from '../../../assets/img/resources/tree/tree8.png';
 
 import fruitTreeApple from '../../../assets/img/resources/tree/fruit_tree/apple.png';
 
-import grass1 from '../../../assets/img/floor/grass1.png';
-import grass2 from '../../../assets/img/floor/grass2.png';
-import grass3 from '../../../assets/img/floor/grass3.png';
-import grass4 from '../../../assets/img/floor/grass4.png';
+import grass1 from '../../../assets/img/decorations/grass/1.png';
 
 import deerInitial from '../../../assets/img/animals/deer/initial1.png';
 
@@ -43,7 +40,7 @@ type State = {
 };
     
 const treeVariants = [tree1, tree2, tree3, tree4, tree5, tree6, tree7, tree8];
-const grassVariants = [grass1, grass2, grass3, grass4];
+const grassVariants = [grass1];
 
 type Props = SettingsStore.SettingsState;
 

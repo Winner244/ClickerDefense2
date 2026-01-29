@@ -1,10 +1,7 @@
 import { ImageHandler } from '../ImageHandler';
 import { Helper } from '../helpers/Helper';
 
-import grass1 from '../../assets/img/floor/grass1.png';
-import grass2 from '../../assets/img/floor/grass2.png';
-import grass3 from '../../assets/img/floor/grass3.png';
-import grass4 from '../../assets/img/floor/grass4.png';
+import grass1 from '../../assets/img/decorations/grass/1.png';
 
 export class Grass {
     static readonly imageHandler: ImageHandler = new ImageHandler();
@@ -16,9 +13,6 @@ export class Grass {
         }
 
         Grass.imageHandler.add(Grass.images).src = grass1;
-        Grass.imageHandler.add(Grass.images).src = grass2;
-        Grass.imageHandler.add(Grass.images).src = grass3;
-        Grass.imageHandler.add(Grass.images).src = grass4;
     }
 
     static getEditorImage(variant: number): HTMLImageElement | null {
