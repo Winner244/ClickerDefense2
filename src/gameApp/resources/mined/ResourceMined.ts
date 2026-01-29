@@ -3,7 +3,7 @@ import {AttackedObject} from "../../../models/objects/AttackedObject";
 /// Добываемый Ресурс - базовый класс для всех ресурсов на карте
 export class ResourceMined extends AttackedObject{
 
-    cursorHover: HTMLImageElement|null = null;
+  cursorHover: HTMLImageElement|string|null = null;
 
     onClicked(damage: number, mouseX: number, mouseY: number): void{
         

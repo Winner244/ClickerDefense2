@@ -1,11 +1,12 @@
 import { Resources } from './Resources';
 import { Tree } from './mined/Tree';
+import { FruitTree } from './mined/FruitTree';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
 import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
 
-export type MapResourceType = 'tree' | 'grass' | 'deer';
+export type MapResourceType = 'tree' | 'fruit_tree' | 'grass' | 'deer';
 
 export interface MapResourceDto {
     type: MapResourceType;
@@ -81,6 +82,14 @@ export class MapStorage {
                     variant: resource.variant,
                 });
             }
+
+			if (resource instanceof FruitTree) {
+				map.push({
+					type: 'fruit_tree',
+					x: resource.x,
+					y: resource.y,
+				});
+			}
         });
 
         Floor.grass.forEach(item => {
@@ -134,6 +143,11 @@ export class MapStorage {
                 Resources.AddResource(new Tree(item.x, item.y, item.variant ?? 0));
                 break;
 
+			case 'fruit_tree':
+				FruitTree.init();
+				Resources.AddResource(new FruitTree(item.x, item.y));
+				break;
+
             case 'grass':
                 Grass.init();
                 Floor.addGrass(new Grass(item.x, item.y, item.variant ?? 0, item.id));
@@ -151,7 +165,7 @@ export class MapStorage {
             return null;
         }
 
-        if (raw.type !== 'tree' && raw.type !== 'grass' && raw.type !== 'deer') {
+		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'grass' && raw.type !== 'deer') {
             return null;
         }
 

@@ -88,14 +88,21 @@ export class Resources
 			{
 				if (resource.containsPoint(mouseX - resource.x, mouseY - resource.y)) 
 				{
-                    if(resource.cursorHover !== null)
-					    Cursor.setCustomCursor(resource.cursorHover);
+					if(resource.cursorHover !== null){
+						if (resource.cursorHover instanceof HTMLImageElement){
+							Cursor.setCustomCursor(resource.cursorHover);
+						}
+						else{
+							Cursor.setCursor(resource.cursorHover);
+						}
+					}
 
 					//игрок кликает по ресурсу
 					if(isClick){
 						resource.onClicked(Gamer.cursorDamage, mouseX, mouseY);
-                        if(resource.cursorHover !== null)
-                            Cursor.rotateCustomCursor(resource.cursorHover, -50, 200);
+						if(resource.cursorHover instanceof HTMLImageElement){
+							Cursor.rotateCustomCursor(resource.cursorHover, -50, 200);
+						}
 					}
 
 					return true;

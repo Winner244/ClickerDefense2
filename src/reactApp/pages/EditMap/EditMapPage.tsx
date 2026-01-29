@@ -6,6 +6,7 @@ import { MapStorage } from '../../../gameApp/resources/MapStorage';
 import { Game } from '../../../gameApp/gameSystems/Game';
 import { Menu } from '../../components/Menu/Menu';
 import { Tree } from '../../../gameApp/resources/mined/Tree';
+import { FruitTree } from '../../../gameApp/resources/mined/FruitTree';
 import { Grass } from '../../../gameApp/floor/Grass';
 import { Deer } from '../../../gameApp/animals/Deer';
 
@@ -22,6 +23,8 @@ import tree5 from '../../../assets/img/resources/tree/tree5.png';
 import tree6 from '../../../assets/img/resources/tree/tree6.png';
 import tree7 from '../../../assets/img/resources/tree/tree7.png';
 import tree8 from '../../../assets/img/resources/tree/tree8.png';
+
+import fruitTreeApple from '../../../assets/img/resources/tree/fruit_tree/apple.png';
 
 import grass1 from '../../../assets/img/floor/grass1.png';
 import grass2 from '../../../assets/img/floor/grass2.png';
@@ -63,6 +66,7 @@ export class EditMapPage extends React.Component<Props, State> {
 
     componentDidMount(): void {
         Tree.init();
+        FruitTree.init();
         Grass.init();
         Deer.init();
         MapStorage.loadWorkingToResources();
@@ -109,6 +113,11 @@ export class EditMapPage extends React.Component<Props, State> {
 
     onSelectDeer(): void {
         const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'deer' ? null : { type: 'deer' };
+        MapEditor.setPalette(nextPalette);
+    }
+
+    onSelectFruitTree(): void {
+        const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'fruit_tree' ? null : { type: 'fruit_tree' };
         MapEditor.setPalette(nextPalette);
     }
 
@@ -168,6 +177,19 @@ export class EditMapPage extends React.Component<Props, State> {
                                     <span className='edit-map__itemLabel'>#{i + 1}</span>
                                 </button>;
                             })}
+
+                            {(() => {
+                                const isSelected = this.state.ui.palette?.type === 'fruit_tree';
+                                return <button
+                                    key='fruit_tree'
+                                    className={'edit-map__itemButton' + (isSelected ? ' edit-map__itemButton--selected' : '')}
+                                    onClick={() => this.onSelectFruitTree()}
+                                    aria-pressed={isSelected}
+                                >
+                                    <img src={fruitTreeApple} alt='Fruit Tree' />
+                                    <span className='edit-map__itemLabel'>Fruit</span>
+                                </button>;
+                            })()}
                         </div>
                     ) : null}
                 </div>

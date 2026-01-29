@@ -11,6 +11,7 @@ import * as SettingsStore from '../../store/SettingsStore';
 import s from './GameDisplay.module.scss';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
+import foodImg from '../../../assets/img/food.png';
 import { Menu } from '../Menu/Menu';
 
 type OwnProps = {
@@ -21,6 +22,7 @@ type Props = SettingsStore.SettingsState & OwnProps;
 
 type State = {
     woodCount: number;
+    foodCount: number;
 };
 
 class GameDisplay extends React.Component<Props, State> {
@@ -29,6 +31,7 @@ class GameDisplay extends React.Component<Props, State> {
     private backgroundCanvas: React.RefObject<HTMLCanvasElement>;
     private canvasStack: React.RefObject<HTMLDivElement>;
     private unsubscribeWoodCount?: () => void;
+    private unsubscribeFoodCount?: () => void;
     private boundOnResize?: () => void;
 
     constructor(props: any) {
@@ -40,6 +43,7 @@ class GameDisplay extends React.Component<Props, State> {
 
         this.state = {
             woodCount: Gamer.woodCount.value,
+            foodCount: Gamer.foodCount.value,
         };
     }
 
@@ -54,6 +58,10 @@ class GameDisplay extends React.Component<Props, State> {
 
         this.unsubscribeWoodCount = Gamer.woodCount.subscribe((woodCount) => {
             this.setState({ woodCount });
+        });
+
+        this.unsubscribeFoodCount = Gamer.foodCount.subscribe((foodCount) => {
+            this.setState({ foodCount });
         });
 
         this.applyCanvasSize();
@@ -74,6 +82,7 @@ class GameDisplay extends React.Component<Props, State> {
 
     componentWillUnmount() {
         this.unsubscribeWoodCount?.();
+        this.unsubscribeFoodCount?.();
 
         if (this.boundOnResize) {
             window.removeEventListener('resize', this.boundOnResize);
@@ -144,6 +153,9 @@ class GameDisplay extends React.Component<Props, State> {
                     <div className={s.gameDisplay__resources}>
                         <span className={s.gameDisplay__resourceValue}>{this.state.woodCount}</span>
                         <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={woodImg} alt="Wood" />
+
+                        <span className={s.gameDisplay__resourceValue}>{this.state.foodCount}</span>
+                        <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={foodImg} alt="Food" />
                     </div>
 
                     <button 

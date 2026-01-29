@@ -58,7 +58,7 @@ export class Draw{
 		if(!Draw.backgroundCtx || !Draw.backgroundCanvas){
 			return;
 		}
-		Draw.backgroundCtx.fillStyle = "rgba(0, 0, 0, 0.3)";
+		Draw.backgroundCtx.fillStyle = "rgba(0, 0, 0, 0.1)";
 		Draw.backgroundCtx.fillRect(0, 0, Draw.backgroundCanvas.width, Draw.backgroundCanvas.height);
 	}
 
