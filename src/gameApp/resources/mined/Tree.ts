@@ -45,11 +45,11 @@ export class Tree extends ResourceMined{
 
     clickOffset: ClickOffsetVariant = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
 	static readonly CLICK_OFFSET_VARIANT: { [key: number]: ClickOffsetVariant } = {
-        0: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
-        1: { xMin: 0.4, xMax: 0.6, yMin: 0.45, yMax: 0.8 },
+        0: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
+        1: { xMin: 0.4, xMax: 0.6, yMin: 0.45, yMax: 0.86 },
         2: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
-        3: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
-        4: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
+        3: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
+        4: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.85 },
         5: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.88 },
         6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
         7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },

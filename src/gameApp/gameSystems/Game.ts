@@ -191,8 +191,15 @@ export class Game {
 		Draw.clear(); //очищаем холст
 
 		Camera.beginWorld();
-		Resources.draw(drawsDiffMs);
-        Animals.draw(drawsDiffMs);
+		// Draw all world objects (resources + animals) in one Y-sorted list
+		const worldObjects = [
+			...Resources.allMined,
+			...Resources.allCollected,
+			...Animals.all,
+		];
+		worldObjects
+			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
+			.forEach(obj => obj.draw(drawsDiffMs));
 		AnimationsSystem.draw(drawsDiffMs);
 		Labels.draw();
 		MapEditor.draw();

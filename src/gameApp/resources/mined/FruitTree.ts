@@ -12,6 +12,7 @@ import AppleEmptyImage from '../../../assets/img/resources/tree/fruit_tree/apple
 import AppleImage from '../../../assets/img/apple.png';
 import Axe1Image from '../../../assets/img/cursors/axe1.png';
 import Axe1Sound from '../../../assets/sounds/axe/axe1.mp3';
+import takeSound from '../../../assets/sounds/take.mp3';
 
 type ClickOffsetVariant = { xMin: number; xMax: number; yMin: number; yMax: number };
 
@@ -29,6 +30,7 @@ export class FruitTree extends ResourceMined {
     readonly variant: number;
 
 	private isCollected: boolean = false;
+	private regrowMsLeft: number | null = null;
 	private readonly clickOffset: ClickOffsetVariant = { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 };
 	private readonly clickFruitOffset: ClickOffsetVariant = { xMin: 0.1, xMax: 0.9, yMin: 0.05, yMax: 0.5 };
 
@@ -56,6 +58,7 @@ export class FruitTree extends ResourceMined {
 			FruitTree.imageHandler.new(FruitTree.apple).src = AppleImage;
 			FruitTree.imageHandler.new(FruitTree.cursorAxe).src = Axe1Image;
 			AudioSystem.load(Axe1Sound);
+			AudioSystem.load(takeSound);
 		}
 	}
 
@@ -79,7 +82,9 @@ export class FruitTree extends ResourceMined {
 	onClicked(damage: number, mouseX: number, mouseY: number): void {
 		// 1) Harvest apple once
 		if (!this.isCollected) {
+			AudioSystem.play(mouseX, takeSound, 100, 1, true);
 			this.isCollected = true;
+			this.regrowMsLeft = FruitTree.getRandomRegrowMs();
 			// after collecting: show axe cursor for wood добыча
 			this.cursorHover = FruitTree.cursorAxe;
 			const emptyImage = FruitTree.imagesEmpty[this.variant];
@@ -102,6 +107,28 @@ export class FruitTree extends ResourceMined {
 		const wood = new Wood(woodX, woodY, woodBottomY, 1);
 		wood.x = mouseX - wood.width / 2;
 		Resources.AddResource(wood);
+	}
+
+	draw(drawsDiffMs: number): void {
+		if (this.isCollected && this.regrowMsLeft !== null) {
+			this.regrowMsLeft -= drawsDiffMs;
+			if (this.regrowMsLeft <= 0) {
+				this.regrowMsLeft = null;
+				this.isCollected = false;
+				this.cursorHover = Cursor.hand;
+				const fullImage = FruitTree.images[this.variant];
+				if (fullImage) {
+					this.image = fullImage;
+				}
+			}
+		}
+
+		super.draw(drawsDiffMs);
+	}
+
+	private static getRandomRegrowMs(): number {
+		// random 5-10 seconds
+		return 5000 + Math.floor(Math.random() * (10000 - 5000 + 1));
 	}
 }
 Object.defineProperty(FruitTree, "name", { value: 'FruitTree', writable: false }); //fix production minification class names
