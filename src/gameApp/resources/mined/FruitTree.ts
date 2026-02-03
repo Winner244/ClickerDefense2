@@ -23,9 +23,11 @@ export class FruitTree extends Tree {
 
 	private static readonly CLICK_FRUIT_OFFSET: ClickOffsetVariant = { xMin: 0.1, xMax: 0.9, yMin: 0.05, yMax: 0.5 };
 	private static readonly CLICK_WOOD_OFFSET: ClickOffsetVariant = { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 };
+	private static readonly HAND_ACTIVE_DELAY_MS: number = 150;
 
 	private fruitClicksProgress: number = 0;
 	private hoverZone: 'fruit' | 'wood' | null = null;
+	private handActiveUntilMs: number = 0;
 
 	constructor(x: number, y: number, variant: number = 0) {
 		super(x, y, variant, {
@@ -73,9 +75,12 @@ export class FruitTree extends Tree {
 
 		if (inFruit) {
 			this.hoverZone = 'fruit';
-			this.cursorHover = Cursor.hand;
+			if (this.cursorHover !== Cursor.handActive || Date.now() >= this.handActiveUntilMs) {
+				this.cursorHover = Cursor.hand;
+			}
 			return true;
 		}
+
 		if (inWood) {
 			this.hoverZone = 'wood';
 			this.cursorHover = Tree.cursorAxe;
@@ -102,7 +107,8 @@ export class FruitTree extends Tree {
 		}
 
 		this.hoverZone = 'fruit';
-		this.cursorHover = Cursor.hand;
+		this.cursorHover = Cursor.handActive;
+		this.handActiveUntilMs = Date.now() + FruitTree.HAND_ACTIVE_DELAY_MS;
 		const required = Math.max(1, Math.floor(Gamer.fruiteClicksRequired));
 		this.fruitClicksProgress = Math.min(required, this.fruitClicksProgress + 1);
 
@@ -120,6 +126,7 @@ export class FruitTree extends Tree {
 		if (this.hoverZone === 'wood') {
 			return super.getCursorProgress();
 		}
+
 		if (this.hoverZone !== 'fruit') {
 			return null;
 		}
@@ -128,6 +135,7 @@ export class FruitTree extends Tree {
 		if (this.fruitClicksProgress <= 0) {
 			return null;
 		}
+
 		return {
 			current: this.fruitClicksProgress,
 			max: required,

@@ -115,8 +115,11 @@ export class Resources
 						// Rotation animation should reflect what the player used on this click.
 						const clickCursor = resource.cursorHover;
 						resource.onClicked(Gamer.cursorDamage, mouseX, mouseY);
-						if(clickCursor instanceof HTMLImageElement){
-							Cursor.rotateCustomCursor(clickCursor, -50, 200);
+						if (clickCursor instanceof HTMLImageElement){
+							if(clickCursor !== Cursor.hand)
+                            {
+								Cursor.rotateCustomCursor(clickCursor, -50, 200);
+							}
 						}
 					}
 

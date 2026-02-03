@@ -4,11 +4,23 @@ import {Mouse} from './Mouse';
 
 import StandartImage from '../../assets/cursors/Standart.png';
 import HandImage from '../../assets/cursors/Hand.png';
+import HandActiveImage from '../../assets/cursors/HandActive.png';
 
 /** Отображение курсора мыши - единичный статичный класс */
 export class Cursor{
 	static readonly default: string = StandartImage;
-	static readonly hand: string = HandImage;
+    
+    static readonly hand: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = HandImage;
+        return img;
+    })();
+
+    static readonly handActive: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = HandActiveImage;
+        return img;
+    })();
 
     static customCursor: HTMLImageElement|null = null;
     static customCursorAngle: number = 0;
