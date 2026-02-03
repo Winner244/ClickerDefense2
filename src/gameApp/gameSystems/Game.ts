@@ -117,6 +117,9 @@ export class Game {
 			return;
 		}
 
+		// reset cursor overlays (will be re-set by hovered objects)
+		Cursor.clearCursorProgress();
+
 		//при изменении размера canvas, мы должны масштабировать координаты мыши
 		const screenX = Mouse.canvasX;
 		const screenY = Mouse.canvasY;
@@ -194,12 +197,12 @@ export class Game {
 		// Draw all world objects (resources + animals) in one Y-sorted list
 		const worldObjects = [
 			...Resources.allMined,
-			...Resources.allCollected,
 			...Animals.all,
 		];
 		worldObjects
 			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
 			.forEach(obj => obj.draw(drawsDiffMs));
+		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		AnimationsSystem.draw(drawsDiffMs);
 		Labels.draw();
 		MapEditor.draw();

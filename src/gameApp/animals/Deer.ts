@@ -43,7 +43,7 @@ export class Deer extends Animal {
 	static readonly EDITOR_IMAGE_URL: string = ImageInitial1;
 
     static readonly DEFAULT_RADIUS: number = 220;
-	static readonly DISPLAY_WIDTH_PX: number = 250;
+    static readonly DISPLAY_WIDTH_PX: number = 150;
 
     radius: number;
 

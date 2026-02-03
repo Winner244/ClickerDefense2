@@ -5,6 +5,11 @@ export class ResourceMined extends AttackedObject{
 
   cursorHover: HTMLImageElement|string|null = null;
 
+  /** Optional progress bar to show near the cursor while hovering this resource. */
+  getCursorProgress(): { current: number; max: number; color?: string; borderColor?: string; backgroundColor?: string } | null {
+    return null;
+  }
+
     onClicked(damage: number, mouseX: number, mouseY: number): void{
         
     }

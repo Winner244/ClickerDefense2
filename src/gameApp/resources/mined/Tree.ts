@@ -2,6 +2,8 @@ import {ResourceMined} from "./ResourceMined";
 import {Resources} from "../Resources";
 import {Wood} from "../collected/Wood";
 
+import {Gamer} from "../../gamer/Gamer";
+
 import {ImageHandler} from "../../ImageHandler";
 import {AudioSystem} from "../../gameSystems/AudioSystem";
 
@@ -42,6 +44,8 @@ export class Tree extends ResourceMined{
     readonly variant: number;
 
 	static readonly HEALTH_MAX: number = 100;
+
+    private woodClicksProgress: number = 0;
 
     clickOffset: ClickOffsetVariant = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
 	static readonly CLICK_OFFSET_VARIANT: { [key: number]: ClickOffsetVariant } = {
@@ -111,14 +115,35 @@ export class Tree extends ResourceMined{
 
     onClicked(damage: number, mouseX: number, mouseY: number): void{
 		AudioSystem.play(mouseX, Axe1Sound, 100, 1, true);
-        //this.applyDamage(damage, mouseX, mouseY, null, false);
-        Wood.init();
-        const woodX = mouseX;
-        const woodY = mouseY;
-        const woodBottomY = this.y + this.height - this.height / 10;
-        const wood = new Wood(woodX,  woodY, woodBottomY, 1);
-        wood.x = mouseX - wood.width / 2;
-        Resources.AddResource(wood); 
+
+        const required = Math.max(1, Math.floor(Gamer.wooodClicksRequired));
+        this.woodClicksProgress = Math.min(required, this.woodClicksProgress + 1);
+
+        if(this.woodClicksProgress >= required){
+            this.woodClicksProgress = 0;
+
+            Wood.init();
+            const woodX = mouseX;
+            const woodY = mouseY;
+            const woodBottomY = this.y + this.height - this.height / 10;
+            const wood = new Wood(woodX,  woodY, woodBottomY, 1);
+            wood.x = mouseX - wood.width / 2;
+            Resources.AddResource(wood);
+        }
+    }
+
+    getCursorProgress(): { current: number; max: number; color?: string; borderColor?: string; backgroundColor?: string } | null {
+        const required = Math.max(1, Math.floor(Gamer.wooodClicksRequired));
+        if(this.woodClicksProgress <= 0){
+            return null;
+        }
+        return {
+            current: this.woodClicksProgress,
+            max: required,
+            color: '#0bff2a',
+            borderColor: '#053000',
+            backgroundColor: 'rgba(0,0,0,0.35)',
+        };
     }
 
     drawHealth(): void{

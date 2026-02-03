@@ -97,6 +97,17 @@ export class Resources
 						}
 					}
 
+					const cursorProgress = resource.getCursorProgress?.();
+					if(cursorProgress){
+						Cursor.setCursorProgress(
+							cursorProgress.current,
+							cursorProgress.max,
+							cursorProgress.color,
+							cursorProgress.borderColor,
+							cursorProgress.backgroundColor,
+						);
+					}
+
 					//игрок кликает по ресурсу
 					if(isClick){
 						resource.onClicked(Gamer.cursorDamage, mouseX, mouseY);

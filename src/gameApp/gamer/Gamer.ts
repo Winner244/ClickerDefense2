@@ -6,6 +6,8 @@ export class Gamer{
 	static woodCount = new ObservableSavedValue<number>('gamer_woodCount', 0); //количество собранного дерева
 	static foodCount = new ObservableSavedValue<number>('gamer_foodCount', 0); //количество собранной еды
 
+    static wooodClicksRequired: number = 5; //количество кликов по дереву для получения древесины
+
 	static init(): void{
 		Gamer.cursorDamage = 1;
 	}
