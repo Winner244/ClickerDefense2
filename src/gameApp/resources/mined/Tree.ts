@@ -37,7 +37,7 @@ export class Tree extends ResourceMined{
         Tree8Image,
     ];
 
-	private static readonly cursorAxe: HTMLImageElement = new Image();
+    static readonly cursorAxe: HTMLImageElement = new Image();
 
 	private static readonly images: HTMLImageElement[] = []; //разные деревья
 
@@ -59,30 +59,52 @@ export class Tree extends ResourceMined{
         7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
     };
 
-    private static normalizeVariant(variant: number): number {
-        return Math.abs(Math.floor(variant)) % Math.max(1, Tree.images.length);
+    private static normalizeVariantByLength(variant: number, length: number): number {
+        return Math.abs(Math.floor(variant)) % Math.max(1, length);
     }
 
     static getEditorImage(variant: number): HTMLImageElement | null {
         if (!Tree.images.length) {
             return null;
         }
-        const safeVariant = Tree.normalizeVariant(variant);
+        const safeVariant = Tree.normalizeVariantByLength(variant, Tree.images.length);
         return Tree.images[safeVariant % Tree.images.length] ?? null;
     }
 
-    constructor(x: number, y: number, variant: number = 0){
-        super(x, y,  
-			Tree.HEALTH_MAX, //health max
-            Tree.name,
-            (Tree.images.length
-                ? Tree.images[Tree.normalizeVariant(variant) % Tree.images.length]
-                : new Image()), 
-            Tree.imageHandler, 0, 0);
-		
-        const safeVariant = Tree.normalizeVariant(variant);
-        this.cursorHover = Tree.cursorAxe;
-        this.clickOffset = Tree.CLICK_OFFSET_VARIANT[safeVariant] ?? this.clickOffset;
+    constructor(
+        x: number,
+        y: number,
+        variant: number = 0,
+        options?: {
+            healthMax?: number;
+            name?: string;
+            image?: HTMLImageElement;
+            imageHandler?: ImageHandler;
+            clickOffset?: ClickOffsetVariant;
+            cursorHover?: HTMLImageElement | string | null;
+            variantModulo?: number;
+        },
+    ){
+        super(
+            x,
+            y,
+			options?.healthMax ?? Tree.HEALTH_MAX,
+            options?.name ?? Tree.name,
+            options?.image ?? (
+				Tree.images.length
+					? Tree.images[Tree.normalizeVariantByLength(variant, Tree.images.length) % Tree.images.length]
+					: new Image()
+			),
+            options?.imageHandler ?? Tree.imageHandler,
+            0,
+            0,
+        );
+
+		const variantModulo = Math.max(1, Math.floor(options?.variantModulo ?? Tree.images.length));
+		const safeVariant = Tree.normalizeVariantByLength(variant, variantModulo);
+
+        this.cursorHover = (options?.cursorHover ?? Tree.cursorAxe);
+        this.clickOffset = options?.clickOffset ?? (Tree.CLICK_OFFSET_VARIANT[safeVariant] ?? this.clickOffset);
         this.variant = safeVariant;
 	}
 

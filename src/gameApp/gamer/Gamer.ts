@@ -13,7 +13,7 @@ export class Gamer{
 		Gamer.cursorDamage = 1;
 	}
 
-	static apply(resource: 'wood' | 'food', amount: number): void{
+	private static apply(resource: 'wood' | 'food', amount: number): void{
 		const safeAmount = Math.max(0, Math.floor(amount));
 		if(!safeAmount){
 			return;
