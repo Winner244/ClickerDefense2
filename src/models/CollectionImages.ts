@@ -45,42 +45,62 @@ export interface IAnimalAnimations {
 }
 
 export class AnimalAnimationsHelper{
-    public static toAnimals(imageCollection: IAnimalImages): IAnimalAnimations{
+    public static toAnimals(imageCollection: IAnimalImages, 
+        animationEatingFrameDuration: number = 100, 
+        animationEatingStartFrameDuration: number = 100,
+        animationLookingFrameDuration: number = 100,
+        animationHearingFrameDuration: number = 100,
+        animationWalkingFrameDuration: number = 100,
+        animationRunningFrameDuration: number = 100,
+    ): IAnimalAnimations{
         return {
             animationEating: new AnimationInfinite(
                 imageCollection.imageEating.frames,
-                imageCollection.imageEating.frames * 100,
+                imageCollection.imageEating.frames * animationEatingFrameDuration,
                 imageCollection.imageEating.image,
             ),
             animationEatingStart: new Animation(
                 imageCollection.imageEatingStart.frames,
-                imageCollection.imageEatingStart.frames * 100,
+                imageCollection.imageEatingStart.frames * animationEatingStartFrameDuration,
                 imageCollection.imageEatingStart.image,
             ),
             animationLooking: new Animation(
                 imageCollection.imageLooking.frames,
-                imageCollection.imageLooking.frames * 100,
+                imageCollection.imageLooking.frames * animationLookingFrameDuration,
                 imageCollection.imageLooking.image,
             ),
             animationHearing: new Animation(
                 imageCollection.imageHearing.frames,
-                imageCollection.imageHearing.frames * 100,
+                imageCollection.imageHearing.frames * animationHearingFrameDuration,
                 imageCollection.imageHearing.image,
             ),
             animationWalking: new AnimationInfinite(
                 imageCollection.imageWalking.imageTop.frames,
-                imageCollection.imageWalking.imageTop.frames * 100,
+                imageCollection.imageWalking.imageTop.frames * animationWalkingFrameDuration,
                 imageCollection.imageWalking.imageTop.image,
             ),
             animationRunning: new AnimationInfinite(
                 imageCollection.imageRunning.imageTop.frames,
-                imageCollection.imageRunning.imageTop.frames * 100,
+                imageCollection.imageRunning.imageTop.frames * animationRunningFrameDuration,
                 imageCollection.imageRunning.imageTop.image,
             ),
         }
     }
 
-    public static toAnimalCollections(imageCollections: IAnimalImages[]): IAnimalAnimations[]{
-        return imageCollections.map(x => this.toAnimals(x));
+    public static toAnimalCollections(imageCollections: IAnimalImages[],
+        animationEatingFrameDuration: number = 100, 
+        animationEatingStartFrameDuration: number = 100,
+        animationLookingFrameDuration: number = 100,
+        animationHearingFrameDuration: number = 100,
+        animationWalkingFrameDuration: number = 100,
+        animationRunningFrameDuration: number = 100): IAnimalAnimations[]
+    {
+        return imageCollections.map(x => this.toAnimals(x, 
+            animationEatingFrameDuration, 
+            animationEatingStartFrameDuration, 
+            animationLookingFrameDuration, 
+            animationHearingFrameDuration, 
+            animationWalkingFrameDuration, 
+            animationRunningFrameDuration));
     }
 }

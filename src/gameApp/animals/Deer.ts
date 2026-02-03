@@ -67,13 +67,18 @@ export class Deer extends Animal {
     }
 
     private static readonly imageCollection: IAnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
-    private static readonly animationsCollection: IAnimalAnimations[] = []; //коллекция анимаций для разных вариаций оленёнка
+
+    // IMPORTANT: animations are stateful (timers/frames), so each Deer instance must have its own
+    // Animation objects. Do NOT share Animation instances via static collections.
 
     private static pickRandomCollections(): [IAnimalImages, IAnimalAnimations] {
         // Currently there's only one variant, but keep the logic future-proof.
-        const maxIndex = Math.min(Deer.imageCollection.length, Deer.animationsCollection.length) - 1;
+        const maxIndex = Deer.imageCollection.length - 1;
         const index = maxIndex <= 0 ? 0 : Helper.getRandom(0, maxIndex);
-        return [Deer.imageCollection[index], Deer.animationsCollection[index]];
+        const images = Deer.imageCollection[index];
+		// Tune per-animal animation speeds here.
+		const animations = AnimalAnimationsHelper.toAnimals(images, 200, 100);
+        return [images, animations];
     }
 
     constructor(x: number, y: number, radius: number = Deer.DEFAULT_RADIUS) {
@@ -168,8 +173,6 @@ export class Deer extends Animal {
                 Deer.imageHandler.new(images.imageEatingStart.image).src = ImageEatingStart;
                 Deer.imageHandler.new(images.imageEating.image).src = ImageEating;
                 //TODO: other
-
-                Deer.animationsCollection.push(AnimalAnimationsHelper.toAnimals(images));
             });
 		}
 	}
