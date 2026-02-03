@@ -1,7 +1,6 @@
 import { ImageHandler } from "../ImageHandler";
 import { Animal } from "./Animal";
 import { Helper } from "../helpers/Helper";
-import { AnimalImages } from "../../models/BaseSpaceCollectionImages";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
 
 import ImageInitial1 from '../../assets/img/animals/deer/initial1.png';
@@ -28,16 +27,14 @@ import ImageRunningSideBottom1 from '../../assets/img/animals/deer/RunningSideBo
 
 import ImageLooking1 from '../../assets/img/animals/deer/looking1.png';
 
-import ImageEating1 from '../../assets/img/animals/deer/eating/eating1.png';
+import ImageEating from '../../assets/img/animals/deer/eating/eating.png';
 
-import ImageEatingStart1 from '../../assets/img/animals/deer/eatingStart/eatingStart1.png';
-import ImageEatingStart2 from '../../assets/img/animals/deer/eatingStart/eatingStart2.png';
-import ImageEatingStart3 from '../../assets/img/animals/deer/eatingStart/eatingStart3.png';
-import ImageEatingStart4 from '../../assets/img/animals/deer/eatingStart/eatingStart4.png';
-import ImageEatingStart5 from '../../assets/img/animals/deer/eatingStart/eatingStart5.png';
-import ImageEatingStart6 from '../../assets/img/animals/deer/eatingStart/eatingStart6.png';
+import ImageEatingStart from '../../assets/img/animals/deer/eatingStart/eatingStart.png';
+
 
 import ImageHearing1 from '../../assets/img/animals/deer/hearing1.png';
+import { IAnimalImages, IAnimalAnimations, AnimalAnimationsHelper } from "../../models/CollectionImages";
+import { State } from "../../models/State";
 
 
 /** Мирное животное: Оленёнок */
@@ -48,14 +45,11 @@ export class Deer extends Animal {
     static readonly DEFAULT_RADIUS: number = 220;
 	static readonly DISPLAY_WIDTH_PX: number = 250;
 
-    private static readonly EATING_START_FRAME_DURATION_MS: number = 120;
-
     radius: number;
 
-    private _eatingLoopStage: 'forward' | 'holdLast' | 'reverse' | 'wait' = 'forward';
+    private _eatingLoopStage: 'eatingStart' | 'eating' | 'eatingEnd' | 'wait' = 'eatingStart';
     private _eatingLoopWaitMs: number = 0;
     private _eatingLoopHoldLastMs: number = 0;
-    private _eatingStartFrameIndex: number = 0;
     private _eatingStartFrameTimeAccMs: number = 0;
 
     get width(): number {
@@ -72,20 +66,34 @@ export class Deer extends Animal {
         return Deer.DISPLAY_WIDTH_PX / imgW * imgH;
     }
 
-    private static readonly imageCollection: AnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
+    private static readonly imageCollection: IAnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
+    private static readonly animationsCollection: IAnimalAnimations[] = []; //коллекция анимаций для разных вариаций оленёнка
+
+    private static pickRandomCollections(): [IAnimalImages, IAnimalAnimations] {
+        // Currently there's only one variant, but keep the logic future-proof.
+        const maxIndex = Math.min(Deer.imageCollection.length, Deer.animationsCollection.length) - 1;
+        const index = maxIndex <= 0 ? 0 : Helper.getRandom(0, maxIndex);
+        return [Deer.imageCollection[index], Deer.animationsCollection[index]];
+    }
 
     constructor(x: number, y: number, radius: number = Deer.DEFAULT_RADIUS) {
         super(
             x,
             y,
             Deer.name,
-            Deer.imageCollection[Helper.getRandom(1, Deer.imageCollection.length) - 1],
+			...Deer.pickRandomCollections(),
             3, //здоровье
             30, //скорость (пикселей в секунду)
             Deer.imageHandler
         );
 
         this.radius = radius;
+
+        // States are used by Animal.draw() to select which animation to draw.
+        this.states['eatingStart'] = new State('eatingStart', this.animationsCollection.animationEatingStart);
+        this.states['eating'] = new State('eating', this.animationsCollection.animationEating);
+        // eatingEnd reuses eatingStart animation but is drawn inverted (see Animal.draw()).
+        this.states['eatingEnd'] = new State('eatingEnd', this.animationsCollection.animationEatingStart);
     }
 
 	static init(): void {
@@ -93,76 +101,75 @@ export class Deer extends Animal {
             Deer.imageCollection.push({
                 initialImage: new Image(),
                 imageEatingStart: {
-                    images: [new Image(), new Image(), new Image(), new Image(), new Image(), new Image()],
+                    image: new Image(),
                     frames: 6
                 },
                 imageEating: {
-                    images: [],
-                    frames: 0
+                    image: new Image(),
+                    frames: 2
                 },
                 imageLooking: {
-                    images: [],
+                    image: new Image(),
                     frames: 0
                 },
                 imageHearing: {
-                    images: [],
+                    image: new Image(),
                     frames: 0
                 },
                 imageWalking: {
                     imageTop: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageBottom: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageLeft: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageLeftTop: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageLeftBottom: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                 },
                 imageRunning: {
                     imageTop: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageBottom: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageLeft: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageLeftTop: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                     imageLeftBottom: {
-                        images: [],
+                    image: new Image(),
                         frames: 0
                     },
                 },
             });
 
+
             Deer.imageCollection.forEach((images, index) => {
 			    Deer.imageHandler.new(images.initialImage).src = ImageInitial1;
-                Deer.imageHandler.new(images.imageEatingStart.images[0]).src = ImageEatingStart1;
-                Deer.imageHandler.new(images.imageEatingStart.images[1]).src = ImageEatingStart2;
-                Deer.imageHandler.new(images.imageEatingStart.images[2]).src = ImageEatingStart3;
-                Deer.imageHandler.new(images.imageEatingStart.images[3]).src = ImageEatingStart4;
-                Deer.imageHandler.new(images.imageEatingStart.images[4]).src = ImageEatingStart5;
-                Deer.imageHandler.new(images.imageEatingStart.images[5]).src = ImageEatingStart6;
+                Deer.imageHandler.new(images.imageEatingStart.image).src = ImageEatingStart;
+                Deer.imageHandler.new(images.imageEating.image).src = ImageEating;
                 //TODO: other
+
+                Deer.animationsCollection.push(AnimalAnimationsHelper.toAnimals(images));
             });
 		}
 	}
@@ -174,73 +181,51 @@ export class Deer extends Animal {
 
         super.logicBase(drawsDiffMs);
 
-        const eatingStartImages = this.imageCollection.imageEatingStart.images;
-        if (!eatingStartImages || eatingStartImages.length === 0) {
-            return;
-        }
+		// Simple loop:
+		// wait (1..5s) -> eatingStart (plays once) -> eating (hold 1..3s) -> eatingEnd (reverse of eatingStart) -> wait
+		const eatingStartDurationMs = this.animationsCollection.animationEatingStart.durationMs;
 
-        // Ensure we always use EatingStart as the idle pose for this loop.
-        if (this._eatingLoopStage === 'wait') {
-            this._eatingLoopWaitMs -= drawsDiffMs;
-            this._eatingStartFrameIndex = 0;
-            this.image = eatingStartImages[0];
-            if (this._eatingLoopWaitMs <= 0) {
-                this._eatingLoopStage = 'forward';
-                this._eatingStartFrameTimeAccMs = 0;
-            }
-            return;
-        }
+		if (this._eatingLoopStage === 'wait') {
+			this.currentState = null;
+			this._eatingLoopWaitMs -= drawsDiffMs;
+			if (this._eatingLoopWaitMs <= 0) {
+				this._eatingLoopStage = 'eatingStart';
+				this._eatingStartFrameTimeAccMs = 0;
+				this.animationsCollection.animationEatingStart.restart();
+			}
+			return;
+		}
 
-        if (this._eatingLoopStage === 'holdLast') {
-            this._eatingLoopHoldLastMs -= drawsDiffMs;
-            this._eatingStartFrameIndex = eatingStartImages.length - 1;
-            this.image = eatingStartImages[this._eatingStartFrameIndex];
-            if (this._eatingLoopHoldLastMs <= 0) {
-                this._eatingLoopStage = 'reverse';
-                this._eatingStartFrameTimeAccMs = 0;
-            }
-            return;
-        }
+		if (this._eatingLoopStage === 'eating') {
+			this.currentState = this.states['eating'];
+			this._eatingLoopHoldLastMs -= drawsDiffMs;
+			if (this._eatingLoopHoldLastMs <= 0) {
+				this._eatingLoopStage = 'eatingEnd';
+				this._eatingStartFrameTimeAccMs = 0;
+				this.animationsCollection.animationEatingStart.restart();
+			}
+			return;
+		}
 
-        this._eatingStartFrameTimeAccMs += drawsDiffMs;
-        const frameMs = Deer.EATING_START_FRAME_DURATION_MS;
-        while (this._eatingStartFrameTimeAccMs >= frameMs) {
-            this._eatingStartFrameTimeAccMs -= frameMs;
+		// eatingStart / eatingEnd are time-based; actual frames are handled by animationsCollection during draw.
+		this._eatingStartFrameTimeAccMs += drawsDiffMs;
+		if (this._eatingLoopStage === 'eatingStart') {
+			this.currentState = this.states['eatingStart'];
+			if (this._eatingStartFrameTimeAccMs >= eatingStartDurationMs) {
+				this._eatingLoopStage = 'eating';
+				this._eatingLoopHoldLastMs = Helper.getRandom(1000, 3000);
+				this._eatingStartFrameTimeAccMs = 0;
+			}
+			return;
+		}
 
-            if (this._eatingLoopStage === 'forward') {
-                if (this._eatingStartFrameIndex < eatingStartImages.length - 1) {
-                    this._eatingStartFrameIndex++;
-                    this.image = eatingStartImages[this._eatingStartFrameIndex];
-                }
-                else {
-                    // Hold the last frame for random 1..3 seconds, then reverse.
-                    this._eatingLoopStage = 'holdLast';
-                    this._eatingLoopHoldLastMs = Helper.getRandom(1000, 3000);
-                    this._eatingStartFrameTimeAccMs = 0;
-                    this._eatingStartFrameIndex = eatingStartImages.length - 1;
-                    this.image = eatingStartImages[this._eatingStartFrameIndex];
-                    break;
-                }
-            }
-            else {
-                // reverse
-                if (this._eatingStartFrameIndex > 0) {
-                    this._eatingStartFrameIndex--;
-                    this.image = eatingStartImages[this._eatingStartFrameIndex];
-                }
-                else {
-                    // Finished reverse, wait random 1..5 seconds then repeat.
-                    this._eatingLoopStage = 'wait';
-                    this._eatingLoopWaitMs = Helper.getRandom(1000, 5000);
-                    this._eatingStartFrameTimeAccMs = 0;
-                    this.image = eatingStartImages[0];
-                    break;
-                }
-            }
-        }
-
-        // Keep image in sync even when frame accumulator didn't cross a boundary.
-        this.image = eatingStartImages[Math.max(0, Math.min(this._eatingStartFrameIndex, eatingStartImages.length - 1))];
+		// eatingEnd
+		this.currentState = this.states['eatingEnd'];
+		if (this._eatingStartFrameTimeAccMs >= eatingStartDurationMs) {
+			this._eatingLoopStage = 'wait';
+			this._eatingLoopWaitMs = Helper.getRandom(1000, 5000);
+			this._eatingStartFrameTimeAccMs = 0;
+		}
     }
 }
 Object.defineProperty(Deer, "name", { value: 'Deer', writable: false }); //fix production minification class names

@@ -64,6 +64,7 @@ export class Grass {
         if (!img || !img.complete) {
             return;
         }
+
         ctx.drawImage(img, this.x, this.y, this.width, this.height);
     }
 }

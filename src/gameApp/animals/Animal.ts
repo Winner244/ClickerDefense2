@@ -6,7 +6,7 @@ import {ResourceCollected} from '../resources/collected/ResourceCollected';
 
 import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
-import { AnimalImages } from '../../models/BaseSpaceCollectionImages';
+import { IAnimalAnimations, IAnimalImages } from '../../models/CollectionImages';
 import { State } from '../../models/State';
 
 
@@ -16,7 +16,8 @@ export class Animal extends AttackedObject{
 	speed: number; //скорость передвижения (пикселей в секунду)
     isDead: boolean = false; //мертв?
 
-    imageCollection: AnimalImages; //коллекция изображений животного для анимаций разного состояния
+    imageCollection: IAnimalImages; //коллекция изображений животного для анимаций разного состояния
+    animationsCollection: IAnimalAnimations; //коллекция анимаций для разных вариаций оленёнка
     currentState: State|null; //текущее состояние животного
     states: {[key: string]: State} = {}; //все состояния животного
 
@@ -24,7 +25,8 @@ export class Animal extends AttackedObject{
 		x: number, 
 		y: number, 
 		name: string, 
-		imageCollection: AnimalImages, 
+		imageCollection:IAnimalImages, 
+        animationsCollection:IAnimalAnimations,
 		healthMax: number, 
 		speed: number,
 		imageHandler: ImageHandler)
@@ -33,6 +35,7 @@ export class Animal extends AttackedObject{
 
 		this.speed = speed; //скорость (пикселей в секунду)
         this.imageCollection = imageCollection;
+        this.animationsCollection = animationsCollection;
 		this.currentState = null;
 	}
 
@@ -59,13 +62,45 @@ export class Animal extends AttackedObject{
 			return;
 		}
 
-		super.drawBase(drawsDiffMs);
+        switch(this.currentState?.name){
+            case 'eating':
+                this.drawObject(drawsDiffMs, this.animationsCollection.animationEating);
+                break;
+            case 'eatingStart':
+                this.drawObject(drawsDiffMs, this.animationsCollection.animationEatingStart);
+                break;    
+			case 'eatingEnd':
+				this.drawObject(drawsDiffMs, this.animationsCollection.animationEatingStart, 1, null, null, null, true);
+				break;
+            case 'looking':
+                this.drawObject(drawsDiffMs, this.animationsCollection.animationLooking);
+                break;
+            case 'hearing':
+                this.drawObject(drawsDiffMs, this.animationsCollection.animationHearing);
+                break;
+            case 'walking':
+                this.drawObject(drawsDiffMs, this.animationsCollection.animationWalking);
+                break;
+            case 'running':
+                this.drawObject(drawsDiffMs, this.animationsCollection.animationRunning);
+                break;
+            default:
+                this.drawObject(drawsDiffMs, this.imageCollection.initialImage);
+        }
 
 		this.drawHealth();
 	}
 
-	drawObject(drawsDiffMs: number, imageOrAnimation: AnimationInfinite|Animation|HTMLImageElement, invertSign: number = 1){
-        super.drawObject(drawsDiffMs, imageOrAnimation, invertSign);
+	drawObject(
+		drawsDiffMs: number,
+		imageOrAnimation: AnimationInfinite|Animation|HTMLImageElement,
+		invertSign: number = 1,
+		x: number|null = null,
+		y: number|null = null,
+		filter: string|null = null,
+		isInvertAnimation: boolean = false,
+	){
+		super.drawObject(drawsDiffMs, imageOrAnimation, invertSign, x, y, filter, isInvertAnimation);
 	}
 
 	drawHealth(){
