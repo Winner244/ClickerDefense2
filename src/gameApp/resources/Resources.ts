@@ -56,7 +56,7 @@ export class Resources
 				mouseY > resource.y && mouseY < resource.y + resource.height;
 		};
 
-        for(var i = 0; i < Resources.allCollected.length; i++)
+		for(let i = 0; i < Resources.allCollected.length; i++)
         {
             const resource = Resources.allCollected[i];
             //проверяем попадание клика по ресурсу
@@ -80,7 +80,7 @@ export class Resources
 			}
 		}
 
-        for(var i = 0; i < Resources.allMined.length; i++)
+		for(let i = 0; i < Resources.allMined.length; i++)
         {
             const resource = Resources.allMined[i];
             //проверяем попадание клика по ресурсу
@@ -110,9 +110,13 @@ export class Resources
 
 					//игрок кликает по ресурсу
 					if(isClick){
+						// Capture the cursor state BEFORE onClicked(), because some resources
+						// (e.g. FruitTree) may change cursorHover during click handling.
+						// Rotation animation should reflect what the player used on this click.
+						const clickCursor = resource.cursorHover;
 						resource.onClicked(Gamer.cursorDamage, mouseX, mouseY);
-						if(resource.cursorHover instanceof HTMLImageElement){
-							Cursor.rotateCustomCursor(resource.cursorHover, -50, 200);
+						if(clickCursor instanceof HTMLImageElement){
+							Cursor.rotateCustomCursor(clickCursor, -50, 200);
 						}
 					}
 

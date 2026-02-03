@@ -7,6 +7,7 @@ export class Gamer{
 	static foodCount = new ObservableSavedValue<number>('gamer_foodCount', 0); //количество собранной еды
 
     static wooodClicksRequired: number = 5; //количество кликов по дереву для получения древесины
+    static fruiteClicksRequired: number = 5; //количество кликов по фруктовому дереву для получения еды
 
 	static init(): void{
 		Gamer.cursorDamage = 1;
