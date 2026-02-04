@@ -21,6 +21,7 @@ export class Wood extends ResourceCollected{
 	static readonly LIFE_TIME_MS: number = 5000;
 
 	static readonly IMPULSE_X_MAX: number = 300;
+	static readonly IMPULSE_X_MAX_AT_Y_DIFF: number = 100;
 	static readonly IMPULSE_X_DECREASE_PER_MS: number = 0.1;
 	static readonly IMPULSE_ROTATING_DECREASE_PER_MS: number = 1;
 	static readonly ANGLE_SNAP_SPEED_DEG_PER_MS: number = 0.25;
@@ -43,7 +44,10 @@ export class Wood extends ResourceCollected{
         this.cursorHover = Cursor.hand;
 		this.lifeTime = Wood.LIFE_TIME_MS;
         this.angle = Helper.getRandom(0, 360);
-		this.impulseX = Helper.getRandom(-Wood.IMPULSE_X_MAX, Wood.IMPULSE_X_MAX);
+		const yDiffToBottom = Math.max(0, bottomY - y);
+		const impulseScale = Math.min(1, yDiffToBottom / Wood.IMPULSE_X_MAX_AT_Y_DIFF);
+		const impulseMax = Wood.IMPULSE_X_MAX * impulseScale;
+		this.impulseX = Helper.getRandom(-impulseMax, impulseMax);
 		this.impulseAngle = this.impulseX / 2;
         this.impulseDecreasing = Wood.IMPULSE_X_DECREASE_PER_MS;
 	}
