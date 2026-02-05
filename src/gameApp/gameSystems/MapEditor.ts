@@ -374,9 +374,16 @@ export class MapEditor {
 
     private static drawDeleteButton(resource: EditorSelectable, bounds: { x: number; y: number; width: number; height: number }): void {
         const size = 26 / Camera.zoom;
-        const offset = 8 / Camera.zoom;
-        const x = bounds.x + bounds.width - size;
-        const y = bounds.y - size - offset;
+        const contourPadding = 6 / Camera.zoom;
+        const inset = 4 / Camera.zoom;
+
+        const contourX = bounds.x - contourPadding;
+        const contourY = bounds.y - contourPadding;
+        const contourWidth = bounds.width + contourPadding * 2;
+
+        // Place inside the contour (top-right corner)
+        const x = contourX + contourWidth - size - inset;
+        const y = contourY + inset;
 
         Draw.ctx.lineWidth = 2 / Camera.zoom;
         Draw.ctx.fillStyle = '#fff7e0';

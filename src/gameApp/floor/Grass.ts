@@ -2,11 +2,10 @@ import { ImageHandler } from '../ImageHandler';
 import { Helper } from '../helpers/Helper';
 
 import grass1 from '../../assets/img/decorations/grass/1.png';
-import grass2 from '../../assets/img/decorations/grass/2.png';
 
 export class Grass {
     static readonly imageHandler: ImageHandler = new ImageHandler();
-    static readonly EDITOR_VARIANT_IMAGE_URLS: string[] = [grass1, grass2];
+    static readonly EDITOR_VARIANT_IMAGE_URLS: string[] = [grass1];
     private static readonly images: HTMLImageElement[] = [];
 
     static init(): void {
@@ -15,7 +14,6 @@ export class Grass {
         }
 
         Grass.imageHandler.add(Grass.images).src = grass1;
-        Grass.imageHandler.add(Grass.images).src = grass2;
     }
 
     static getEditorImage(variant: number): HTMLImageElement | null {
