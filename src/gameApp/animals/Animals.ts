@@ -6,6 +6,7 @@ import {Cursor} from '../gamer/Cursor';
 import {AudioSystem} from '../gameSystems/AudioSystem';
 
 import {ResourceCollected} from '../resources/collected/ResourceCollected';
+import { ResourceMined } from '../resources/mined/ResourceMined';
 
 
 
@@ -49,7 +50,7 @@ export class Animals{
 		return false;
 	}
 
-	static logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[]): void{
+	static logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[], resourcesMined: ResourceMined[]): void{
 		if(Animals.all.length){
 			for(let i = 0; i < Animals.all.length; i++){
 				let animal = Animals.all[i];
@@ -61,7 +62,7 @@ export class Animals{
 			}
 
             //логика передвижения
-			Animals.all.forEach(animal => animal.logic(drawsDiffMs, resourcesCollected));
+			Animals.all.forEach(animal => animal.logic(drawsDiffMs, resourcesCollected, resourcesMined));
 		}
 	}
 

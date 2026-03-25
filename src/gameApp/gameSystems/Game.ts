@@ -100,7 +100,7 @@ export class Game {
 		// In Map Editor we keep rendering, but avoid applying gameplay logic.
 		if (!MapEditor.isActive) {
 			Resources.logic(drawsDiffMs);
-			Animals.logic(drawsDiffMs, Resources.allCollected);
+			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 		}
 
         Cursor.logic(drawsDiffMs);

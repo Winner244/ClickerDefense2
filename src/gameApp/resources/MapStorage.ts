@@ -74,22 +74,21 @@ export class MapStorage {
         const map: MapResourceDto[] = [];
 
         Resources.allMined.forEach(resource => {
-            if (resource instanceof Tree) {
-                map.push({
-                    type: 'tree',
-                    x: resource.x,
-                    y: resource.y,
-                    variant: resource.variant,
-                });
-            }
-
-			if (resource instanceof FruitTree) {
-				map.push({
-					type: 'fruit_tree',
-					x: resource.x,
-					y: resource.y,
-				});
-			}
+          if (resource instanceof FruitTree) {
+            map.push({
+              type: 'fruit_tree',
+              x: resource.x,
+              y: resource.y,
+            });
+          }
+          else if (resource instanceof Tree) {
+              map.push({
+                  type: 'tree',
+                  x: resource.x,
+                  y: resource.y,
+                  variant: resource.variant,
+              });
+          }
         });
 
         Floor.grass.forEach(item => {
