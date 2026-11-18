@@ -1,0 +1,2 @@
+python scripts/generate_image.py "2d game art, house home, three-quarter top-down view from a 45 degree high angle, stylized game style, clean bold outlines, vibrant colors, centered" -t --seed 1000
+[1/1] seed=1000  16.6s  ->  C:\Projects\1. Game\ClickerDefense2\src\assets\img\temp\2d_game_art_house_home_three_quarter_top.png
