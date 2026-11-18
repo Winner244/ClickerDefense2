@@ -37,13 +37,11 @@ export class MapStorage {
         const keys = isWorking ? [MapStorage.TEMP_GROUND_KEY, MapStorage.SAVED_GROUND_KEY] : [MapStorage.SAVED_GROUND_KEY];
         for (const key of keys) {
             const raw = localStorage.getItem(key);
-            const cells = raw ? Ground.deserialize(raw) : null;
-            if (cells) {
-                Ground.setCells(cells);
+            if (raw && Ground.loadSerialized(raw)) {
                 return;
             }
         }
-        Ground.generate();
+        Ground.reset(); // новая карта 1024×1024 с центром в (0,0)
     }
 
     static saveTempGround(): void {

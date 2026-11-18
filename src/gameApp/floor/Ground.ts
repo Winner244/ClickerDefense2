@@ -37,6 +37,7 @@ import stonesMossyUrl from '../../assets/img/ground/stones_mossy.jpg';
 
 type ChunkCanvas = OffscreenCanvas;
 type ChunkEntry = { canvas: ChunkCanvas; lastUsed: number; isDirty: boolean };
+export type GroundSnapshot = { originX: number; originY: number; cols: number; rows: number; cells: Uint8Array };
 
 /**
  * Поверхность земли большой карты (texture splatting).
@@ -46,11 +47,12 @@ type ChunkEntry = { canvas: ChunkCanvas; lastUsed: number; isDirty: boolean };
  * результат кэшируется кусками CHUNK×CHUNK в нескольких разрешениях (LOD) — рисуются только видимые куски.
  */
 export class Ground {
-    static readonly WORLD_SIZE: number = 15000;
     static readonly CELL: number = 32;
-    static readonly GRID: number = Math.ceil(Ground.WORLD_SIZE / Ground.CELL);
     static readonly CHUNK: number = 1024;
-    static readonly CHUNKS: number = Math.ceil(Ground.WORLD_SIZE / Ground.CHUNK);
+    /** Стартовый мир: ±16 клеток от (0,0) — 1024×1024 px с центром в начале координат */
+    static readonly INITIAL_HALF_CELLS: number = 16;
+    /** На сколько клеток (минимум) расширяется мир, когда камера подходит к краю */
+    static readonly EXPAND_CELLS: number = 32;
     /** Максимальный размер бесшовной текстуры, px (мелкие структуры — камни, доски — 256) */
     static readonly TEXTURE_SIZE: number = 512;
 
@@ -113,7 +115,23 @@ export class Ground {
     /** Цвет мира там, где поверхность очищена */
     private static readonly EMPTY_COLOR: string = '#2c2a22';
 
-    static cells: Uint8Array = new Uint8Array(Ground.GRID * Ground.GRID);
+    /**
+     * Сетка клеток: cells[(gy - originY) * cols + (gx - originX)], gx/gy — глобальные индексы клеток
+     * (клетка gx занимает мир [gx*CELL, (gx+1)*CELL)). Мир растёт в любую сторону — меняются origin и размер.
+     */
+    static cells: Uint8Array = new Uint8Array(0);
+    static originX: number = 0;
+    static originY: number = 0;
+    static cols: number = 0;
+    static rows: number = 0;
+
+    /** В редакторе карты мир расширяется, когда камеру ведут к краю */
+    static isExpandable: boolean = false;
+    /** Вызывается после расширения мира (редактор сохраняет карту) */
+    static onBoundsChanged: (() => void) | null = null;
+    private static lastCameraX: number | null = null;
+    private static lastCameraY: number | null = null;
+    private static lastZoom: number | null = null;
 
     /** Картинки грузятся лениво — только типы, которые есть на карте или выбраны в редакторе */
     private static images: Array<HTMLImageElement | undefined> = [];
@@ -187,45 +205,112 @@ export class Ground {
 
     // ---------- данные ----------
 
-    static getType(worldX: number, worldY: number): number {
-        const gx = Math.floor(worldX / Ground.CELL);
-        const gy = Math.floor(worldY / Ground.CELL);
-        if (gx < 0 || gy < 0 || gx >= Ground.GRID || gy >= Ground.GRID) {
-            return Ground.TYPE_GRASS;
-        }
-        return Ground.cells[gy * Ground.GRID + gx];
+    static get left(): number { return Ground.originX * Ground.CELL; }
+    static get top(): number { return Ground.originY * Ground.CELL; }
+    static get right(): number { return (Ground.originX + Ground.cols) * Ground.CELL; }
+    static get bottom(): number { return (Ground.originY + Ground.rows) * Ground.CELL; }
+
+    /** Тип клетки по глобальным индексам; за краем — ближайшая клетка края */
+    private static cellAt(gx: number, gy: number): number {
+        const x = Math.min(Ground.cols - 1, Math.max(0, gx - Ground.originX));
+        const y = Math.min(Ground.rows - 1, Math.max(0, gy - Ground.originY));
+        return Ground.cells[y * Ground.cols + x];
     }
 
-    static setCells(cells: Uint8Array): void {
-        Ground.cells = cells.length === Ground.GRID * Ground.GRID ? cells.slice() : new Uint8Array(Ground.GRID * Ground.GRID);
+    static getType(worldX: number, worldY: number): number {
+        return Ground.cellAt(Math.floor(worldX / Ground.CELL), Math.floor(worldY / Ground.CELL));
+    }
+
+    /** Новая карта: стартовый мир 1024×1024 с центром в (0,0) */
+    static reset(): void {
+        const half = Ground.INITIAL_HALF_CELLS;
+        Ground.setGrid(-half, -half, half * 2, half * 2, Ground.generateCells(-half, -half, half * 2, half * 2));
+    }
+
+    private static setGrid(originX: number, originY: number, cols: number, rows: number, cells: Uint8Array): void {
+        Ground.originX = originX;
+        Ground.originY = originY;
+        Ground.cols = cols;
+        Ground.rows = rows;
+        Ground.cells = cells;
+        Ground.overview = null; // размер сетки мог измениться
         Ground.preloadPresentTypes();
         Ground.invalidateAll();
     }
 
-    /** Процедурная карта: крупные пятна тёмной/сухой травы + поляны земли */
-    static generate(seed: number = Ground.DEFAULT_SEED): void {
-        const grid = Ground.GRID;
-        const cells = new Uint8Array(grid * grid);
-        for (let gy = 0; gy < grid; gy++) {
-            for (let gx = 0; gx < grid; gx++) {
-                const wx = (gx + 0.5) * Ground.CELL;
-                const wy = (gy + 0.5) * Ground.CELL;
-                const moisture = Ground.fbm(wx / 2600, wy / 2600, seed, 4);
-                const dirt = Ground.fbm(wx / 800, wy / 800, seed + 17, 4);
-                let type = Ground.TYPE_GRASS;
-                if (dirt > 0.67) {
-                    type = Ground.TYPE_DIRT;
-                }
-                else if (moisture > 0.6) {
-                    type = Ground.TYPE_GRASS_DARK;
-                }
-                else if (moisture < 0.4) {
-                    type = Ground.TYPE_GRASS_DRY;
-                }
-                cells[gy * grid + gx] = type;
+    /** Процедурная поверхность клетки — зависит только от её координат, поэтому новые края стыкуются с картой */
+    private static generateCell(gx: number, gy: number): number {
+        const seed = Ground.DEFAULT_SEED;
+        const wx = (gx + 0.5) * Ground.CELL;
+        const wy = (gy + 0.5) * Ground.CELL;
+        const moisture = Ground.fbm(wx / 2600, wy / 2600, seed, 4);
+        const dirt = Ground.fbm(wx / 800, wy / 800, seed + 17, 4);
+        if (dirt > 0.67) {
+            return Ground.TYPE_DIRT;
+        }
+        if (moisture > 0.6) {
+            return Ground.TYPE_GRASS_DARK;
+        }
+        if (moisture < 0.4) {
+            return Ground.TYPE_GRASS_DRY;
+        }
+        return Ground.TYPE_GRASS;
+    }
+
+    private static generateCells(originX: number, originY: number, cols: number, rows: number): Uint8Array {
+        const cells = new Uint8Array(cols * rows);
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                cells[y * cols + x] = Ground.generateCell(originX + x, originY + y);
             }
         }
-        Ground.cells = cells;
+        return cells;
+    }
+
+    /** Расширить мир на заданное число клеток с каждой стороны; новые клетки — процедурные */
+    static expand(addLeft: number, addTop: number, addRight: number, addBottom: number): void {
+        if (addLeft <= 0 && addTop <= 0 && addRight <= 0 && addBottom <= 0) {
+            return;
+        }
+        const originX = Ground.originX - Math.max(0, addLeft);
+        const originY = Ground.originY - Math.max(0, addTop);
+        const cols = Ground.cols + Math.max(0, addLeft) + Math.max(0, addRight);
+        const rows = Ground.rows + Math.max(0, addTop) + Math.max(0, addBottom);
+        const cells = new Uint8Array(cols * rows);
+        const shiftX = Ground.originX - originX;
+        const shiftY = Ground.originY - originY;
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                const oldX = x - shiftX;
+                const oldY = y - shiftY;
+                cells[y * cols + x] = oldX >= 0 && oldY >= 0 && oldX < Ground.cols && oldY < Ground.rows
+                    ? Ground.cells[oldY * Ground.cols + oldX]
+                    : Ground.generateCell(originX + x, originY + y);
+            }
+        }
+        Ground.setGrid(originX, originY, cols, rows, cells);
+        Ground.onBoundsChanged?.();
+    }
+
+    /** Снимок для отмены (Ctrl+Z) */
+    static snapshot(): GroundSnapshot {
+        return { originX: Ground.originX, originY: Ground.originY, cols: Ground.cols, rows: Ground.rows, cells: Ground.cells.slice() };
+    }
+
+    /** Вернуть клетки из снимка; мир не уменьшается — клетки, добавленные расширением позже, остаются */
+    static restore(snapshot: GroundSnapshot): void {
+        for (let y = 0; y < snapshot.rows; y++) {
+            const localY = snapshot.originY + y - Ground.originY;
+            if (localY < 0 || localY >= Ground.rows) {
+                continue;
+            }
+            for (let x = 0; x < snapshot.cols; x++) {
+                const localX = snapshot.originX + x - Ground.originX;
+                if (localX >= 0 && localX < Ground.cols) {
+                    Ground.cells[localY * Ground.cols + localX] = snapshot.cells[y * snapshot.cols + x];
+                }
+            }
+        }
         Ground.preloadPresentTypes();
         Ground.invalidateAll();
     }
@@ -234,10 +319,10 @@ export class Ground {
     static paintCircle(worldX: number, worldY: number, radius: number, type: number): void {
         Ground.ensureTexture(type);
         const cell = Ground.CELL;
-        const gx0 = Math.max(0, Math.floor((worldX - radius) / cell));
-        const gx1 = Math.min(Ground.GRID - 1, Math.floor((worldX + radius) / cell));
-        const gy0 = Math.max(0, Math.floor((worldY - radius) / cell));
-        const gy1 = Math.min(Ground.GRID - 1, Math.floor((worldY + radius) / cell));
+        const gx0 = Math.max(Ground.originX, Math.floor((worldX - radius) / cell));
+        const gx1 = Math.min(Ground.originX + Ground.cols - 1, Math.floor((worldX + radius) / cell));
+        const gy0 = Math.max(Ground.originY, Math.floor((worldY - radius) / cell));
+        const gy1 = Math.min(Ground.originY + Ground.rows - 1, Math.floor((worldY + radius) / cell));
         if (gx0 > gx1 || gy0 > gy1) {
             return;
         }
@@ -248,10 +333,12 @@ export class Ground {
             for (let gx = gx0; gx <= gx1; gx++) {
                 const dx = (gx + 0.5) * cell - worldX;
                 const dy = (gy + 0.5) * cell - worldY;
-                const index = gy * Ground.GRID + gx;
+                const localX = gx - Ground.originX;
+                const localY = gy - Ground.originY;
+                const index = localY * Ground.cols + localX;
                 if (dx * dx + dy * dy <= r2 && Ground.cells[index] !== type) {
                     Ground.cells[index] = type;
-                    Ground.setOverviewPixel(gx, gy, type);
+                    Ground.setOverviewPixel(localX, localY, type);
                     isChanged = true;
                 }
             }
@@ -263,7 +350,7 @@ export class Ground {
         }
     }
 
-    // ---------- сохранение (RLE + base64) ----------
+    // ---------- сохранение: JSON с границами + клетки в RLE/base64 ----------
 
     static serialize(): string {
         const bytes: number[] = [];
@@ -283,29 +370,41 @@ export class Ground {
         for (let j = 0; j < bytes.length; j += 0x8000) {
             binary += String.fromCharCode.apply(null, bytes.slice(j, j + 0x8000));
         }
-        return btoa(binary);
+        return JSON.stringify({ v: 2, x: Ground.originX, y: Ground.originY, w: Ground.cols, h: Ground.rows, d: btoa(binary) });
     }
 
-    static deserialize(data: string): Uint8Array | null {
+    /** Загрузить сохранённую поверхность; false — данных нет или старый формат (карта 15000 от 0,0) */
+    static loadSerialized(data: string): boolean {
         try {
-            const binary = atob(data);
-            const cells = new Uint8Array(Ground.GRID * Ground.GRID);
+            const parsed = JSON.parse(data);
+            if (!parsed || parsed.v !== 2) {
+                return false;
+            }
+            const { x, y, w, h, d } = parsed;
+            if (![x, y, w, h].every(Number.isInteger) || w <= 0 || h <= 0 || typeof d !== 'string') {
+                return false;
+            }
+            const binary = atob(d);
+            const cells = new Uint8Array(w * h);
             let index = 0;
             for (let i = 0; i + 1 < binary.length; i += 2) {
                 const value = binary.charCodeAt(i);
                 const count = binary.charCodeAt(i + 1);
                 const isKnownType = value < Ground.TEXTURE_URLS.length || value === Ground.TYPE_EMPTY;
                 if (!isKnownType || index + count > cells.length) {
-                    return null;
+                    return false;
                 }
                 cells.fill(value, index, index + count);
                 index += count;
             }
-            return index === cells.length ? cells : null;
+            if (index !== cells.length) {
+                return false;
+            }
+            Ground.setGrid(x, y, w, h, cells);
+            return true;
         }
         catch (error) {
-            console.error('Ground.deserialize error', error);
-            return null;
+            return false; // старый формат (просто base64) или повреждённые данные
         }
     }
 
@@ -325,10 +424,10 @@ export class Ground {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = Ground.OUTSIDE_COLOR;
         ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-        const left = Ground.toScreenX(0);
-        const top = Ground.toScreenY(0);
+        const left = Ground.toScreenX(Ground.left);
+        const top = Ground.toScreenY(Ground.top);
         ctx.fillStyle = Ground.EMPTY_COLOR;
-        ctx.fillRect(left, top, Ground.toScreenX(Ground.WORLD_SIZE) - left, Ground.toScreenY(Ground.WORLD_SIZE) - top);
+        ctx.fillRect(left, top, Ground.toScreenX(Ground.right) - left, Ground.toScreenY(Ground.bottom) - top);
         ctx.restore();
     }
 
@@ -342,6 +441,7 @@ export class Ground {
         const width = ctx.canvas.width;
         const height = ctx.canvas.height;
         const zoom = Camera.zoom;
+        Ground.expandToView(width / zoom, height / zoom);
         const toScreenX = Ground.toScreenX;
         const toScreenY = Ground.toScreenY;
 
@@ -349,21 +449,21 @@ export class Ground {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         Ground.frame++;
 
-        // мир ограничен WORLD_SIZE — за краем ничего не рисуем
-        const worldLeft = toScreenX(0);
-        const worldTop = toScreenY(0);
+        // за краем мира ничего не рисуем
+        const worldLeft = toScreenX(Ground.left);
+        const worldTop = toScreenY(Ground.top);
         ctx.beginPath();
-        ctx.rect(worldLeft, worldTop, toScreenX(Ground.WORLD_SIZE) - worldLeft, toScreenY(Ground.WORLD_SIZE) - worldTop);
+        ctx.rect(worldLeft, worldTop, toScreenX(Ground.right) - worldLeft, toScreenY(Ground.bottom) - worldTop);
         ctx.clip();
         ctx.imageSmoothingEnabled = true;
         const overview = Ground.getOverview();
         const cellsPerChunk = Ground.CHUNK / Ground.CELL;
 
         const level = Ground.chooseLevel(zoom);
-        const cx0 = Math.max(0, Math.floor(Camera.x / Ground.CHUNK));
-        const cy0 = Math.max(0, Math.floor(Camera.y / Ground.CHUNK));
-        const cx1 = Math.min(Ground.CHUNKS - 1, Math.floor((Camera.x + width / zoom) / Ground.CHUNK));
-        const cy1 = Math.min(Ground.CHUNKS - 1, Math.floor((Camera.y + height / zoom) / Ground.CHUNK));
+        const cx0 = Math.floor(Math.max(Ground.left, Camera.x) / Ground.CHUNK);
+        const cy0 = Math.floor(Math.max(Ground.top, Camera.y) / Ground.CHUNK);
+        const cx1 = Math.floor((Math.min(Ground.right, Camera.x + width / zoom) - 1) / Ground.CHUNK);
+        const cy1 = Math.floor((Math.min(Ground.bottom, Camera.y + height / zoom) - 1) / Ground.CHUNK);
         const deadline = performance.now() + Ground.FRAME_BUDGET_MS;
 
         // сначала куски ближе к центру экрана
@@ -389,11 +489,39 @@ export class Ground {
                 return;
             }
             // кусок ещё не готов — временно рисуем его по обзорной карте (1 px на клетку)
-            ctx.drawImage(overview, cx * cellsPerChunk, cy * cellsPerChunk, cellsPerChunk, cellsPerChunk, sx, sy, ex - sx, ey - sy);
+            ctx.drawImage(overview, cx * cellsPerChunk - Ground.originX, cy * cellsPerChunk - Ground.originY,
+                cellsPerChunk, cellsPerChunk, sx, sy, ex - sx, ey - sy);
         });
 
         ctx.restore();
         Ground.evictCache();
+    }
+
+    /**
+     * Редактор: если камеру ведут к краю и край мира уже на экране — мир растёт только с этой стороны.
+     * Зум расширения не вызывает (иначе отдаление раздувало бы карту во все стороны).
+     */
+    private static expandToView(viewWidth: number, viewHeight: number): void {
+        const isZoomChanged = Ground.lastZoom !== null && Ground.lastZoom !== Camera.zoom;
+        const moveX = Ground.lastCameraX === null ? 0 : Camera.x - Ground.lastCameraX;
+        const moveY = Ground.lastCameraY === null ? 0 : Camera.y - Ground.lastCameraY;
+        Ground.lastCameraX = Camera.x;
+        Ground.lastCameraY = Camera.y;
+        Ground.lastZoom = Camera.zoom;
+        if (!Ground.isExpandable || isZoomChanged || !Ground.cols) {
+            return;
+        }
+
+        const cell = Ground.CELL;
+        const grow = (overshoot: number) => Math.ceil(Math.max(0, overshoot) / cell) + Ground.EXPAND_CELLS;
+        const viewRight = Camera.x + viewWidth;
+        const viewBottom = Camera.y + viewHeight;
+        Ground.expand(
+            moveX < 0 && Camera.x <= Ground.left ? grow(Ground.left - Camera.x) : 0,
+            moveY < 0 && Camera.y <= Ground.top ? grow(Ground.top - Camera.y) : 0,
+            moveX > 0 && viewRight >= Ground.right ? grow(viewRight - Ground.right) : 0,
+            moveY > 0 && viewBottom >= Ground.bottom ? grow(viewBottom - Ground.bottom) : 0,
+        );
     }
 
     private static chooseLevel(zoom: number): number {
@@ -507,14 +635,14 @@ export class Ground {
     private static getTypesNear(cx: number, cy: number): Set<number> {
         const margin = 3;
         const per = Ground.CHUNK / Ground.CELL;
-        const gx0 = Math.max(0, cx * per - margin);
-        const gy0 = Math.max(0, cy * per - margin);
-        const gx1 = Math.min(Ground.GRID - 1, (cx + 1) * per + margin);
-        const gy1 = Math.min(Ground.GRID - 1, (cy + 1) * per + margin);
+        const gx0 = Math.max(Ground.originX, cx * per - margin);
+        const gy0 = Math.max(Ground.originY, cy * per - margin);
+        const gx1 = Math.min(Ground.originX + Ground.cols - 1, (cx + 1) * per + margin);
+        const gy1 = Math.min(Ground.originY + Ground.rows - 1, (cy + 1) * per + margin);
         const types = new Set<number>();
         for (let gy = gy0; gy <= gy1; gy++) {
             for (let gx = gx0; gx <= gx1; gx++) {
-                types.add(Ground.cells[gy * Ground.GRID + gx]);
+                types.add(Ground.cells[(gy - Ground.originY) * Ground.cols + (gx - Ground.originX)]);
             }
         }
         return types;
@@ -536,7 +664,6 @@ export class Ground {
             }
         });
 
-        const grid = Ground.GRID;
         const cell = Ground.CELL;
         // индекс = значение клетки (включая TYPE_EMPTY = 255)
         const coverage = new Float32Array(256);
@@ -563,10 +690,10 @@ export class Ground {
                 for (let i = 0; i < presentTypes.length; i++) {
                     coverage[presentTypes[i]] = 0;
                 }
-                Ground.addCoverage(coverage, gx, gy, (1 - tx) * (1 - ty), grid);
-                Ground.addCoverage(coverage, gx + 1, gy, tx * (1 - ty), grid);
-                Ground.addCoverage(coverage, gx, gy + 1, (1 - tx) * ty, grid);
-                Ground.addCoverage(coverage, gx + 1, gy + 1, tx * ty, grid);
+                Ground.addCoverage(coverage, gx, gy, (1 - tx) * (1 - ty));
+                Ground.addCoverage(coverage, gx + 1, gy, tx * (1 - ty));
+                Ground.addCoverage(coverage, gx, gy + 1, (1 - tx) * ty);
+                Ground.addCoverage(coverage, gx + 1, gy + 1, tx * ty);
 
                 const offset = (py * size + px) * 4;
 
@@ -618,18 +745,16 @@ export class Ground {
         return { alpha, rim };
     }
 
-    private static addCoverage(coverage: Float32Array, gx: number, gy: number, weight: number, grid: number): void {
-        const x = Math.min(grid - 1, Math.max(0, gx));
-        const y = Math.min(grid - 1, Math.max(0, gy));
-        coverage[Ground.cells[y * grid + x]] += weight;
+    private static addCoverage(coverage: Float32Array, gx: number, gy: number, weight: number): void {
+        coverage[Ground.cellAt(gx, gy)] += weight;
     }
 
     // ---------- обзорная подложка ----------
 
     private static getOverview(): ChunkCanvas {
         if (!Ground.overview) {
-            Ground.overview = new OffscreenCanvas(Ground.GRID, Ground.GRID);
-            Ground.overviewData = new ImageData(Ground.GRID, Ground.GRID);
+            Ground.overview = new OffscreenCanvas(Math.max(1, Ground.cols), Math.max(1, Ground.rows));
+            Ground.overviewData = new ImageData(Math.max(1, Ground.cols), Math.max(1, Ground.rows));
             Ground.isOverviewDirty = true;
         }
         const data = Ground.overviewData as ImageData;
@@ -647,9 +772,10 @@ export class Ground {
         return Ground.overview;
     }
 
-    private static setOverviewPixel(gx: number, gy: number, type: number): void {
-        if (Ground.overviewData && !Ground.isOverviewDirty) {
-            Ground.writeOverviewColor(Ground.overviewData.data, gy * Ground.GRID + gx, type);
+    /** localX/localY — индексы в сетке (без origin) */
+    private static setOverviewPixel(localX: number, localY: number, type: number): void {
+        if (Ground.overview && Ground.overviewData && !Ground.isOverviewDirty) {
+            Ground.writeOverviewColor(Ground.overviewData.data, localY * Ground.cols + localX, type);
             Ground.isOverviewPutPending = true;
         }
     }
@@ -674,10 +800,10 @@ export class Ground {
     }
 
     private static invalidateRect(left: number, top: number, right: number, bottom: number): void {
-        const cx0 = Math.max(0, Math.floor(left / Ground.CHUNK));
-        const cy0 = Math.max(0, Math.floor(top / Ground.CHUNK));
-        const cx1 = Math.min(Ground.CHUNKS - 1, Math.floor(right / Ground.CHUNK));
-        const cy1 = Math.min(Ground.CHUNKS - 1, Math.floor(bottom / Ground.CHUNK));
+        const cx0 = Math.floor(left / Ground.CHUNK);
+        const cy0 = Math.floor(top / Ground.CHUNK);
+        const cx1 = Math.floor(right / Ground.CHUNK);
+        const cy1 = Math.floor(bottom / Ground.CHUNK);
         for (let cy = cy0; cy <= cy1; cy++) {
             for (let cx = cx0; cx <= cx1; cx++) {
                 for (let level = 0; level < Ground.LEVELS; level++) {

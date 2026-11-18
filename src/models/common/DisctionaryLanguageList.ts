@@ -81,7 +81,6 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         GroundTypeLabels: string[];
         GroundEraseLabel: string;
         BrushSizeLabel: string;
-        GenerateGroundButtonLabel: string;
 
         SectionAnimalsLabel: string;
         SectionAnimalsDeerLabel: string;
