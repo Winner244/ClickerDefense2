@@ -27,7 +27,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         PopulationLabel: 'Население',
         WoodLabel: 'Древесина',
         FoodLabel: 'Еда',
-        MapMoveHint: 'Перемещение по карте зажатием правой кнопкой мыши или на стрелочки'
+        MapMoveHint: 'Перемещение по карте зажатием левой кнопки мыши или на стрелочки; рамка выделения — зажатием правой'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',
@@ -87,7 +87,6 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         SectionAnimalsHareLabel: 'Заяц',
         SectionAnimalsWolfLabel: 'Волк',
 
-        AnimalCreatingRadiusLabel: 'Радиус спавна',
 
         SectionControlsLabel: 'Управление',
         SectionControlsHintsLabel: 'Подсказки',

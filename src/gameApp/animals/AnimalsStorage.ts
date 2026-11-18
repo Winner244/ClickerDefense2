@@ -21,6 +21,8 @@ export interface SavedAnimal {
     health: number;
     isDowned: boolean;
     butcherClicks: number;
+    carcassMs?: number; //сколько туша уже пролежала без дела
+    respawnQueued?: boolean; //туша, для которой таймер респавна уже идёт
 }
 
 /** Погибший зверь, ждущий появления заново в своей точке */
@@ -30,7 +32,7 @@ interface PendingRespawn {
     spawnY: number;
     radius: number;
     scale: number;
-    ms: number; //сколько мс осталось до появления
+    at: number; //когда появится (Date.now(), мс) — по реальному времени: идёт и при свёрнутой вкладке, паузе, закрытой игре
 }
 
 /**
@@ -46,11 +48,13 @@ export class AnimalsStorage {
     private static saveMs: number = 0;
     private static isLoaded: boolean = false; //сохраняем только после загрузки в игре (редактор карты не пишет)
     private static respawns: PendingRespawn[] = [];
+    private static roster: Omit<PendingRespawn, 'at'>[] = []; //все звери с карты (их точки появления) — для проверки пропавших
 
     static init(): void {
         AnimalsStorage.saveMs = 0;
         AnimalsStorage.isLoaded = false;
         AnimalsStorage.respawns = [];
+        AnimalsStorage.roster = [];
         Animals.onKilled = AnimalsStorage.queueRespawn;
         window.removeEventListener('beforeunload', AnimalsStorage.save);
         window.addEventListener('beforeunload', AnimalsStorage.save);
@@ -60,6 +64,7 @@ export class AnimalsStorage {
     static reset(): void {
         AnimalsStorage.isLoaded = false;
         AnimalsStorage.respawns = [];
+        AnimalsStorage.roster = [];
         AnimalsStorage._saved.value = null;
         AnimalsStorage._savedRespawn.value = [];
     }
@@ -68,6 +73,8 @@ export class AnimalsStorage {
     static loadSaved(): void {
         const saved = AnimalsStorage._saved.value;
         AnimalsStorage.respawns = [];
+        AnimalsStorage.roster = Animals.all.map(a => AnimalsStorage.toRespawn(a, 0)).filter((r): r is PendingRespawn => r !== null)
+            .map(({ at, ...r }) => r); //сейчас на карте звери из редактора — это и есть полный состав
         if (Array.isArray(saved)) {
             Animals.all.forEach(a => {
                 a.isRemoved = true;
@@ -86,18 +93,58 @@ export class AnimalsStorage {
                 }
             });
             AnimalsStorage.respawns = (AnimalsStorage._savedRespawn.value ?? [])
-                .filter(r => r && [r.spawnX, r.spawnY, r.ms].every(Number.isFinite))
-                .map(r => ({ ...r, ms: Math.min(Math.max(0, r.ms), AnimalsStorage.RESPAWN_MS) }));
+                .map(r => (r && !Number.isFinite(r.at) && Number.isFinite((r as any).ms) ? { ...r, at: Date.now() + (r as any).ms } : r)) //старый формат: мс до появления
+                .filter(r => r && [r.spawnX, r.spawnY, r.at].every(Number.isFinite))
+                .map(({ ms, ...r }: PendingRespawn & { ms?: number }) => ({ ...r, at: Math.min(r.at, Date.now() + AnimalsStorage.RESPAWN_MS) }));
         }
         AnimalsStorage.isLoaded = true;
+        AnimalsStorage.queueMissing();
+    }
+
+    /** Зверь с карты пропал (нет ни живого, ни туши, ни таймера) — ставим таймер респавна */
+    private static queueMissing(): void {
+        const used = new Set<Animal>();
+        const usedRespawns = new Set<PendingRespawn>();
+        AnimalsStorage.roster.forEach(r => {
+            const same = (t: SavedAnimalType, x: number, y: number) => t === r.type && Math.abs(x - r.spawnX) <= 1 && Math.abs(y - r.spawnY) <= 1;
+            const animal = Animals.all.find(a => !used.has(a) && !a.isRespawnQueued && same(AnimalsStorage.typeOf(a) as SavedAnimalType, a.spawnX, a.spawnY));
+            if (animal) {
+                used.add(animal);
+                return;
+            }
+            const pending = AnimalsStorage.respawns.find(p => !usedRespawns.has(p) && same(p.type, p.spawnX, p.spawnY));
+            if (pending) {
+                usedRespawns.add(pending);
+                return;
+            }
+            const added: PendingRespawn = { ...r, at: Date.now() + AnimalsStorage.RESPAWN_MS };
+            AnimalsStorage.respawns.push(added);
+            usedRespawns.add(added);
+        });
+    }
+
+    private static toRespawn(animal: Animal, at: number): PendingRespawn | null {
+        const type = AnimalsStorage.typeOf(animal);
+        if (!type) {
+            return null;
+        }
+        return {
+            type,
+            spawnX: Math.round(animal.spawnX),
+            spawnY: Math.round(animal.spawnY),
+            radius: (animal as Hare | Deer | Wolf).radius,
+            scale: animal.scale,
+            at,
+        };
     }
 
     static logic(drawsDiffMs: number): void {
-        AnimalsStorage.respawnLogic(drawsDiffMs);
+        AnimalsStorage.respawnLogic();
 
         AnimalsStorage.saveMs += drawsDiffMs;
         if (AnimalsStorage.saveMs >= AnimalsStorage.SAVE_INTERVAL_MS) {
             AnimalsStorage.saveMs = 0;
+            AnimalsStorage.queueMissing();
             AnimalsStorage.save();
         }
     }
@@ -124,38 +171,32 @@ export class AnimalsStorage {
                 health: Math.round(a.health * 100) / 100,
                 isDowned: a.isDowned,
                 butcherClicks: a.butcherClicks,
+                carcassMs: Math.round(a.carcassMs),
+                respawnQueued: a.isRespawnQueued,
             });
         });
         AnimalsStorage._saved.value = saved;
-        AnimalsStorage._savedRespawn.value = AnimalsStorage.respawns.map(r => ({ ...r, ms: Math.round(r.ms) }));
+        AnimalsStorage._savedRespawn.value = AnimalsStorage.respawns.map(r => ({ ...r, at: Math.round(r.at) }));
     }
 
     /** Зверь погиб — через RESPAWN_MS появится такой же в своей точке */
     private static queueRespawn(animal: Animal): void {
-        const type = AnimalsStorage.typeOf(animal);
-        if (!AnimalsStorage.isLoaded || !type) {
-            return;
+        const respawn = AnimalsStorage.toRespawn(animal, Date.now() + AnimalsStorage.RESPAWN_MS);
+        if (AnimalsStorage.isLoaded && respawn) {
+            AnimalsStorage.respawns.push(respawn);
         }
-        AnimalsStorage.respawns.push({
-            type,
-            spawnX: Math.round(animal.spawnX),
-            spawnY: Math.round(animal.spawnY),
-            radius: (animal as Hare | Deer | Wolf).radius,
-            scale: animal.scale,
-            ms: AnimalsStorage.RESPAWN_MS,
-        });
     }
 
-    private static respawnLogic(drawsDiffMs: number): void {
+    private static respawnLogic(): void {
         if (!AnimalsStorage.respawns.length) {
             return;
         }
-        AnimalsStorage.respawns.forEach(r => r.ms -= drawsDiffMs);
-        const ready = AnimalsStorage.respawns.filter(r => r.ms <= 0);
+        const now = Date.now();
+        const ready = AnimalsStorage.respawns.filter(r => r.at <= now);
         if (!ready.length) {
             return;
         }
-        AnimalsStorage.respawns = AnimalsStorage.respawns.filter(r => r.ms > 0);
+        AnimalsStorage.respawns = AnimalsStorage.respawns.filter(r => r.at > now);
         ready.forEach(r => {
             try {
                 const animal = AnimalsStorage.create(r.type, r.spawnX, r.spawnY, r.radius);
@@ -213,6 +254,8 @@ export class AnimalsStorage {
         animal.y = item.y;
         animal.isLeft = !!item.isLeft;
         animal.restoreSaved(Number.isFinite(item.health) ? item.health : animal.healthMax, !!item.isDowned, Number(item.butcherClicks) || 0);
+        animal.carcassMs = Math.max(0, Number(item.carcassMs) || 0);
+        animal.isRespawnQueued = !!item.respawnQueued; //старые сохранения: туша без флага получит таймер при первом же тике
         return animal;
     }
 }

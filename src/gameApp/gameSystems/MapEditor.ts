@@ -34,7 +34,6 @@ export type MapEditorUiState = {
     selectedResourceId: string | null;
     hoveredResourceId: string | null;
     selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf' | null;
-    deerRadius: number | null;
 };
 
 export class MapEditor {
@@ -50,7 +49,7 @@ export class MapEditor {
 
     /** Сейчас перетаскивается объект карты (камеру в это время не двигаем) */
     static get isDraggingObject(): boolean {
-        return MapEditor.isActive && (MapEditor.draggingResourceId !== null || MapEditor.resizing !== null);
+        return MapEditor.isActive && (MapEditor.draggingResourceId !== null || MapEditor.resizing !== null || MapEditor.radiusDraggingId !== null);
     }
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
@@ -65,6 +64,10 @@ export class MapEditor {
     private static readonly RESIZE_HANDLE_PX: number = 10;
     private static resizing: { resourceId: string; centerX: number; centerY: number; startDist: number; startScale: number } | null = null;
     private static isResizeCursorShown: boolean = false;
+    /** Растягивание зелёного круга (радиуса) выделенного животного за его край */
+    private static readonly RADIUS_MIN: number = 50;
+    private static readonly RADIUS_MAX: number = 3000;
+    private static radiusDraggingId: string | null = null;
 
     private static listeners: Array<(state: MapEditorUiState) => void> = [];
 
@@ -108,23 +111,11 @@ export class MapEditor {
                         ? 'tree'
                         : null;
 
-        const deerRadius: number | null =
-            selectedObject instanceof Deer || selectedObject instanceof Hare || selectedObject instanceof Wolf
-                ? selectedObject.radius
-                : this.palette?.type === 'deer'
-                    ? this.deerRadius
-                    : this.palette?.type === 'hare'
-                        ? this.hareRadius
-                        : this.palette?.type === 'wolf'
-                            ? this.wolfRadius
-                            : null;
-
         return {
             palette: this.palette,
             selectedResourceId: this.selectedResourceId,
             hoveredResourceId: this.hoveredResourceId,
             selectedKind,
-            deerRadius,
         };
     }
 
@@ -145,6 +136,7 @@ export class MapEditor {
 
     static exit(): void {
         MapEditor.resizing = null;
+        MapEditor.radiusDraggingId = null;
         MapEditor.updateResizeCursor(null);
         MapEditor.isActive = false;
         MapEditor.palette = null;
@@ -165,25 +157,45 @@ export class MapEditor {
         MapEditor.notify();
     }
 
-    /** Радиус спавна для выбранного/создаваемого животного (олень или заяц) */
-    static setDeerRadius(radius: number): void {
-        const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
-        if (selected instanceof Wolf || (!selected && MapEditor.palette?.type === 'wolf')) {
-            MapEditor.wolfRadius = radius;
+    /** Радиус спавна животного; запоминается и для следующих животных того же вида */
+    private static setAnimalRadius(animal: Deer | Hare | Wolf, radius: number): void {
+        const value = Math.round(Math.min(MapEditor.RADIUS_MAX, Math.max(MapEditor.RADIUS_MIN, radius)));
+        animal.radius = value;
+        if (animal instanceof Wolf) {
+            MapEditor.wolfRadius = value;
         }
-        else if (selected instanceof Hare || MapEditor.palette?.type === 'hare') {
-            MapEditor.hareRadius = radius;
+        else if (animal instanceof Hare) {
+            MapEditor.hareRadius = value;
         }
         else {
-            MapEditor.deerRadius = radius;
+            MapEditor.deerRadius = value;
+        }
+    }
+
+    /** Выделенное животное, если курсор на краю его зелёного круга */
+    private static getRadiusEdgeAnimal(worldX: number, worldY: number): Deer | Hare | Wolf | null {
+        const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
+        if (!(selected instanceof Deer || selected instanceof Hare || selected instanceof Wolf)) {
+            return null;
         }
 
-        if (selected instanceof Deer || selected instanceof Hare || selected instanceof Wolf) {
-            selected.radius = radius;
-            MapEditor.saveTempMap('radius:' + selected.id);
-        }
+        const dist = Math.hypot(worldX - selected.centerX, worldY - selected.centerY);
+        return Math.abs(dist - selected.radius) <= MapEditor.RESIZE_HANDLE_PX / Camera.zoom ? selected : null;
+    }
 
-        MapEditor.notify();
+    /** Курсор растягивания по направлению от центра круга */
+    private static getRadialCursor(dx: number, dy: number): string {
+        const angle = ((Math.atan2(dy, dx) * 180 / Math.PI) + 180) % 180;
+        if (angle < 22.5 || angle >= 157.5) {
+            return 'ew-resize';
+        }
+        if (angle < 67.5) {
+            return 'nwse-resize';
+        }
+        if (angle < 112.5) {
+            return 'ns-resize';
+        }
+        return 'nesw-resize';
     }
 
     /** Изменить размер объекта, центр остаётся на месте */
@@ -320,8 +332,34 @@ export class MapEditor {
             }
         }
 
+        // --- растягивание радиуса животного за край зелёного круга ---
+        if (MapEditor.radiusDraggingId) {
+            const target = MapEditor.getObjectById(MapEditor.radiusDraggingId);
+            if (!(target instanceof Deer || target instanceof Hare || target instanceof Wolf) || !Mouse.isLeftDown) {
+                MapEditor.radiusDraggingId = null;
+                MapEditor.saveTempMap();
+                MapEditor.notify();
+            }
+            else {
+                MapEditor.setAnimalRadius(target, Math.hypot(worldX - target.centerX, worldY - target.centerY));
+                MapEditor.updateResizeCursor(MapEditor.getRadialCursor(worldX - target.centerX, worldY - target.centerY));
+                Mouse.isClick = false;
+                return;
+            }
+        }
+
         const resizeCorner = MapEditor.palette ? null : MapEditor.getResizeCorner(worldX, worldY);
-        MapEditor.updateResizeCursor(resizeCorner?.cursor ?? null);
+        const radiusEdgeAnimal = MapEditor.palette || resizeCorner ? null : MapEditor.getRadiusEdgeAnimal(worldX, worldY);
+        MapEditor.updateResizeCursor(resizeCorner?.cursor
+            ?? (radiusEdgeAnimal ? MapEditor.getRadialCursor(worldX - radiusEdgeAnimal.centerX, worldY - radiusEdgeAnimal.centerY) : null));
+
+        if (Mouse.isClick && radiusEdgeAnimal) {
+            MapEditor.radiusDraggingId = radiusEdgeAnimal.id;
+            MapEditor.draggingResourceId = null;
+            MapEditor.dragOffset = null;
+            Mouse.isClick = false;
+            return;
+        }
 
         if (Mouse.isClick && resizeCorner) {
             const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
@@ -791,7 +829,7 @@ export class MapEditor {
 
     /**
      * Сохраняет карту и кладёт предыдущее состояние в историю.
-     * coalesceKey: серия изменений с одинаковым ключом (слайдер радиуса) = один шаг отмены.
+     * coalesceKey: серия изменений с одинаковым ключом = один шаг отмены.
      */
     private static saveTempMap(coalesceKey: string | null = null): void {
         const current = MapStorage.persistTempFromResources();

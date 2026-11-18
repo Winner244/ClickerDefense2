@@ -59,6 +59,11 @@ export class Building {
         return this.footprint.bottom + Building.CELL_SIZE * 0.25 - this.height;
     }
 
+    /** Глубина для сортировки отрисовки: низ основания, а не низ картинки (картинка свисает ниже основания) */
+    get sortY(): number {
+        return this.footprint.bottom;
+    }
+
     static getFootprint(type: BuildingType, col: number, row: number): Rect {
         const c = Building.CELL_SIZE;
         return { left: col * c, top: row * c, right: (col + type.cellsW) * c, bottom: (row + type.cellsH) * c };

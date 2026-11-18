@@ -174,10 +174,7 @@ export class Buildings {
 
     /** Непроходимая часть дерева (низ ствола) — та же, что у животных при обходе */
     private static getResourceBase(r: ResourceMined): Rect {
-        const w = r.width / 2;
-        const h = r.height / 5;
-        const left = r.x + (r.width - w) / 2;
-        return { left, top: r.y + r.height - h, right: left + w, bottom: r.y + r.height };
+        return r.obstacleRect;
     }
 
     /** Тело животного (нижняя половина спрайта) */

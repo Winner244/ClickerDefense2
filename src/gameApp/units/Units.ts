@@ -31,7 +31,7 @@ export class Units {
     /** Рамка растянута дальше порога — при отпускании выделяем, а не отдаём приказ */
     private static isBoxDragging: boolean = false;
     /** Шаг между жителями, идущими группой в одну точку */
-    private static readonly GROUP_SPACING: number = 60;
+    private static readonly GROUP_SPACING: number = 75;
 
     private static readonly _listeners: Set<() => void> = new Set();
 
@@ -199,6 +199,7 @@ export class Units {
         if (Gamer.populationCount.value !== Units.villagers.length) {
             Gamer.populationCount.value = Units.villagers.length; //население = живые жители, включая бездомных
         }
+        Villager.crowd = Units.villagers;
         Units.villagers.forEach(v => v.logic(drawsDiffMs));
         Arrows.logic(drawsDiffMs);
 
@@ -252,8 +253,8 @@ export class Units {
     }
 
     /**
-     * Рамка выделения: пока ЛКМ зажата — растягиваем, при отпускании выделяем жителей в рамке;
-     * если мышь почти не двигалась — это был клик по земле: выделенные жители идут туда.
+     * Рамка выделения: пока ПКМ зажата — растягиваем, при отпускании выделяем жителей в рамке;
+     * если мышь почти не двигалась — это был ПКМ-клик: снимаем выделение.
      * true — мышь обработана.
      */
     static handleBox(): boolean {
@@ -266,7 +267,7 @@ export class Units {
             Units.isBoxDragging = true;
         }
         Cursor.setCursor(Cursor.default);
-        if (!Mouse.isLeftUp && Mouse.isLeftDown) {
+        if (Mouse.isRightDown) {
             return true;
         }
 
@@ -286,8 +287,8 @@ export class Units {
                 return sx >= rect.left && sx <= rect.right && footY >= rect.top && headY <= rect.bottom;
             }));
         }
-        else if (Units.hasSelection) {
-            Units.commandWalkGroup(Camera.screenToWorldX(start.x), Camera.screenToWorldY(start.y));
+        else {
+            Units.select(null);
         }
         return true;
     }
@@ -301,6 +302,16 @@ export class Units {
             const row = Math.floor(i / cols);
             v.commandWalk(worldX + col * Units.GROUP_SPACING, worldY + row * Units.GROUP_SPACING * 0.6);
         });
+    }
+
+    /** Путь и кругляш точки приказа у выделенных жителей (в мире, под объектами) */
+    static drawOrdersGround(timeMs: number): void {
+        Units.selected.forEach(v => v.drawWalkGround(timeMs));
+    }
+
+    /** Стрелки над точками приказа у выделенных жителей (в мире, поверх объектов) */
+    static drawOrdersArrows(timeMs: number): void {
+        Units.selected.forEach(v => v.drawWalkArrow(timeMs));
     }
 
     /** Рамка выделения поверх карты (в координатах экрана) */
@@ -321,10 +332,10 @@ export class Units {
 
     /**
      * Мышь: клик по жителю выделяет его; у выделенных жителей клик — приказ
-     * (дерево — рубить, плоды/ягоды — собирать, животное — охотиться, земля — идти), ПКМ — снять выделение.
+     * (дерево — рубить, плоды/ягоды — собирать, животное — охотиться, земля — идти).
      * true — мышь обработана.
      */
-    static handleMouse(worldX: number, worldY: number, isClick: boolean, isRightClick: boolean): boolean {
+    static handleMouse(worldX: number, worldY: number, isClick: boolean): boolean {
         const hovered = Units.getAt(worldX, worldY);
         if (hovered) {
             Cursor.setPointer();
@@ -338,11 +349,6 @@ export class Units {
         const selected = Units.selected;
         if (selected.length === 0) {
             return false;
-        }
-
-        if (isRightClick) {
-            Units.select(null);
-            return true;
         }
 
         const animal = Animals.getAt(worldX, worldY);
@@ -384,7 +390,7 @@ export class Units {
 
         Cursor.setCursor(Cursor.default);
         if (isClick) {
-            Units.startBox(); //отпустили без сдвига — идти сюда, со сдвигом — рамка выделения
+            Units.commandWalkGroup(worldX, worldY);
         }
         return true;
     }

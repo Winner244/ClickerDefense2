@@ -10,6 +10,13 @@ export class ResourceMined extends AttackedObject{
     return null;
   }
 
+    /** Непроходимое основание (обходят юниты и звери): по центру половина ширины, нижняя 1/5 высоты */
+    get obstacleRect(): { left: number; top: number; right: number; bottom: number } {
+        const w = this.width / 2;
+        const left = this.x + (this.width - w) / 2;
+        return { left, top: this.y + this.height - this.height / 5, right: left + w, bottom: this.y + this.height };
+    }
+
     onClicked(damage: number, mouseX: number, mouseY: number): void{
         
     }

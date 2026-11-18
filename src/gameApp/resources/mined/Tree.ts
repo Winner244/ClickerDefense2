@@ -59,8 +59,8 @@ export class Tree extends ResourceMined{
 
     clickOffset: ClickOffsetVariant = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
 	static readonly CLICK_OFFSET_VARIANT: { [key: number]: ClickOffsetVariant } = {
-        0: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
-        1: { xMin: 0.4, xMax: 0.6, yMin: 0.45, yMax: 0.86 },
+        0: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 1 },
+        1: { xMin: 0.4, xMax: 0.6, yMin: 0.45, yMax: 1 },
         2: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
         3: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
         4: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.85 },
@@ -185,6 +185,21 @@ export class Tree extends ResourceMined{
 
     get trunkBaseY(): number {
         return this.y + this.height * this.clickOffset.yMax;
+    }
+
+    /** Размер непроходимого основания дерева (px), от середины нижнего края картинки */
+    static readonly OBSTACLE_WIDTH = 100;
+    static readonly OBSTACLE_HEIGHT = 50;
+
+    get obstacleRect(): { left: number; top: number; right: number; bottom: number } {
+        const centerX = this.x + this.width / 2;
+        const bottom = this.y + this.height;
+        return {
+            left: centerX - Tree.OBSTACLE_WIDTH / 2,
+            top: bottom - Tree.OBSTACLE_HEIGHT,
+            right: centerX + Tree.OBSTACLE_WIDTH / 2,
+            bottom,
+        };
     }
 
     getCursorProgress(): { current: number; max: number; color?: string; borderColor?: string; backgroundColor?: string } | null {

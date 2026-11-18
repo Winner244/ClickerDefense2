@@ -9,6 +9,8 @@ import {ResourceCollected} from '../resources/collected/ResourceCollected';
 import { ResourceMined } from '../resources/mined/ResourceMined';
 import { Labels } from '../labels/Labels';
 import { Arrows } from '../units/Arrows';
+import { Villager } from '../units/Villager';
+import { Wolf } from './Wolf';
 
 import takeSound from '../../assets/sounds/take.mp3';
 
@@ -17,6 +19,7 @@ import takeSound from '../../assets/sounds/take.mp3';
 /** Система управления всеми животными - единичный статичный класс */
 export class Animals{
 	static all: Animal[] = []; //все животные
+	static readonly CARCASS_LIFE_MS: number = 60 * 1000; //через сколько исчезает туша, которую никто не разделывает
 	static onKilled: ((animal: Animal) => void) | null = null; //зверь погиб (убит/съеден/разделан) — для респавна; редактор и стройка не считаются
 
 	static init(){
@@ -53,6 +56,7 @@ export class Animals{
 		if(animal.isDowned){
 			Cursor.setCustomCursor(Cursor.meat);
 			if(isClick){
+				animal.carcassMs = 0; //игрок разделывает — туша не исчезает
 				if(animal.butcherClick()){
 					Animals.harvest(animal, mouseX, mouseY);
 					return true;
@@ -95,8 +99,17 @@ export class Animals{
 	/** Зверь погиб и убирается с карты (в отличие от removeById — потом появится снова) */
 	static kill(animal: Animal): void{
 		if(Animals.removeById(animal.id)){
-			Animals.onKilled?.(animal);
+			Animals.notifyKilled(animal);
 		}
+	}
+
+	/** Гибель учитывается один раз — в момент падения, а не когда тушу уберут (туша может лежать сколько угодно) */
+	private static notifyKilled(animal: Animal): void{
+		if(animal.isRespawnQueued){
+			return;
+		}
+		animal.isRespawnQueued = true;
+		Animals.onKilled?.(animal);
 	}
 
 	static logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[], resourcesMined: ResourceMined[]): void{
@@ -108,13 +121,32 @@ export class Animals{
 					animal.destroy();
 					Animals.all.splice(i, 1);
 					i--;
-					Animals.onKilled?.(animal);
+					Animals.notifyKilled(animal);
+				}
+				else if (animal.isDowned){
+					Animals.notifyKilled(animal); //упал тушей — таймер респавна идёт сразу
+					if (!Animals.isCarcassInUse(animal)){
+						animal.carcassMs += drawsDiffMs;
+						if (animal.carcassMs >= Animals.CARCASS_LIFE_MS){
+							Animals.kill(animal); //никто не разделал — туша исчезает
+							i--;
+						}
+					}
 				}
 			}
 
             //логика передвижения
 			Animals.all.forEach(animal => animal.logic(drawsDiffMs, resourcesCollected, resourcesMined));
 		}
+	}
+
+	/** Тушу разделывает житель или ест волк — пока так, она не исчезает */
+	private static isCarcassInUse(animal: Animal): boolean{
+		const hunter = animal.huntedBy;
+		if (hunter instanceof Villager && !hunter.isDead){
+			return true;
+		}
+		return Animals.all.some(a => a instanceof Wolf && a.isEating(animal));
 	}
 
 	static draw(drawsDiffMs: number): void{

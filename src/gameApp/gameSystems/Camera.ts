@@ -98,10 +98,10 @@ export class Camera {
     }
 
     /**
-     * isAllowLeftPan — зажатая ЛКМ тоже двигает карту (редактор карты); в игре ЛКМ — рамка выделения жителей,
-     * а карта двигается зажатой ПКМ и стрелками.
+     * isAllowLeftPan — зажатая ЛКМ двигает карту; isAllowRightPan — зажатая ПКМ тоже двигает карту
+     * (редактор карты; в игре ПКМ — рамка выделения жителей).
      */
-    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowLeftPan: boolean = false): void {
+    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowLeftPan: boolean = false, isAllowRightPan: boolean = true): void {
         Camera.setInputState(isPaused, isBlockMouseLogic);
 
         if (Camera._isPaused) {
@@ -128,12 +128,12 @@ export class Camera {
             Camera.move(0, worldStep);
         }
 
-        // Right-mouse drag pans the world (grab + move); left-mouse drag too, if allowed (map editor).
+        // Зажатая ЛКМ двигает карту (в игре и редакторе); ПКМ — только в редакторе (в игре ПКМ — рамка выделения).
         // Панорамирование начинается только после сдвига на PAN_THRESHOLD, чтобы обычный клик не дёргал карту.
         const mx = Mouse.canvasX;
         const my = Mouse.canvasY;
         const isLeftPan = isAllowLeftPan && !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
-        const isRightPan = Mouse.isRightDown && Mouse.isRightDownOnCanvas;
+        const isRightPan = isAllowRightPan && Mouse.isRightDown && Mouse.isRightDownOnCanvas;
 
         if (!Camera._isBlockMouseLogic && (isLeftPan || isRightPan)) {
             if (Camera._panStartMouseX === null || Camera._panStartMouseY === null) {

@@ -16,11 +16,17 @@ export class Mouse {
     static isLeftUp: boolean = false;
     /** Правая кнопка была нажата именно на canvas */
     static isRightDownOnCanvas: boolean;
+    /** ЛКМ-клик по canvas: отпущена без перетаскивания (зажатая ЛКМ двигает карту). Сбрасывается игровой логикой */
+    static isLeftClick: boolean = false;
+    /** ПКМ только что нажата на canvas (начало рамки выделения). Сбрасывается игровой логикой */
+    static isRightPress: boolean = false;
 
     /** Сдвиг курсора (px экрана), после которого нажатие считается перетаскиванием, а не кликом */
     static readonly DRAG_THRESHOLD: number = 5;
     private static rightDownX: number = 0;
     private static rightDownY: number = 0;
+    private static leftDownX: number = 0;
+    private static leftDownY: number = 0;
 
     static get canvasX(): number {
         return Mouse.x / (Draw.canvas.clientWidth / Draw.canvas.width)
@@ -42,6 +48,8 @@ export class Mouse {
         this.isLeftDown = false;
         this.isLeftDownOnCanvas = false;
         this.isRightDownOnCanvas = false;
+        this.isLeftClick = false;
+        this.isRightPress = false;
     }
 
     static onClick(event: MouseEvent): void {
@@ -51,10 +59,13 @@ export class Mouse {
         if (event.button == 0) {
             Mouse.isLeftDown = true;
             Mouse.isLeftDownOnCanvas = isOnCanvas;
+            Mouse.leftDownX = event.pageX;
+            Mouse.leftDownY = event.pageY;
         }
         if (event.button == 2) {
             Mouse.isRightDown = true;
             Mouse.isRightDownOnCanvas = isOnCanvas;
+            Mouse.isRightPress = isOnCanvas;
             Mouse.rightDownX = event.pageX;
             Mouse.rightDownY = event.pageY;
         }
@@ -63,6 +74,8 @@ export class Mouse {
     static onMouseUp(event: MouseEvent): void {
         if (event.button == 0) {
             Mouse.isLeftUp = Mouse.isLeftDownOnCanvas;
+            const movedLeft = Math.hypot(event.pageX - Mouse.leftDownX, event.pageY - Mouse.leftDownY);
+            Mouse.isLeftClick = Mouse.isLeftDownOnCanvas && movedLeft < Mouse.DRAG_THRESHOLD;
             Mouse.isLeftDown = false;
             Mouse.isLeftDownOnCanvas = false;
         }

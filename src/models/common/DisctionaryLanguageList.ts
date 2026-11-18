@@ -81,7 +81,6 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SectionAnimalsHareLabel: string;
         SectionAnimalsWolfLabel: string;
 
-        AnimalCreatingRadiusLabel: string;
 
         SectionControlsLabel: string;
         SectionControlsHintsLabel: string;

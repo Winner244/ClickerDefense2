@@ -244,11 +244,8 @@ export class Wolf extends Animal {
             return false;
         }
         return resourcesMined.filter(r => !(r instanceof Bush)).some(r => {
-            const bw = r.width / 2;
-            const bh = r.height / 5;
-            const left = r.x + (r.width - bw) / 2;
-            const top = r.y + r.height - bh;
-            return px >= left && px <= left + bw && py >= top && py <= r.y + r.height;
+            const b = r.obstacleRect;
+            return px >= b.left && px <= b.right && py >= b.top && py <= b.bottom;
         });
     }
 
@@ -356,6 +353,11 @@ export class Wolf extends Animal {
         this._stage = 'sleeping';
         this._stageMs = Helper.getRandom(12000, 22000);
         this._animSleeping.restart();
+    }
+
+    /** Волк сейчас ест эту тушу */
+    isEating(animal: Animal): boolean {
+        return this._stage === 'eating' && this._prey === animal && !this.isDowned && !this.isRemoved;
     }
 
     private startChase(prey: Animal): void {

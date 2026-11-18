@@ -48,9 +48,10 @@ export class Occlusion {
 
 	private static isOccluding(obj: ResourceMined | Building, movers: Box[]): boolean {
 		const objBottom = obj.y + obj.height;
+		const objBase = obj instanceof Building ? obj.sortY : objBottom;
 		for (const m of movers) {
 			//объект рисуется поверх только тех, кто стоит выше его основания
-			if (m.y + m.height >= objBottom) {
+			if (m.y + m.height >= objBase) {
 				continue;
 			}
 			if (m.x + m.width <= obj.x || m.x >= obj.x + obj.width || m.y + m.height <= obj.y || m.y >= objBottom) {

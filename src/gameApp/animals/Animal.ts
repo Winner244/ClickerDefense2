@@ -45,6 +45,8 @@ export class Animal extends AttackedObject {
     fleeSpeed: number = 300; //скорость бегства (px/с)
     isDowned: boolean = false; //подстрелено и лежит
     isRemoved: boolean = false; //убрано с карты
+    carcassMs: number = 0; //сколько мс туша лежит без дела (никто не разделывает и не ест)
+    isRespawnQueued: boolean = false; //гибель уже учтена — таймер респавна запущен (не ставить второй раз)
     butcherClicks: number = 0; //прогресс разделки игроком
     huntedBy: object | null = null; //житель, который охотится/разделывает
 

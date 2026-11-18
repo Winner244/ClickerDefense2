@@ -190,15 +190,8 @@ export class Deer extends Animal {
             return true;
         }
         return resourcesMined.filter(r => !(r instanceof Bush)).some(resource => {
-            const blockedWidth = resource.width / 2;
-            const blockedHeight = resource.height / 5;
-            const blockedLeft = resource.x + (resource.width - blockedWidth) / 2;
-            const blockedTop = resource.y + resource.height - blockedHeight;
-
-            return targetX >= blockedLeft
-                && targetX <= blockedLeft + blockedWidth
-                && targetY >= blockedTop
-                && targetY <= resource.y + resource.height;
+            const b = resource.obstacleRect;
+            return targetX >= b.left && targetX <= b.right && targetY >= b.top && targetY <= b.bottom;
         });
     }
 

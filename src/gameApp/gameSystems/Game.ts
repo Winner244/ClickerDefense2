@@ -22,6 +22,7 @@ import { Hare } from '../animals/Hare';
 import { Wolf } from '../animals/Wolf';
 import { Floor } from '../floor/Floor';
 import { Buildings } from '../buildings/Buildings';
+import { Building } from '../buildings/Building';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
 
@@ -130,7 +131,7 @@ export class Game {
 		}
 
 		///** logics **//
-		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, MapEditor.isActive);
+		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive);
 		Game.mouseLogic(drawsDiffMs); //логика обработки мыши
 		Mouse.isLeftUp = false;
 		
@@ -173,37 +174,38 @@ export class Game {
 
 		if(MapEditor.isActive){
 			MapEditor.handleMouse(worldX, worldY);
-			Mouse.isClick = false;
-			Mouse.isRightClick = false;
+			Game.resetMouseClicks();
 			return;
 		}
+
+		// в игре ЛКМ-клик засчитывается при отпускании без сдвига (зажатая ЛКМ двигает карту)
+		const isClick = Mouse.isLeftClick;
 
 		// открыто окно строения — игра не реагирует на мышь, курсор обычный
 		if(Buildings.selected){
 			Cursor.setCursor(Cursor.default);
-			Mouse.isClick = false;
-			Mouse.isRightClick = false;
+			Game.resetMouseClicks();
 			return;
 		}
 
-		if(Buildings.handleMouse(worldX, worldY, Mouse.isClick, Mouse.isRightClick)){
+		if(Buildings.handleMouse(worldX, worldY, isClick, Mouse.isRightClick)){
 			Cursor.setCursor(Cursor.default);
-			Mouse.isClick = false;
-			Mouse.isRightClick = false;
+			Game.resetMouseClicks();
 			return;
 		}
 
-		// рамка выделения жителей (ЛКМ зажата на пустом месте)
+		// рамка выделения жителей: зажатая ПКМ
+		if(Mouse.isRightPress){
+			Units.startBox();
+		}
 		if(Units.handleBox()){
-			Mouse.isClick = false;
-			Mouse.isRightClick = false;
+			Game.resetMouseClicks();
 			return;
 		}
 
 		// жители: выделение и приказы
-		if(Units.handleMouse(worldX, worldY, Mouse.isClick, Mouse.isRightClick)){
-			Mouse.isClick = false;
-			Mouse.isRightClick = false;
+		if(Units.handleMouse(worldX, worldY, isClick)){
+			Game.resetMouseClicks();
 			return;
 		}
 
@@ -214,33 +216,36 @@ export class Game {
 			&& worldX > r.x && worldX < r.x + r.width && worldY > r.y && worldY < r.y + r.height
 			&& r.containsPoint(worldX - r.x, worldY - r.y))){
 			Cursor.setPointer();
-			if(Mouse.isClick){
+			if(isClick){
 				Buildings.select(building);
 			}
-			Mouse.isClick = false;
-			Mouse.isRightClick = false;
+			Game.resetMouseClicks();
 			return;
 		}
 
         let isCursorChanged = false;
 
 		if(!isCursorChanged){
-			isCursorChanged = Animals.mouseLogic(worldX, worldY, Mouse.isClick, isHoverFound);
+			isCursorChanged = Animals.mouseLogic(worldX, worldY, isClick, isHoverFound);
 		}
 
 		if(!isCursorChanged){
-			isCursorChanged = Resources.mouseLogic(worldX, worldY, Mouse.isClick, isHoverFound);
+			isCursorChanged = Resources.mouseLogic(worldX, worldY, isClick, isHoverFound);
 		}
 
 		if(!isCursorChanged){
 			Cursor.setCursor(Cursor.default);
-			if(Mouse.isClick){
-				Units.startBox(); //ЛКМ на пустом месте — начинаем рамку выделения жителей
-			}
 		}
 
+		Game.resetMouseClicks();
+	}
+
+	/** Сброс одноразовых событий мыши после обработки кадра */
+	private static resetMouseClicks(): void {
 		Mouse.isClick = false;
 		Mouse.isRightClick = false;
+		Mouse.isLeftClick = false;
+		Mouse.isRightPress = false;
 	}
 
 	private static onKeyDown(event: KeyboardEvent) : void{
@@ -301,6 +306,11 @@ export class Game {
 		Keypad.isEnter = false;
 	}
 
+	/** Ключ сортировки по глубине: у строений — низ основания, у остальных — низ картинки */
+	private static depthY(obj: { y: number; height: number }): number {
+		return obj instanceof Building ? obj.sortY : obj.y + obj.height;
+	}
+
 	private static drawAll(millisecondsFromStart: number, drawsDiffMs: number) : void{
 		// Background layer (floor/grass)
 		Draw.clearBackground();
@@ -323,12 +333,16 @@ export class Game {
 		const occluders = [...Resources.allMined, ...(MapEditor.isActive ? [] : Buildings.all)];
 		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers)];
 		Occlusion.update(occluders, movers, drawsDiffMs);
+		if (!MapEditor.isActive) {
+			Units.drawOrdersGround(millisecondsFromStart);
+		}
 		worldObjects
-			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
+			.sort((a, b) => Game.depthY(a) - Game.depthY(b))
 			.forEach(obj => Occlusion.drawWithAlpha(obj, () => obj.draw(drawsDiffMs)));
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		if(!MapEditor.isActive){
 			Arrows.draw();
+			Units.drawOrdersArrows(millisecondsFromStart);
 		}
 		AnimationsSystem.draw(drawsDiffMs);
 		if (!MapEditor.isActive) {

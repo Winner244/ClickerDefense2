@@ -44,7 +44,7 @@ export class EditMapPage extends React.Component<Props, State> {
         super(props);
 
         this.state = {
-            ui: { palette: null, hoveredResourceId: null, selectedResourceId: null, selectedKind: null, deerRadius: null },
+            ui: { palette: null, hoveredResourceId: null, selectedResourceId: null, selectedKind: null },
             saveStatus: null,
             isResourcesOpen: true,
             isBushesOpen: true,
@@ -177,12 +177,8 @@ export class EditMapPage extends React.Component<Props, State> {
     render(): React.ReactNode {
         const lang = this.props.language.EditMap;
         const isDeerPaletteSelected = this.state.ui.palette?.type === 'deer';
-        const isDeerSelected = this.state.ui.selectedKind === 'deer';
         const isHarePaletteSelected = this.state.ui.palette?.type === 'hare';
-        const isHareSelected = this.state.ui.selectedKind === 'hare';
         const isWolfPaletteSelected = this.state.ui.palette?.type === 'wolf';
-        const isWolfSelected = this.state.ui.selectedKind === 'wolf';
-        const deerRadius = this.state.ui.deerRadius;
 
         return <div className='edit-map'>
             <div className='edit-map__panel' onMouseEnter={() => MapEditor.setUiBlocked(true)} onMouseLeave={() => MapEditor.setUiBlocked(false)}>
@@ -299,22 +295,6 @@ export class EditMapPage extends React.Component<Props, State> {
                                     <span className='edit-map__itemLabel'>{lang.SectionAnimalsWolfLabel}</span>
                                 </button>
                             </div>
-
-                            {(isDeerPaletteSelected || isDeerSelected || isHarePaletteSelected || isHareSelected || isWolfPaletteSelected || isWolfSelected) && deerRadius != null ? (
-                                <div className='edit-map__slider'>
-                                    <div className='edit-map__sliderLabel'>
-                                        {lang.AnimalCreatingRadiusLabel}: <b>{deerRadius}</b>
-                                    </div>
-                                    <input
-                                        type='range'
-                                        min={200}
-                                        max={3000}
-                                        step={100}
-                                        value={deerRadius}
-                                        onChange={(e) => MapEditor.setDeerRadius(Number(e.target.value))}
-                                    />
-                                </div>
-                            ) : null}
                         </>
                     ) : null}
                 </div>

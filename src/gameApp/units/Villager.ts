@@ -1,4 +1,5 @@
 import { Draw } from '../gameSystems/Draw';
+import { Camera } from '../gameSystems/Camera';
 import { AudioSystem } from '../gameSystems/AudioSystem';
 import { Helper } from '../helpers/Helper';
 import { Gamer } from '../gamer/Gamer';
@@ -114,6 +115,23 @@ export class Villager {
     private _pathGoalY: number = Infinity;
     private _repathMs: number = 0;
     private _stuckMs: number = 0;
+
+    private static readonly GIVEUP_MS: number = 1500; //столько мс топчемся на месте (не уходим дальше GIVEUP_RADIUS) — дальше не идём
+    private static readonly GIVEUP_RADIUS: number = 24;
+    private static readonly MARKER_RX: number = 34; //радиус кругляша точки приказа «идти» (px мира)
+    private static readonly WORK_REACH: number = 60; //не дошли до места работы, но стоим ближе — всё равно работаем
+    private static readonly BODY_WIDTH: number = 0.8; //непроходимое тело жителя: доля ширины, по центру ног
+    private static readonly BODY_HEIGHT: number = 0.2; //доля высоты, от ног вверх
+    private static readonly SEPARATE_SPEED: number = 70; //скорость, с которой стоящие жители расходятся, если оказались друг в друге
+    /** Все жители (обновляет Units каждый кадр) — чтобы не стоять друг в друге */
+    static crowd: Villager[] = [];
+    private _pathEndX: number = 0; //куда реально ведёт путь (если цель недостижима — ближайшая свободная точка)
+    private _pathEndY: number = 0;
+    private _moveTask: Task | null = null; //задача, для которой считаем «топтание на месте»
+    private _anchorX: number = 0;
+    private _anchorY: number = 0;
+    private _anchorMs: number = 0;
+    private _gaveUp: boolean = false; //не смогли дойти — стоим
 
     health: number = Villager.HEALTH_MAX;
     isDead: boolean = false;
@@ -438,9 +456,7 @@ export class Villager {
 
     /** Основание дерева (ствол) — как у животных: нижняя пятая часть, половина ширины по центру. Кусты проходимы */
     private static resourceBase(r: ResourceMined): { left: number; top: number; right: number; bottom: number } {
-        const bw = r.width / 2;
-        const left = r.x + (r.width - bw) / 2;
-        return { left, top: r.y + r.height - r.height / 5, right: left + bw, bottom: r.y + r.height };
+        return r.obstacleRect;
     }
 
     /** Точка, до которой можно дойти: если цель внутри основания дерева — встаём перед ним (ниже основания) */
@@ -457,7 +473,8 @@ export class Villager {
         return { x, y };
     }
 
-    private isBlocked(px: number, py: number): boolean {
+    /** Непроходимы строения и основания деревьев (кусты проходимы) */
+    private isStaticBlocked(px: number, py: number): boolean {
         if (Buildings.isPointBlocked(px, py)) {
             return true;
         }
@@ -470,14 +487,54 @@ export class Villager {
         });
     }
 
+    private get bodyHalfWidth(): number {
+        return this.width * Villager.BODY_WIDTH / 2;
+    }
+
+    private get bodyHeight(): number {
+        return this.height * Villager.BODY_HEIGHT;
+    }
+
+    /** Тело этого жителя с ногами в (px, py) пересекается с телом другого */
+    private overlapsAt(px: number, py: number, o: Villager): boolean {
+        return Math.abs(px - o.footX) < this.bodyHalfWidth + o.bodyHalfWidth
+            && py > o.footY - o.bodyHeight && o.footY > py - this.bodyHeight;
+    }
+
+    /** Другие жители, с которыми можно столкнуться */
+    private get others(): Villager[] {
+        return Villager.crowd.filter(o => o !== this && !o.isDead);
+    }
+
+    /** Шаг в (px, py) упирается в другого жителя. Если уже стоим в нём — можно только отходить */
+    private isBlockedByUnit(px: number, py: number): boolean {
+        return this.others.some(o => {
+            if (!this.overlapsAt(px, py, o)) {
+                return false;
+            }
+            if (!this.overlapsAt(this.footX, this.footY, o)) {
+                return true;
+            }
+            return Math.hypot(px - o.footX, py - o.footY) < Math.hypot(this.footX - o.footX, this.footY - o.footY);
+        });
+    }
+
+    private isBlocked(px: number, py: number): boolean {
+        return this.isStaticBlocked(px, py) || this.isBlockedByUnit(px, py);
+    }
+
     /** Проверка проходимости только по препятствиям в прямоугольнике (быстрее для поиска пути) */
     private makeRegionBlocker(left: number, top: number, right: number, bottom: number): BlockedFn {
         const bases = Resources.allMined
             .filter(r => !(r instanceof Bush))
             .map(r => Villager.resourceBase(r))
             .filter(b => b.right >= left && b.left <= right && b.bottom >= top && b.top <= bottom);
+        // жители рядом с маршрутом (кроме тех, в ком уже стоим — из них выходим свободно)
+        const units = this.others.filter(o => o.footX >= left && o.footX <= right && o.footY >= top && o.footY <= bottom
+            && !this.overlapsAt(this.footX, this.footY, o));
         return (px, py) => Buildings.isPointBlocked(px, py)
-            || bases.some(b => px >= b.left && px <= b.right && py >= b.top && py <= b.bottom);
+            || bases.some(b => px >= b.left && px <= b.right && py >= b.top && py <= b.bottom)
+            || units.some(o => this.overlapsAt(px, py, o));
     }
 
     /** Проложить путь к цели (или сбросить, если идти можно напрямую) */
@@ -485,6 +542,8 @@ export class Villager {
         this._pathGoalX = tx;
         this._pathGoalY = ty;
         this._repathMs = 0;
+        this._pathEndX = tx;
+        this._pathEndY = ty;
         const m = 520;
         const blocker = this.makeRegionBlocker(
             Math.min(this.footX, tx) - m, Math.min(this.footY, ty) - m,
@@ -493,14 +552,37 @@ export class Villager {
             this._path = [];
             return;
         }
-        this._path = Pathfinder.findPath(this.footX, this.footY, tx, ty, blocker) ?? [];
+        const path = Pathfinder.findPath(this.footX, this.footY, tx, ty, blocker);
+        this._path = path ?? [];
+        if (path) {
+            // цель внутри препятствия — путь ведёт к ближайшей свободной точке; пустой путь — мы уже на ней
+            const end = path.length > 0 ? path[path.length - 1] : { x: this.footX, y: this.footY };
+            this._pathEndX = end.x;
+            this._pathEndY = end.y;
+        }
     }
 
-    /** Шаг к точке (с обходом препятствий по пути). true — дошёл */
+    /** Сброс слежения за «топтанием на месте» (новая задача или новая цель) */
+    private resetGiveUp(): void {
+        this._moveTask = this._task;
+        this._anchorX = this.footX;
+        this._anchorY = this.footY;
+        this._anchorMs = 0;
+        this._gaveUp = false;
+    }
+
+    /**
+     * Шаг к точке (с обходом препятствий по пути). true — дошёл или дойти нельзя (тогда _gaveUp = true).
+     * Если цель недостижима, житель доходит до ближайшей свободной точки и стоит, а не дёргается на месте.
+     */
     private moveTo(tx: number, ty: number, drawsDiffMs: number, stopDistance: number = 4): boolean {
+        if (this._moveTask !== this._task || Math.hypot(tx - this._pathGoalX, ty - this._pathGoalY) > Villager.REPATH_GOAL_SHIFT) {
+            this.resetGiveUp();
+        }
         if (Math.hypot(tx - this.footX, ty - this.footY) <= stopDistance) {
             this._path = [];
             this._isMoving = false;
+            this._gaveUp = false;
             return true;
         }
         // цель сдвинулась, путь устарел или житель застрял — прокладываем заново
@@ -508,25 +590,77 @@ export class Villager {
         if (Math.hypot(tx - this._pathGoalX, ty - this._pathGoalY) > Villager.REPATH_GOAL_SHIFT
             || this._repathMs >= Villager.REPATH_MS
             || this._stuckMs >= Villager.STUCK_MS) {
+            if (this._gaveUp) {
+                this.resetGiveUp(); //раз в REPATH_MS пробуем снова (путь мог освободиться)
+            }
             this._stuckMs = 0;
             this.updatePath(tx, ty);
+        }
+        if (this._gaveUp) {
+            this._isMoving = false;
+            return true;
+        }
+        // цель недостижима, а до ближайшей свободной точки дошли — стоим
+        const endIsGoal = Math.hypot(this._pathEndX - tx, this._pathEndY - ty) < 1;
+        if (!endIsGoal && Math.hypot(this._pathEndX - this.footX, this._pathEndY - this.footY) <= 6) {
+            this.giveUp();
+            return true;
         }
         // следующая точка пути (дошли до промежуточной — берём следующую)
         while (this._path.length > 1 && Math.hypot(this._path[0].x - this.footX, this._path[0].y - this.footY) <= 6) {
             this._path.shift();
         }
-        const wp = this._path.length > 1 ? this._path[0] : { x: tx, y: ty };
+        const wp = this._path.length > 0 ? this._path[0] : { x: this._pathEndX, y: this._pathEndY };
         const beforeX = this.footX;
         const beforeY = this.footY;
-        const result = this.stepTowards(wp.x, wp.y, tx, drawsDiffMs);
+        this.stepTowards(wp.x, wp.y, tx, drawsDiffMs);
         const moved = Math.hypot(this.footX - beforeX, this.footY - beforeY);
         const expected = Villager.SPEED * drawsDiffMs / 1000;
         this._stuckMs = moved < expected * 0.3 ? this._stuckMs + drawsDiffMs : 0;
-        if (result && wp.x === tx && wp.y === ty) {
-            this._path = [];
+        // топчемся на месте (упёрлись, скользим туда-сюда) — дальше не идём
+        if (Math.hypot(this.footX - this._anchorX, this.footY - this._anchorY) > Villager.GIVEUP_RADIUS) {
+            this._anchorX = this.footX;
+            this._anchorY = this.footY;
+            this._anchorMs = 0;
+        }
+        else {
+            this._anchorMs += drawsDiffMs;
+        }
+        if (this._anchorMs >= Villager.GIVEUP_MS) {
+            this.giveUp();
             return true;
         }
         return false;
+    }
+
+    private giveUp(): void {
+        this._path = [];
+        this._isMoving = false;
+        this._gaveUp = true;
+    }
+
+    /** moveTo вернул true, но дойти не смогли и стоим дальше maxDistance от цели */
+    private isStuckFar(tx: number, ty: number, maxDistance: number): boolean {
+        return this._gaveUp && Math.hypot(tx - this.footX, ty - this.footY) > maxDistance;
+    }
+
+    /** Стоящие жители, оказавшиеся друг в друге (появились в одной точке и т.п.), понемногу расходятся */
+    private separate(drawsDiffMs: number): void {
+        const o = this.others.find(v => this.overlapsAt(this.footX, this.footY, v));
+        if (!o) {
+            return;
+        }
+        const step = Villager.SEPARATE_SPEED * drawsDiffMs / 1000;
+        const dirX = this.footX !== o.footX ? Math.sign(this.footX - o.footX) : (Villager.crowd.indexOf(this) < Villager.crowd.indexOf(o) ? -1 : 1);
+        const dirY = this.footY !== o.footY ? Math.sign(this.footY - o.footY) : 1;
+        const tries: [number, number][] = [[dirX * step, 0], [0, dirY * step], [-dirX * step, 0]];
+        for (const [mx, my] of tries) {
+            if (!this.isStaticBlocked(this.footX + mx, this.footY + my)) {
+                this.footX += mx;
+                this.footY += my;
+                return;
+            }
+        }
     }
 
     /** Один шаг к точке со скольжением вдоль препятствий. true — упёрлись и дальше не пройти */
@@ -546,7 +680,7 @@ export class Villager {
         this._walkMs += drawsDiffMs;
 
         // оказались внутри препятствия (поставили дерево/строение на жителя) — выходим свободно
-        if (this.isBlocked(this.footX, this.footY)) {
+        if (this.isStaticBlocked(this.footX, this.footY)) {
             this.footX += sx;
             this.footY += sy;
             return false;
@@ -676,6 +810,9 @@ export class Villager {
                 this.huntLogic(task, drawsDiffMs);
                 break;
         }
+        if (this._task.kind === 'idle' || this._task.kind === 'huntWait') {
+            this.separate(drawsDiffMs);
+        }
     }
 
     private isOnMap(resource: ResourceMined): boolean {
@@ -697,6 +834,10 @@ export class Villager {
         switch (task.phase) {
             case 'go':
                 if (this.moveTo(standX, standY, drawsDiffMs)) {
+                    if (this.isStuckFar(standX, standY, Villager.WORK_REACH)) {
+                        this.stop(); //к дереву не подойти — стоим
+                        break;
+                    }
                     task.phase = 'chop';
                     this._actionMs = 0;
                 }
@@ -736,6 +877,10 @@ export class Villager {
                 }
                 const pick = this.reachablePoint(wood.centerX, wood.y + wood.height);
                 if (this.moveTo(pick.x, pick.y, drawsDiffMs, 20)) {
+                    if (this.isStuckFar(pick.x, pick.y, Villager.WORK_REACH)) {
+                        this.stop(); //к бревну не подойти — стоим
+                        break;
+                    }
                     Resources.DestroyResource(wood.id);
                     task.wood = null;
                     this._carry = { kind: 'wood', amount: Villager.WOOD_AMOUNT, icon: wood.image, count: 1 };
@@ -767,6 +912,10 @@ export class Villager {
         switch (task.phase) {
             case 'go':
                 if (this.moveTo(standX, standY, drawsDiffMs)) {
+                    if (this.isStuckFar(standX, standY, Villager.WORK_REACH)) {
+                        this.stop(); //к дереву не подойти — стоим
+                        break;
+                    }
                     task.phase = 'gather';
                     task.picks = 0;
                     this._actionMs = 0;
@@ -879,6 +1028,10 @@ export class Villager {
                 const tx = animal.centerX;
                 const ty = animal.y + animal.height + 12;
                 if (this.moveTo(tx, ty, drawsDiffMs, 6)) {
+                    if (this.isStuckFar(tx, ty, Villager.WORK_REACH)) {
+                        this.stop(); //к туше не подойти — стоим
+                        break;
+                    }
                     task.phase = 'butcher';
                     this._actionMs = 0;
                 }
@@ -1013,6 +1166,112 @@ export class Villager {
             this.drawBow(task.animal, task.phase === 'aim');
         }
         this.drawHealth();
+    }
+
+    /** Точка приказа «идти» (null — житель никуда не идёт по приказу) */
+    private get walkTarget(): Point | null {
+        return this._task.kind === 'walk' ? { x: this._task.x, y: this._task.y } : null;
+    }
+
+    /** Путь до точки приказа и кругляш на земле (рисуется под объектами, только у выделенного жителя) */
+    drawWalkGround(timeMs: number): void {
+        const target = this.walkTarget;
+        if (!this.isSelected || !target) {
+            return;
+        }
+        const ctx = Draw.ctx;
+        const lineScale = 1 / Math.max(0.3, Camera.zoom); //линия не становится тоньше пикселя при отдалении
+        ctx.save();
+
+        // путь: ноги → промежуточные точки → конец пути (если до цели не дойти — ближайшая свободная точка)
+        if (!this._gaveUp) {
+            const points: Point[] = [{ x: this.footX, y: this.footY }, ...this._path];
+            const last = points[points.length - 1];
+            if (Math.hypot(last.x - this._pathEndX, last.y - this._pathEndY) > 1) {
+                points.push({ x: this._pathEndX, y: this._pathEndY });
+            }
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            points.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.setLineDash([14 * lineScale, 12 * lineScale]);
+            ctx.lineDashOffset = -timeMs * 0.04 * lineScale; //штрихи «бегут» к цели
+            ctx.lineWidth = 5 * lineScale;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.stroke();
+            ctx.lineWidth = 3 * lineScale;
+            ctx.strokeStyle = 'rgba(255, 236, 150, 0.9)';
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // кругляш на земле: пульсирует
+        const pulse = (Math.sin(timeMs / 250) + 1) / 2;
+        const rx = Villager.MARKER_RX * (0.85 + pulse * 0.15);
+        ctx.beginPath();
+        ctx.ellipse(target.x, target.y, rx, rx * 0.45, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 216, 74, ${0.18 + pulse * 0.12})`;
+        ctx.fill();
+        ctx.lineWidth = 3 * lineScale;
+        ctx.strokeStyle = 'rgba(217, 165, 20, 0.95)';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(target.x, target.y, rx * 0.35, rx * 0.35 * 0.45, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 216, 74, 0.95)';
+        ctx.fill();
+        ctx.restore();
+    }
+
+    /** Подпрыгивающая стрелка вниз над точкой приказа (рисуется поверх объектов, только у выделенного жителя) */
+    drawWalkArrow(timeMs: number): void {
+        const target = this.walkTarget;
+        if (!this.isSelected || !target) {
+            return;
+        }
+        const ctx = Draw.ctx;
+        const bounce = (Math.sin(timeMs / 300) + 1) / 2 * 10; //плавное покачивание вверх-вниз
+        const x = target.x;
+        const tipY = target.y - 14 - bounce;
+        const w = 34; //ширина наконечника
+        const headH = 30;
+        const notch = 8; //вырез у основания наконечника — острая «стрела», а не мультяшный треугольник
+        const shaftW = 9;
+        const shaftH = 34;
+        const outline = (): void => {
+            ctx.beginPath();
+            ctx.moveTo(x, tipY);
+            ctx.lineTo(x - w / 2, tipY - headH);
+            ctx.lineTo(x - shaftW / 2, tipY - headH + notch);
+            ctx.lineTo(x - shaftW / 2, tipY - headH - shaftH);
+            ctx.lineTo(x + shaftW / 2, tipY - headH - shaftH);
+            ctx.lineTo(x + shaftW / 2, tipY - headH + notch);
+            ctx.lineTo(x + w / 2, tipY - headH);
+            ctx.closePath();
+        };
+        ctx.save();
+        ctx.lineJoin = 'miter';
+        // тень
+        ctx.save();
+        ctx.translate(3, 3);
+        outline();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.fill();
+        ctx.restore();
+        // объём: левая грань светлее, правая темнее
+        outline();
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = '#ffd84a';
+        ctx.fillRect(x - w, tipY - headH - shaftH - 2, w, headH + shaftH + 4);
+        ctx.fillStyle = '#d9a514';
+        ctx.fillRect(x, tipY - headH - shaftH - 2, w, headH + shaftH + 4);
+        ctx.restore();
+        outline();
+        ctx.lineWidth = 2 / Math.max(0.3, Camera.zoom);
+        ctx.strokeStyle = '#5a3d00';
+        ctx.stroke();
+        ctx.restore();
     }
 
     private drawHealth(): void {

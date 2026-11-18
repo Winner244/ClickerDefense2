@@ -132,11 +132,8 @@ export class Hare extends Animal {
             return true;
         }
         return resourcesMined.filter(r => !(r instanceof Bush)).some(r => {
-            const bw = r.width / 2;
-            const bh = r.height / 5;
-            const left = r.x + (r.width - bw) / 2;
-            const top = r.y + r.height - bh;
-            return px >= left && px <= left + bw && py >= top && py <= r.y + r.height;
+            const b = r.obstacleRect;
+            return px >= b.left && px <= b.right && py >= b.top && py <= b.bottom;
         });
     }
 
