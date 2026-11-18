@@ -13,8 +13,20 @@ import { Buildings } from '../buildings/Buildings';
 import { Arrows } from '../units/Arrows';
 import { Draw } from '../gameSystems/Draw';
 
-/** Стрела, застрявшая в животном (координаты в системе спрайта, до отражения) */
-type StuckArrow = { x: number; y: number; angle: number; bornAt: number };
+/**
+ * Стрела, застрявшая в животном: x, y — точка входа в тело (видимое древко кончается здесь, наконечник внутри),
+ * в системе спрайта (от центра, до поворота и отражения).
+ * snap* — точка входа, прижатая к непрозрачным пикселям текущего кадра (кадр меняется — пересчитываем).
+ */
+type StuckArrow = {
+    x: number;
+    y: number;
+    angle: number;
+    bornAt: number;
+    snapCanvas: OffscreenCanvas | null;
+    snapX: number; //от центра животного, в мире
+    snapY: number;
+};
 
 
 /** Базовый класс для всех животных */
@@ -37,6 +49,8 @@ export class Animal extends AttackedObject {
     private static readonly FALL_DURATION_MS: number = 350;
     static readonly STUCK_ARROW_LIFE_MS: number = 5000; //через сколько исчезает воткнутая стрела
     private static readonly STUCK_ARROW_FADE_MS: number = 500; //последние мс стрела плавно тает
+    private static readonly STUCK_ARROW_VISIBLE: number = 0.8; //доля стрелы снаружи (остальное — в теле)
+    private static readonly STUCK_ARROW_SNAP_RADIUS: number = 30; //как далеко искать пиксель тела, если кадр сменился
     static readonly FLEE_DISTANCE_MIN: number = 250; //дальность бегства после попадания (px)
     static readonly FLEE_DISTANCE_MAX: number = 550;
     static readonly FLEE_FORBIDDEN_SIDE_PART: number = 0.25; //доля круга по каждую сторону от направления «назад», куда не бежит (0.25 = 90°)
@@ -123,6 +137,11 @@ export class Animal extends AttackedObject {
         return this._fleeX !== null || this.predator !== null;
     }
 
+    /** Хищник гонится/дерётся не с этим охотником, а с кем-то другим (переопределяется у хищников) */
+    isChasingOther(hunter: object): boolean {
+        return false;
+    }
+
     /** Животное в бою/погоне (переопределяется у хищников) */
     get isInCombat(): boolean {
         return false;
@@ -151,12 +170,20 @@ export class Animal extends AttackedObject {
         if (this.isDowned || this.isRemoved) {
             return;
         }
+        // мир → система спрайта: снять поворот, затем отражение
         const invert = this.isLeft ? 1 : -1;
+        const rad = this.angle * Math.PI / 180;
+        const rx = hitX - this.centerX;
+        const ry = hitY - this.centerY;
+        const localAngle = angle - rad;
         this._stuckArrows.push({
-            x: (hitX - this.centerX) * invert,
-            y: hitY - this.centerY,
-            angle: invert > 0 ? angle : Math.PI - angle,
+            x: (rx * Math.cos(rad) + ry * Math.sin(rad)) * invert,
+            y: -rx * Math.sin(rad) + ry * Math.cos(rad),
+            angle: invert > 0 ? localAngle : Math.PI - localAngle,
             bornAt: performance.now(),
+            snapCanvas: null,
+            snapX: 0,
+            snapY: 0,
         });
         this.applyDamage(1, hitX, hitY, null, false);
         if (this._health <= 0) {
@@ -198,7 +225,7 @@ export class Animal extends AttackedObject {
      * Бегство после попадания: случайное направление и случайная дальность, радиус обитания не ограничивает.
      * Назад, туда откуда прибежало (при первом попадании — к стрелку), не бежит: этот сектор исключён.
      */
-    private startHuntFlee(fromX: number, fromY: number): void {
+    protected startHuntFlee(fromX: number, fromY: number): void {
         const forbidden = this._lastFleeAngle !== null
             ? this._lastFleeAngle + Math.PI //откуда прибежало
             : Math.atan2(fromY - this.centerY, fromX - this.centerX); //к стрелку
@@ -302,7 +329,47 @@ export class Animal extends AttackedObject {
         return this.butcherClicks >= Animal.BUTCHER_CLICKS;
     }
 
-    /** Застрявшие стрелы (у упавшего животного — обломанные пополам) */
+    /** Точка мира на непрозрачном пикселе текущего кадра (куда целиться), null — не нашли */
+    randomBodyPoint(): { x: number; y: number } | null {
+        for (let i = 0; i < 40; i++) {
+            const px = this.width * (0.15 + Math.random() * 0.7);
+            const py = this.height * (0.2 + Math.random() * 0.7);
+            if (this.containsPoint(px, py)) {
+                return { x: this.x + px, y: this.y + py };
+            }
+        }
+        return null;
+    }
+
+    /** Есть ли пиксель тела в точке (от центра животного, в мире) */
+    private isBodyAt(rx: number, ry: number): boolean {
+        return this.containsPoint(rx + this.width / 2, ry + this.height / 2);
+    }
+
+    /** Прижать точку входа стрелы к ближайшему пикселю тела в текущем кадре (анимация двигает тело) */
+    private snapStuckArrow(a: StuckArrow, rx: number, ry: number): void {
+        a.snapCanvas = this.currentCanvas;
+        a.snapX = rx;
+        a.snapY = ry;
+        if (this.isBodyAt(rx, ry)) {
+            return;
+        }
+        for (let r = 2; r <= Animal.STUCK_ARROW_SNAP_RADIUS; r += 2) {
+            const steps = Math.max(8, Math.round(r * 1.5));
+            for (let i = 0; i < steps; i++) {
+                const t = i / steps * Math.PI * 2;
+                const sx = rx + Math.cos(t) * r;
+                const sy = ry + Math.sin(t) * r;
+                if (this.isBodyAt(sx, sy)) {
+                    a.snapX = sx;
+                    a.snapY = sy;
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Застрявшие стрелы (у упавшего животного — обломанные пополам): торчат из пикселей тела */
     protected drawStuckArrows(): void {
         const now = performance.now();
         this._stuckArrows = this._stuckArrows.filter(a => now - a.bornAt < Animal.STUCK_ARROW_LIFE_MS);
@@ -310,20 +377,23 @@ export class Animal extends AttackedObject {
             return;
         }
         const ctx = Draw.ctx;
+        const rad = this.angle * Math.PI / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const flip = this.isLeft ? 1 : -1;
+        const buried = Arrows.LENGTH * (1 - Animal.STUCK_ARROW_VISIBLE); //наконечник внутри тела
         ctx.save();
-        ctx.translate(this.centerX, this.centerY);
-        ctx.rotate(this.angle * Math.PI / 180);
-        if (!this.isLeft) {
-            ctx.scale(-1, 1);
-        }
         this._stuckArrows.forEach(a => {
+            if (a.snapCanvas !== this.currentCanvas) {
+                // система спрайта → мир: отражение, затем поворот
+                const lx = a.x * flip;
+                this.snapStuckArrow(a, lx * cos - a.y * sin, lx * sin + a.y * cos);
+            }
+            const angle = (flip > 0 ? a.angle : Math.PI - a.angle) + rad;
+            const tipX = this.centerX + a.snapX + Math.cos(angle) * buried;
+            const tipY = this.centerY + a.snapY + Math.sin(angle) * buried;
             ctx.globalAlpha = Math.min(1, (Animal.STUCK_ARROW_LIFE_MS - (now - a.bornAt)) / Animal.STUCK_ARROW_FADE_MS);
-            if (this.isDowned) {
-                Arrows.drawArrow(a.x, a.y, a.angle, 0.45, 0.8, ctx);
-            }
-            else {
-                Arrows.drawArrow(a.x, a.y, a.angle, 0, 0.8, ctx);
-            }
+            Arrows.drawArrow(tipX, tipY, angle, this.isDowned ? 0.45 : 0, Animal.STUCK_ARROW_VISIBLE, ctx);
         });
         ctx.restore();
     }

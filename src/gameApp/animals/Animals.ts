@@ -25,6 +25,7 @@ export class Animals{
 	static init(){
 		Animals.all = [];
 		AudioSystem.load(takeSound);
+		Arrows.findAnimalAt = Animals.getAt; //стрелы попадают в животных по непрозрачным пикселям
 	}
 
 	/** Животное под курсором (по непрозрачным пикселям), ближнее к камере — первым */
@@ -81,9 +82,11 @@ export class Animals{
 		Cursor.setCustomCursor(Cursor.bow);
 		if(isClick){
 			Cursor.rotateCustomCursor(Cursor.bow, -25, 150);
-			const fromX = mouseX - 140;
-			const fromY = mouseY + 170;
-			Arrows.shoot(fromX, fromY, animal, hit => animal.onArrowHit(hit.x, hit.y, hit.angle, fromX, fromY));
+			// стрела летит по линии от центра экрана к курсору — туда же, куда нацелен лук-курсор
+			const aim = Cursor.getAimAngle();
+			const fromX = mouseX - Math.cos(aim) * 220;
+			const fromY = mouseY - Math.sin(aim) * 220;
+			Arrows.shoot(fromX, fromY, animal);
 		}
 		return true;
 	}

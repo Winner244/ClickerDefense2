@@ -151,11 +151,15 @@ export class Menu extends React.Component<Props, IState> {
                     <div className="menu__close-body">x</div>
                   </div>
 
-                  <div className='menu__helpText'>
-                    {this.props.language.Menu.Help.TextEscMenu + '\n'
-                      + this.props.language.Menu.Help.TextMoveCamera + '\n'
-                      + this.props.language.Menu.Help.TextInteract}
-                  </div>
+                  <ul className='menu__helpText'>
+                    {[
+                      this.props.language.Menu.Help.TextEscMenu,
+                      this.props.language.Menu.Help.TextMoveCamera,
+                      this.props.language.Menu.Help.TextInteract,
+                      this.props.language.Menu.Help.TextSelectUnits,
+                      this.props.language.Menu.Help.TextUnitOrders
+                    ].map((text, i) => <li key={i} className='menu__helpItem'>{text}</li>)}
+                  </ul>
                 </div>
               </div>
               : null

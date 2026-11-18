@@ -18,8 +18,10 @@ export class Mouse {
     static isRightDownOnCanvas: boolean;
     /** ЛКМ-клик по canvas: отпущена без перетаскивания (зажатая ЛКМ двигает карту). Сбрасывается игровой логикой */
     static isLeftClick: boolean = false;
-    /** ПКМ только что нажата на canvas (начало рамки выделения). Сбрасывается игровой логикой */
-    static isRightPress: boolean = false;
+    /** ЛКМ зажата на canvas вместе с Ctrl (рамка выделения, карта при этом не двигается) */
+    static isLeftCtrlDown: boolean = false;
+    /** Ctrl+ЛКМ только что нажата на canvas (начало рамки выделения). Сбрасывается игровой логикой */
+    static isCtrlLeftPress: boolean = false;
 
     /** Сдвиг курсора (px экрана), после которого нажатие считается перетаскиванием, а не кликом */
     static readonly DRAG_THRESHOLD: number = 5;
@@ -49,7 +51,8 @@ export class Mouse {
         this.isLeftDownOnCanvas = false;
         this.isRightDownOnCanvas = false;
         this.isLeftClick = false;
-        this.isRightPress = false;
+        this.isLeftCtrlDown = false;
+        this.isCtrlLeftPress = false;
     }
 
     static onClick(event: MouseEvent): void {
@@ -59,13 +62,17 @@ export class Mouse {
         if (event.button == 0) {
             Mouse.isLeftDown = true;
             Mouse.isLeftDownOnCanvas = isOnCanvas;
+            Mouse.isLeftCtrlDown = isOnCanvas && event.ctrlKey;
+            Mouse.isCtrlLeftPress = Mouse.isLeftCtrlDown;
+            if (Mouse.isLeftCtrlDown) {
+                event.preventDefault();
+            }
             Mouse.leftDownX = event.pageX;
             Mouse.leftDownY = event.pageY;
         }
         if (event.button == 2) {
             Mouse.isRightDown = true;
             Mouse.isRightDownOnCanvas = isOnCanvas;
-            Mouse.isRightPress = isOnCanvas;
             Mouse.rightDownX = event.pageX;
             Mouse.rightDownY = event.pageY;
         }
@@ -78,6 +85,7 @@ export class Mouse {
             Mouse.isLeftClick = Mouse.isLeftDownOnCanvas && movedLeft < Mouse.DRAG_THRESHOLD;
             Mouse.isLeftDown = false;
             Mouse.isLeftDownOnCanvas = false;
+            Mouse.isLeftCtrlDown = false;
         }
         if (event.button == 2) {
             // ПКМ-клик засчитывается при отпускании и только если не было перетаскивания
@@ -103,6 +111,9 @@ export class Mouse {
         if (!Mouse.isLeftDown && Mouse.isLeftDownOnCanvas) {
             Mouse.isLeftUp = true; //кнопку отпустили вне окна
             Mouse.isLeftDownOnCanvas = false;
+        }
+        if (!Mouse.isLeftDown) {
+            Mouse.isLeftCtrlDown = false;
         }
     }
 

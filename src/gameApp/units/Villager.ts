@@ -12,6 +12,7 @@ import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
 import { ResourceMined } from '../resources/mined/ResourceMined';
 import { Wood } from '../resources/collected/Wood';
+import { DroppedLoad } from '../resources/collected/DroppedLoad';
 import { Animal } from '../animals/Animal';
 import { Animals } from '../animals/Animals';
 import { Arrows } from './Arrows';
@@ -19,6 +20,9 @@ import { Pathfinder, BlockedFn, Point } from './Pathfinder';
 
 import FrontLeftImage from '../../assets/img/units/villager/villager_front_left.png';
 import BackImage from '../../assets/img/units/villager/villager_back.png';
+import BackLeftImage from '../../assets/img/units/villager/villager_back_left.png';
+import FrontImage from '../../assets/img/units/villager/villager_front.png';
+import LeftImage from '../../assets/img/units/villager/villager_left.png';
 import AxeImage from '../../assets/img/cursors/axe1.png';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';
@@ -61,6 +65,9 @@ export type SavedVillager = {
 const images = {
     frontLeft: new Image(),
     back: new Image(),
+    backLeft: new Image(),
+    front: new Image(),
+    left: new Image(),
     axe: new Image(),
     wood: new Image(),
 };
@@ -132,6 +139,9 @@ export class Villager {
     private _anchorY: number = 0;
     private _anchorMs: number = 0;
     private _gaveUp: boolean = false; //не смогли дойти — стоим
+    private _isHeading: boolean = false;
+    private static readonly RETARGET_MS: number = 300; //как часто охотник проверяет, не сменить ли цель (хищник ↔ обычное)
+    private _retargetMs: number = 0; //в этом кадре житель идёт к цели (moveTo) — у выделенного рисуем путь
 
     health: number = Villager.HEALTH_MAX;
     isDead: boolean = false;
@@ -147,6 +157,9 @@ export class Villager {
         if (!images.frontLeft.src) {
             images.frontLeft.src = FrontLeftImage;
             images.back.src = BackImage;
+            images.backLeft.src = BackLeftImage;
+            images.front.src = FrontImage;
+            images.left.src = LeftImage;
             images.axe.src = AxeImage;
             images.wood.src = WoodImage;
             AudioSystem.load(Axe1Sound);
@@ -302,7 +315,7 @@ export class Villager {
 
     get width(): number {
         const img = images.frontLeft;
-        return img.height > 0 ? this.height / img.height * img.width : this.height / 2;
+        return img.height > 0 ? this.height / img.height * img.width / Villager.SHEET_FRAMES : this.height / 2;
     }
 
     get x(): number {
@@ -326,21 +339,33 @@ export class Villager {
     // ---------- приказы ----------
 
     commandWalk(x: number, y: number): void {
+        this.dropCarry();
         this.releaseAnimal();
         this._task = { kind: 'walk', x, y };
     }
 
     commandChop(tree: Tree): void {
+        if (this._task.kind === 'chop' && this._task.tree === tree) {
+            return; //то же задание — продолжаем (ношу не бросаем)
+        }
+        this.dropCarry();
         this.releaseAnimal();
         this._task = { kind: 'chop', tree, phase: 'go', hits: 0, wood: null };
     }
 
     commandGather(source: ResourceMined): void {
+        if (this._task.kind === 'gather' && this._task.source === source) {
+            return; //то же задание — продолжаем (ношу не бросаем)
+        }
+        this.dropCarry();
         this.releaseAnimal();
         this._task = { kind: 'gather', source, phase: 'go', picks: 0 };
     }
 
     commandHunt(animal: Animal): void {
+        if (!(this._task.kind === 'hunt' && this._task.animal === animal)) {
+            this.dropCarry();
+        }
         this.releaseAnimal();
         animal.huntedBy = this;
         this._task = { kind: 'hunt', animal, phase: animal.isDowned ? 'toCarcass' : 'chase', meat: 0, auto: true };
@@ -351,26 +376,79 @@ export class Villager {
     /**
      * Ближайшая добыча в радиусе поиска: не убранная, не занятая другим жителем.
      * Раненый житель (здоровье не полное) не трогает хищников.
+     * В первую очередь — уже погибшие (лежащие) животные, которые никто не разделывает;
+     * живых ищем, только если таких туш поблизости нет.
      */
     private findNearestPrey(): Animal | null {
         const canFightPredators = this.health >= Villager.HEALTH_MAX;
-        let best: Animal | null = null;
-        let bestDist = Villager.HUNT_SEARCH_RADIUS;
+        let bestCarcass: Animal | null = null;
+        let bestCarcassDist = Villager.HUNT_SEARCH_RADIUS;
+        let bestAlive: Animal | null = null;
+        let bestAliveDist = Villager.HUNT_SEARCH_RADIUS;
         for (const a of Animals.all) {
-            if (a.isRemoved || (a.isPredator && !a.isDowned && !canFightPredators)) {
-                continue;
-            }
-            const hunter = a.huntedBy;
-            if (hunter && hunter !== this && !(hunter instanceof Villager && hunter.isDead)) {
+            if (a.isRemoved || (a.isPredator && !a.isDowned && !canFightPredators) || this.isTakenByOther(a)) {
                 continue;
             }
             const dist = this.distanceTo(a);
-            if (dist <= bestDist) {
+            if (a.isDowned) {
+                if (dist <= bestCarcassDist) {
+                    bestCarcass = a;
+                    bestCarcassDist = dist;
+                }
+            }
+            else if (dist <= bestAliveDist) {
+                bestAlive = a;
+                bestAliveDist = dist;
+            }
+        }
+        return bestCarcass ?? bestAlive;
+    }
+
+    /** Животное уже охотит/разделывает другой живой житель */
+    private isTakenByOther(a: Animal): boolean {
+        const hunter = a.huntedBy;
+        return !!hunter && hunter !== this && !(hunter instanceof Villager && hunter.isDead);
+    }
+
+    /** Ближайшее живое (не упавшее) свободное животное нужного вида, строго ближе maxDist */
+    private findNearestAlive(isPredator: boolean, maxDist: number): Animal | null {
+        let best: Animal | null = null;
+        let bestDist = Math.min(maxDist, Villager.HUNT_SEARCH_RADIUS);
+        for (const a of Animals.all) {
+            if (a.isRemoved || a.isDowned || a.isPredator !== isPredator || this.isTakenByOther(a)) {
+                continue;
+            }
+            const dist = this.distanceTo(a);
+            if (dist < bestDist) {
                 best = a;
                 bestDist = dist;
             }
         }
         return best;
+    }
+
+    /**
+     * Переключение цели во время погони/прицеливания — только между видами, чтобы не бегать по кругу:
+     * гонимся за обычным, а хищник ближе — на хищника (если житель здоров);
+     * гонимся за хищником, а он сам за кем-то бежит и обычное животное ближе него — на обычное.
+     * Обычное на другое обычное не меняем. true — цель сменилась.
+     */
+    private switchPreyKind(current: Animal): boolean {
+        const dist = this.distanceTo(current);
+        let next: Animal | null = null;
+        if (!current.isPredator) {
+            if (this.health >= Villager.HEALTH_MAX) {
+                next = this.findNearestAlive(true, dist);
+            }
+        }
+        else if (current.isChasingOther(this)) {
+            next = this.findNearestAlive(false, dist);
+        }
+        if (!next) {
+            return false;
+        }
+        this.commandHunt(next);
+        return true;
     }
 
     /** Охота по приказу: идти на ближайшую добычу, а если её нет — стоять и ждать */
@@ -386,8 +464,20 @@ export class Villager {
     }
 
     stop(): void {
+        this.dropCarry();
         this.releaseAnimal();
         this._task = { kind: 'idle' };
+    }
+
+    /** Бросить ношу на землю (задание сменилось) — игрок может забрать её кликом */
+    private dropCarry(): void {
+        const carry = this._carry;
+        if (!carry) {
+            return;
+        }
+        this._carry = null;
+        Resources.AddResource(new DroppedLoad(carry.kind, carry.amount, carry.icon, carry.count, this.carrySize(carry),
+            this.footX, this.footY - this.height * 0.5, this.footY));
     }
 
     private releaseAnimal(): void {
@@ -432,6 +522,7 @@ export class Villager {
         }
         // охотник (в т.ч. ждущий добычу) после боя продолжит охоту; остальные — просто отбиваются
         const auto = (task.kind === 'hunt' && task.auto) || task.kind === 'huntWait';
+        this.dropCarry(); //отбиваться с ношей в руках нельзя
         this.releaseAnimal();
         predator.huntedBy = this;
         this._task = { kind: 'hunt', animal: predator, phase: 'melee', meat: 0, auto };
@@ -611,6 +702,7 @@ export class Villager {
             this._path.shift();
         }
         const wp = this._path.length > 0 ? this._path[0] : { x: this._pathEndX, y: this._pathEndY };
+        this._isHeading = true;
         const beforeX = this.footX;
         const beforeY = this.footY;
         this.stepTowards(wp.x, wp.y, tx, drawsDiffMs);
@@ -767,6 +859,7 @@ export class Villager {
 
     logic(drawsDiffMs: number): void {
         this._isMoving = false;
+        this._isHeading = false;
         const task = this._task;
         if (task.kind === 'hunt' && task.phase === 'melee') {
             this._noDamageMs = 0; //в бою не восстанавливается
@@ -953,6 +1046,15 @@ export class Villager {
             }
             return;
         }
+        if ((task.phase === 'chase' || task.phase === 'aim') && !animal.isDowned) {
+            this._retargetMs += drawsDiffMs;
+            if (this._retargetMs >= Villager.RETARGET_MS) {
+                this._retargetMs = 0;
+                if (this.switchPreyKind(animal)) {
+                    return;
+                }
+            }
+        }
         switch (task.phase) {
             case 'chase': {
                 if (animal.isDowned) {
@@ -988,7 +1090,7 @@ export class Villager {
                 this._actionMs += drawsDiffMs;
                 if (this._isAiming && this._actionMs >= Villager.AIM_MS) {
                     const from = this.bowPoint;
-                    Arrows.shoot(from.x, from.y, animal, hit => animal.onArrowHit(hit.x, hit.y, hit.angle, from.x, from.y));
+                    Arrows.shoot(from.x, from.y, animal);
                     this._isAiming = false;
                     this._actionMs = 0;
                 }
@@ -1063,6 +1165,12 @@ export class Villager {
 
     // ---------- отрисовка ----------
 
+    /** Спрайт-лист ракурса: кадры [стоит, шаг левой, шаг правой] */
+    static readonly SHEET_FRAMES: number = 3;
+    /** Цикл ходьбы: шаг левой, стоит, шаг правой, стоит */
+    private static readonly WALK_CYCLE: number[] = [1, 0, 2, 0];
+    private static readonly WALK_FRAME_MS: number = 150;
+
     private static readonly GLOW_PAD: number = 16; //запас по краям под свечение (px исходной картинки)
     private static readonly _glowCache: Map<HTMLImageElement, HTMLCanvasElement> = new Map();
 
@@ -1070,22 +1178,48 @@ export class Villager {
     private static getGlowImage(img: HTMLImageElement): HTMLCanvasElement {
         let canvas = Villager._glowCache.get(img);
         if (!canvas) {
+            // каждый кадр листа — в своей ячейке с запасом pad со всех сторон
             const pad = Villager.GLOW_PAD;
+            const frames = Villager.SHEET_FRAMES;
+            const fw = img.width / frames;
             canvas = document.createElement('canvas');
-            canvas.width = img.width + pad * 2;
+            canvas.width = (fw + pad * 2) * frames;
             canvas.height = img.height + pad * 2;
             const c = canvas.getContext('2d');
             if (c) {
                 c.filter = 'brightness(1.25) drop-shadow(0 0 4px rgba(255, 235, 120, 1)) drop-shadow(0 0 4px rgba(255, 235, 120, 0.8))';
-                c.drawImage(img, pad, pad);
+                for (let i = 0; i < frames; i++) {
+                    c.drawImage(img, fw * i, 0, fw, img.height, (fw + pad * 2) * i + pad, pad, fw, img.height);
+                }
             }
             Villager._glowCache.set(img, canvas);
         }
         return canvas;
     }
 
+    /** Направление взгляда: 0 вправо, 1 вниз-вправо, 2 к нам, 3 вниз-влево, 4 влево, 5 вверх-влево, 6 спиной, 7 вверх-вправо */
+    private get faceSector(): number {
+        const sector = Math.round(Math.atan2(this._faceY, this._faceX) / (Math.PI / 4));
+        return (sector + 8) % 8;
+    }
+
     private get isBackView(): boolean {
-        return this._faceY < -Math.abs(this._faceX) * 0.5;
+        const sector = this.faceSector;
+        return sector >= 5 && sector <= 7;
+    }
+
+    /** Картинка под направление; flip = -1 — отразить по горизонтали */
+    private get sprite(): { img: HTMLImageElement; flip: number } {
+        switch (this.faceSector) {
+            case 0: return { img: images.left, flip: -1 };
+            case 1: return { img: images.frontLeft, flip: -1 };
+            case 2: return { img: images.front, flip: 1 };
+            case 3: return { img: images.frontLeft, flip: 1 };
+            case 4: return { img: images.left, flip: 1 };
+            case 5: return { img: images.backLeft, flip: 1 };
+            case 6: return { img: images.back, flip: 1 };
+            default: return { img: images.backLeft, flip: -1 };
+        }
     }
 
     private get isFacingRight(): boolean {
@@ -1099,13 +1233,17 @@ export class Villager {
     }
 
     draw(drawsDiffMs: number): void {
-        const img = this.isBackView ? images.back : images.frontLeft;
+        const { img, flip } = this.sprite;
         if (!img.complete || img.width <= 0) {
             return;
         }
         const ctx = Draw.ctx;
-        const w = this.width;
         const h = this.height;
+        const fw = img.width / Villager.SHEET_FRAMES;
+        const w = h * fw / img.height; //у ракурсов разная ширина
+        const frame = this._isMoving
+            ? Villager.WALK_CYCLE[Math.floor(this._walkMs / Villager.WALK_FRAME_MS) % Villager.WALK_CYCLE.length]
+            : 0;
         const task = this._task;
         const isButchering = task.kind === 'hunt' && task.phase === 'butcher';
         const isChopping = (task.kind === 'chop' && task.phase === 'chop') || (task.kind === 'hunt' && task.phase === 'melee');
@@ -1116,8 +1254,7 @@ export class Villager {
         let scaleY = 1;
         let tilt = 0;
         if (this._isMoving) {
-            bob = -Math.abs(Math.sin(this._walkMs / 220 * Math.PI)) * h * 0.025;
-            tilt = Math.sin(this._walkMs / 220 * Math.PI) * 0.03;
+            bob = -Math.abs(Math.sin((this._walkMs - Villager.WALK_FRAME_MS / 2) / (Villager.WALK_FRAME_MS * 2) * Math.PI)) * h * 0.015;
         }
         if (isButchering) {
             scaleY = 0.72 + Math.abs(Math.sin(this._actionMs / 300 * Math.PI)) * 0.04;
@@ -1131,7 +1268,6 @@ export class Villager {
             tilt = (t < 0.7 ? -t / 0.7 * 0.06 : (t - 0.7) / 0.3 * 0.1 - 0.06) * (this.isFacingRight ? 1 : -1);
         }
 
-        const flip = this.isFacingRight ? -1 : 1; //картинка смотрит влево
         const carryBehind = this.isBackView;
 
         if (this._carry && carryBehind) {
@@ -1145,11 +1281,13 @@ export class Villager {
         if (this.isSelected) {
             // выделенный житель светлее и обведён светящимся контуром (картинка готовится один раз)
             const glow = Villager.getGlowImage(img);
-            const pad = Villager.GLOW_PAD / img.height * h;
-            ctx.drawImage(glow, -w / 2 - pad, -h - pad, w + pad * 2, h + pad * 2);
+            const srcPad = Villager.GLOW_PAD;
+            const cellW = fw + srcPad * 2;
+            const pad = srcPad / img.height * h;
+            ctx.drawImage(glow, cellW * frame, 0, cellW, glow.height, -w / 2 - pad, -h - pad, w + pad * 2, h + pad * 2);
         }
         else {
-            ctx.drawImage(img, -w / 2, -h, w, h);
+            ctx.drawImage(img, fw * frame, 0, fw, img.height, -w / 2, -h, w, h);
         }
         ctx.restore();
 
@@ -1173,10 +1311,13 @@ export class Villager {
         return this._task.kind === 'walk' ? { x: this._task.x, y: this._task.y } : null;
     }
 
-    /** Путь до точки приказа и кругляш на земле (рисуется под объектами, только у выделенного жителя) */
+    /**
+     * Путь до цели пунктиром (рисуется под объектами, только у выделенного жителя):
+     * при приказе «идти» — с кругляшом в точке приказа, при работе/охоте/доставке — пока житель идёт к цели.
+     */
     drawWalkGround(timeMs: number): void {
         const target = this.walkTarget;
-        if (!this.isSelected || !target) {
+        if (!this.isSelected || (!target && !this._isHeading)) {
             return;
         }
         const ctx = Draw.ctx;
@@ -1184,7 +1325,7 @@ export class Villager {
         ctx.save();
 
         // путь: ноги → промежуточные точки → конец пути (если до цели не дойти — ближайшая свободная точка)
-        if (!this._gaveUp) {
+        if (!this._gaveUp && (target || this._isHeading)) {
             const points: Point[] = [{ x: this.footX, y: this.footY }, ...this._path];
             const last = points[points.length - 1];
             if (Math.hypot(last.x - this._pathEndX, last.y - this._pathEndY) > 1) {
@@ -1204,6 +1345,22 @@ export class Villager {
             ctx.strokeStyle = 'rgba(255, 236, 150, 0.9)';
             ctx.stroke();
             ctx.setLineDash([]);
+
+            if (!target) {
+                // цель задачи (дерево, куст, добыча, склад): маленькая точка в конце пути
+                const end = points[points.length - 1];
+                ctx.beginPath();
+                ctx.ellipse(end.x, end.y, 7 * lineScale, 7 * lineScale * 0.45, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 236, 150, 0.95)';
+                ctx.fill();
+                ctx.lineWidth = 2 * lineScale;
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.stroke();
+            }
+        }
+        if (!target) {
+            ctx.restore();
+            return;
         }
 
         // кругляш на земле: пульсирует
@@ -1282,6 +1439,11 @@ export class Villager {
         Draw.drawHealth(this.footX - w / 2, this.y - 4, w, Villager.HEALTH_MAX, this.health, 'red', 'orange', 'black');
     }
 
+    /** Ширина одной иконки груза (px мира) */
+    private carrySize(carry: Carry): number {
+        return carry.kind === 'wood' ? this.width * 0.95 : this.width * (carry.icon === Cursor.meat ? 0.6 : 0.3);
+    }
+
     /** Груз в руках */
     private drawCarry(bob: number): void {
         const carry = this._carry;
@@ -1291,7 +1453,7 @@ export class Villager {
         const ctx = Draw.ctx;
         const cx = this.footX;
         const cy = this.footY - this.height * 0.45 + bob;
-        const size = carry.kind === 'wood' ? this.width * 0.95 : this.width * (carry.icon === Cursor.meat ? 0.6 : 0.3);
+        const size = this.carrySize(carry);
         const ih = size / carry.icon.width * carry.icon.height;
         for (let i = 0; i < carry.count; i++) {
             const ox = (i - (carry.count - 1) / 2) * size * 0.7;
@@ -1342,7 +1504,8 @@ export class Villager {
         if (dir < 0) {
             ctx.scale(1, -1); //при стрельбе влево не переворачиваем лук вверх ногами
         }
-        ctx.drawImage(img, -size / 2, -size, size, size * 2); //лук вытянут по высоте в 2 раза
+        const bowWidth = size * img.width / img.height; //файл обрезан по содержимому; ширина — как у прежнего квадратного файла
+        ctx.drawImage(img, -bowWidth / 2, -size, bowWidth, size * 2); //лук вытянут по высоте в 2 раза
         ctx.restore();
         if (isAiming && this._isAiming) {
             const pull = Math.min(1, this._actionMs / Villager.AIM_MS);

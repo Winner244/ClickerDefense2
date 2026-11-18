@@ -17,7 +17,9 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
             HeaderLabel: string,
             TextEscMenu: string,
             TextMoveCamera: string,
-            TextInteract: string
+            TextInteract: string,
+            TextSelectUnits: string,
+            TextUnitOrders: string
         }
     },
     TopHeader: {

@@ -19,7 +19,9 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             HeaderLabel: 'Помощь',
             TextEscMenu: 'ESC - открывает меню',
             TextMoveCamera: 'AWSD, стрелочки, зажатая левая кнопка мыши - для перемещения по карте',
-            TextInteract: 'Клик левой кнопкой мыши - для взаимодействия с объектами на карте'
+            TextInteract: 'Клик левой кнопкой мыши - для взаимодействия с объектами на карте',
+            TextSelectUnits: 'Ctrl + зажатая левая кнопка мыши - рамка для выделения нескольких юнитов, правая кнопка мыши - снять выделение',
+            TextUnitOrders: 'Выделенному юниту можно дать задание кликом по объекту: добыча ресурсов, охота или перемещение в указанную точку'
         }
     },
     TopHeader: {
@@ -27,7 +29,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         PopulationLabel: 'Население',
         WoodLabel: 'Древесина',
         FoodLabel: 'Еда',
-        MapMoveHint: 'Перемещение по карте зажатием левой кнопки мыши или на стрелочки; рамка выделения — зажатием правой'
+        MapMoveHint: 'Перемещение по карте зажатием левой кнопки мыши или на стрелочки; рамка выделения — Ctrl + зажатая левая, снять выделение — правая'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',

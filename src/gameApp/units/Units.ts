@@ -232,7 +232,7 @@ export class Units {
         Units.notify();
     }
 
-    /** Начать рамку выделения с текущей позиции мыши (ЛКМ нажата на пустом месте) */
+    /** Начать рамку выделения с текущей позиции мыши (нажата Ctrl+ЛКМ) */
     static startBox(): void {
         Units.boxStart = { x: Mouse.canvasX, y: Mouse.canvasY };
         Units.isBoxDragging = false;
@@ -253,8 +253,8 @@ export class Units {
     }
 
     /**
-     * Рамка выделения: пока ПКМ зажата — растягиваем, при отпускании выделяем жителей в рамке;
-     * если мышь почти не двигалась — это был ПКМ-клик: снимаем выделение.
+     * Рамка выделения: пока Ctrl+ЛКМ зажата — растягиваем, при отпускании выделяем жителей в рамке;
+     * если мышь почти не двигалась — это был Ctrl-клик: снимаем выделение.
      * true — мышь обработана.
      */
     static handleBox(): boolean {
@@ -267,7 +267,7 @@ export class Units {
             Units.isBoxDragging = true;
         }
         Cursor.setCursor(Cursor.default);
-        if (Mouse.isRightDown) {
+        if (Mouse.isLeftDown) {
             return true;
         }
 

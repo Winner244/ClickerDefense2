@@ -19,7 +19,9 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             HeaderLabel: 'Help',
             TextEscMenu: 'ESC - opens menu',
             TextMoveCamera: 'WASD, arrows, hold left mouse button - move camera',
-            TextInteract: 'Left mouse click - interact with objects on map'
+            TextInteract: 'Left mouse click - interact with objects on map',
+            TextSelectUnits: 'Ctrl + hold left mouse button - drag a frame to select several units, right mouse button - clear selection',
+            TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point'
         }
     },
     TopHeader: {
@@ -27,7 +29,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         PopulationLabel: 'Population',
         WoodLabel: 'Wood',
         FoodLabel: 'Food',
-        MapMoveHint: 'Move around the map by holding the left mouse button or with the arrow keys; hold the right button to box-select'
+        MapMoveHint: 'Move around the map by holding the left mouse button or with the arrow keys; Ctrl + hold the left button to box-select, right-click to clear selection'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Building',

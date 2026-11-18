@@ -198,8 +198,15 @@ export class Game {
 			return;
 		}
 
-		// рамка выделения жителей: зажатая ПКМ
-		if(Mouse.isRightPress){
+		// ПКМ-клик снимает выделение жителей
+		if(Mouse.isRightClick && Units.hasSelection){
+			Units.select(null);
+			Game.resetMouseClicks();
+			return;
+		}
+
+		// рамка выделения жителей: Ctrl + зажатая ЛКМ
+		if(Mouse.isCtrlLeftPress){
 			Units.startBox();
 		}
 		if(Units.handleBox()){
@@ -249,7 +256,7 @@ export class Game {
 		Mouse.isClick = false;
 		Mouse.isRightClick = false;
 		Mouse.isLeftClick = false;
-		Mouse.isRightPress = false;
+		Mouse.isCtrlLeftPress = false;
 	}
 
 	private static onKeyDown(event: KeyboardEvent) : void{
@@ -345,6 +352,7 @@ export class Game {
 		Occlusion.update(occluders, movers, drawsDiffMs);
 		if (!MapEditor.isActive) {
 			Units.drawOrdersGround(millisecondsFromStart);
+			Arrows.drawGround(); //стрелы-промахи торчат из земли под объектами
 		}
 		worldObjects
 			.sort((a, b) => Game.depthY(a) - Game.depthY(b))

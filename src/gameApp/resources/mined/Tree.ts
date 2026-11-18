@@ -59,14 +59,14 @@ export class Tree extends ResourceMined{
 
     clickOffset: ClickOffsetVariant = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
 	static readonly CLICK_OFFSET_VARIANT: { [key: number]: ClickOffsetVariant } = {
-        0: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 1 },
-        1: { xMin: 0.4, xMax: 0.6, yMin: 0.45, yMax: 1 },
-        2: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
-        3: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.87 },
-        4: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.85 },
-        5: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.88 },
-        6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
-        7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
+        0: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
+        1: { xMin: 0.4, xMax: 0.6, yMin: 0.45, yMax: 0.95 },
+        2: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
+        3: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
+        4: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
+        5: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
+        6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
+        7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
         8: { xMin: 0.42, xMax: 0.58, yMin: 0.55, yMax: 0.92 },
         9: { xMin: 0.4, xMax: 0.54, yMin: 0.55, yMax: 0.9 },
         10: { xMin: 0.43, xMax: 0.56, yMin: 0.7, yMax: 0.95 },

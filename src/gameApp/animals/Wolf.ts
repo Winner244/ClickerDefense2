@@ -106,6 +106,7 @@ export class Wolf extends Animal {
         super(x, y, Wolf.name, ...Wolf.pickCollections(), Wolf.PLAYER_HITS, Wolf.WALK_SPEED, Wolf.imageHandler);
         this.isPredator = true;
         this.meatAmount = 10;
+        this.fleeSpeed = Wolf.RUN_SPEED;
 
         this.radius = radius;
         this.isLeft = Helper.getRandom(0, 1) === 0;
@@ -160,6 +161,17 @@ export class Wolf extends Animal {
         return this._stage === 'fighting' || this._stage === 'chasing' || this._stage === 'biting';
     }
 
+    /** Гонится за добычей или дерётся с другим жителем (не с hunter) */
+    isChasingOther(hunter: object): boolean {
+        if (this._stage === 'chasing' || this._stage === 'biting') {
+            return this._prey !== null;
+        }
+        if (this._stage === 'fighting') {
+            return this._enemy !== null && this._enemy !== hunter;
+        }
+        return false;
+    }
+
     /** Волк от стрел не убегает — бросается на стрелка-жителя */
     protected onHuntHit(fromX: number, fromY: number): void {
         if (this.huntedBy instanceof Villager && !this.huntedBy.isDead) {
@@ -185,7 +197,21 @@ export class Wolf extends Animal {
             this.engage(attacker);
             return;
         }
-        this.wakeAndSnarl(x);
+        //удар мечом игрока — волк бросает всё и убегает, как олень
+        this.releasePrey();
+        this._enemy = null;
+        this._fightBiteMs = 0;
+        this._targetX = this._targetY = null;
+        this._stage = 'idle';
+        this.startHuntFlee(x, y);
+        this.animationsCollection.animationRunning.restart();
+    }
+
+    /** Убежал от игрока — обживается на новом месте */
+    protected onFleeEnd(): void {
+        this._homeX = this.centerX;
+        this._homeY = this.centerY;
+        this.toIdle(1500, 3000);
     }
 
     /** Напасть на жителя (бросив добычу) */
@@ -641,6 +667,13 @@ export class Wolf extends Animal {
         if (this.isDowned) {
             this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
             this.drawStuckArrows();
+            return;
+        }
+
+        if (this.isFleeing) {
+            this.drawObject(drawsDiffMs, this.animationsCollection.animationRunning, invertSign);
+            this.drawStuckArrows();
+            this.drawHealth();
             return;
         }
 

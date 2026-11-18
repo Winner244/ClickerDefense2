@@ -128,11 +128,11 @@ export class Camera {
             Camera.move(0, worldStep);
         }
 
-        // Зажатая ЛКМ двигает карту (в игре и редакторе); ПКМ — только в редакторе (в игре ПКМ — рамка выделения).
+        // Зажатая ЛКМ двигает карту (в игре и редакторе); ПКМ — только в редакторе. Ctrl+ЛКМ — рамка выделения, карту не двигает.
         // Панорамирование начинается только после сдвига на PAN_THRESHOLD, чтобы обычный клик не дёргал карту.
         const mx = Mouse.canvasX;
         const my = Mouse.canvasY;
-        const isLeftPan = isAllowLeftPan && !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
+        const isLeftPan = isAllowLeftPan && !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas && !Mouse.isLeftCtrlDown;
         const isRightPan = isAllowRightPan && Mouse.isRightDown && Mouse.isRightDownOnCanvas;
 
         if (!Camera._isBlockMouseLogic && (isLeftPan || isRightPan)) {

@@ -1,6 +1,7 @@
 import {Draw} from '../gameSystems/Draw';
 
 import {Mouse} from './Mouse';
+import {Arrows} from '../units/Arrows';
 
 import StandartImage from '../../assets/cursors/Standart.png';
 import HandImage from '../../assets/cursors/Hand.png';
@@ -128,16 +129,65 @@ export class Cursor{
 
     static draw(drawsDiffMs: number){
         if(this.customCursor !== null){
-			Draw.ctx.setTransform(1, 0, 0, 1, Mouse.canvasX + 32, Mouse.canvasY + 32); 
+            if(this.customCursor === Cursor.bow){
+                Cursor.drawBow();
+                Cursor.drawCursorProgress();
+                return;
+            }
+
+            const w = 32;
+            const h = 32;
+
+			Draw.ctx.setTransform(1, 0, 0, 1, Mouse.canvasX + w, Mouse.canvasY + h);
 			Draw.ctx.rotate(this.customCursorAngle * Math.PI / 180);
 
-            Draw.ctx.drawImage(this.customCursor, -32, -32, 32, 32);
+            Draw.ctx.drawImage(this.customCursor, -w, -h, w, h);
 
 			Draw.ctx.setTransform(1, 0, 0, 1, 0, 0);
 			Draw.ctx.rotate(0);
         }
 
         Cursor.drawCursorProgress();
+    }
+
+    /** Направление выстрела игрока: от центра экрана к курсору (радианы) */
+    static getAimAngle(): number {
+        const dx = Mouse.canvasX - Draw.canvas.width / 2;
+        const dy = Mouse.canvasY - Draw.canvas.height / 2;
+        return (dx === 0 && dy === 0) ? -Math.PI / 2 : Math.atan2(dy, dx);
+    }
+
+    /**
+     * Лук в натуральную величину (файл обрезан по содержимому, высота 64), развёрнут от центра экрана к курсору.
+     * Наконечник заряженной стрелы — в точке курсора; после выстрела (пока лук возвращается после отдачи) стрелы нет.
+     */
+    private static drawBow(){
+        const img = Cursor.bow;
+        if(!img.complete || img.width <= 0){
+            return;
+        }
+        const ctx = Draw.ctx;
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        const angle = Cursor.getAimAngle();
+        const arrowLen = Arrows.LENGTH;
+        const gripOffset = arrowLen * 0.6; //рукоять лука позади наконечника
+        const isLoaded = this.customCursorAngle === 0;
+        const recoil = this.customCursorAngle * Math.PI / 180;
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, Mouse.canvasX, Mouse.canvasY);
+        ctx.rotate(angle);
+        ctx.translate(-gripOffset, 0);
+        ctx.rotate(recoil);
+        if(Math.cos(angle) < 0){
+            ctx.scale(1, -1); //при стрельбе влево не переворачиваем лук вверх ногами
+        }
+        ctx.drawImage(img, -w / 2, -h / 2, w, h); //у картинки лука дуга выгнута вправо (стреляет вправо)
+        if(isLoaded){
+            Arrows.drawArrow(gripOffset, 0, 0, 0, 1, ctx);
+        }
+        ctx.restore();
     }
 
     private static drawCursorProgress(){
