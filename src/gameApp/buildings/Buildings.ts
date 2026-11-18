@@ -10,6 +10,7 @@ import { Animal } from '../animals/Animal';
 import { Gamer, ResourceCost } from '../gamer/Gamer';
 import { BuildingSettings } from './BuildingSettings';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
+import { Villager } from '../units/Villager';
 
 type SavedBuilding = { type: string; col: number; row: number };
 
@@ -44,6 +45,7 @@ export class Buildings {
         Buildings.selected = null;
         Buildings._pointer = null;
         initShalash();
+        Villager.init();
     }
 
     /** Восстановить сохранённые строения (после загрузки карты): убираем деревья/животных под ними */
@@ -55,6 +57,8 @@ export class Buildings {
                 Buildings.addBuilding(type, item.col, item.row);
             }
         });
+        // население = сумма жителей всех строений (чинит старые сохранения после смены настроек)
+        Gamer.populationCount.value = Buildings.all.reduce((sum, b) => sum + (BuildingSettings.get(b.type).gives.population ?? 0), 0);
     }
 
     private static save(): void {

@@ -71,6 +71,10 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         TreeLabel: 'Дерево',
         FruitTreeLabel: 'Фруктовое дерево',
         FruitTreeShortLabel: 'Фруктовое',
+        SectionBushesLabel: 'Кусты',
+        BushLabel: 'Куст',
+        BerryBushLabel: 'Ягодный куст',
+        BerryBushShortLabel: 'Ягодный',
         GrassLabel: 'Трава',
 
         SectionFloorLabel: 'Пол',

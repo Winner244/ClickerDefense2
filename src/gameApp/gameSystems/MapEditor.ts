@@ -8,6 +8,7 @@ import { ResourceMined } from '../resources/mined/ResourceMined';
 import { MapStorage } from '../resources/MapStorage';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
+import { Bush } from '../resources/mined/Bush';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
 import { Animals } from '../animals/Animals';
@@ -19,6 +20,7 @@ import { Hare } from '../animals/Hare';
 export type PaletteSelection =
     | { type: 'tree'; variant: number }
     | { type: 'fruit_tree' }
+    | { type: 'bush'; variant: number }
     | { type: 'grass'; variant: number }
     | { type: 'deer' }
     | { type: 'hare' };
@@ -27,7 +29,7 @@ export type MapEditorUiState = {
     palette: PaletteSelection | null;
     selectedResourceId: string | null;
     hoveredResourceId: string | null;
-    selectedKind: 'tree' | 'fruit_tree' | 'grass' | 'deer' | 'hare' | null;
+    selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | null;
     deerRadius: number | null;
 };
 
@@ -71,7 +73,7 @@ export class MapEditor {
 
     private static getUiState(): MapEditorUiState {
         const selectedObject = this.getObjectById(this.selectedResourceId);
-        const selectedKind: 'tree' | 'fruit_tree' | 'grass' | 'deer' | 'hare' | null =
+        const selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | null =
             selectedObject instanceof Hare
                 ? 'hare'
                 : selectedObject instanceof Deer
@@ -80,6 +82,8 @@ export class MapEditor {
                     ? 'grass'
                     : selectedObject instanceof FruitTree
                         ? 'fruit_tree'
+                    : selectedObject instanceof Bush
+                        ? 'bush'
                     : selectedObject
                         ? 'tree'
                         : null;
@@ -327,6 +331,25 @@ export class MapEditor {
                 return;
             }
 
+            case 'bush': {
+                Bush.init();
+                const image = Bush.getEditorImage(palette.variant);
+                if (!image || !image.complete) {
+                    return;
+                }
+
+                const width = image.width || 120;
+                const height = image.height || 90;
+                const x = worldX - width / 2;
+                const y = worldY - height / 2;
+
+                Draw.ctx.save();
+                Draw.ctx.globalAlpha = 0.9;
+                Draw.ctx.drawImage(image, x, y, width, height);
+                Draw.ctx.restore();
+                return;
+            }
+
             case 'grass': {
                 Grass.init();
                 const image = Grass.getEditorImage(palette.variant);
@@ -531,6 +554,16 @@ export class MapEditor {
                 const fruitHeight = newResource.height || 140;
                 newResource.x = worldX - fruitWidth / 2;
                 newResource.y = worldY - fruitHeight / 2;
+                break;
+            }
+
+            case 'bush': {
+                Bush.init();
+                newResource = new Bush(worldX, worldY, palette.variant ?? 0);
+                const bushWidth = newResource.width || 120;
+                const bushHeight = newResource.height || 90;
+                newResource.x = worldX - bushWidth / 2;
+                newResource.y = worldY - bushHeight / 2;
                 break;
             }
 

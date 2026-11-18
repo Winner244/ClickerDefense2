@@ -71,6 +71,10 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         TreeLabel: 'Tree',
         FruitTreeLabel: 'Fruit tree',
         FruitTreeShortLabel: 'Fruit',
+        SectionBushesLabel: 'Bushes',
+        BushLabel: 'Bush',
+        BerryBushLabel: 'Berry bush',
+        BerryBushShortLabel: 'Berry',
         GrassLabel: 'Grass',
 
         SectionFloorLabel: 'Floor',

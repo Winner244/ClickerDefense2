@@ -259,6 +259,7 @@ export class Game {
 			...Resources.allMined,
 			...Animals.all,
 			...(MapEditor.isActive ? [] : Buildings.all), // в редакторе карты строения не показываем
+			...(MapEditor.isActive ? [] : Buildings.all.flatMap(b => b.residents)), // жители перед своими строениями
 		];
 		worldObjects
 			.sort((a, b) => (a.y + a.height) - (b.y + b.height))

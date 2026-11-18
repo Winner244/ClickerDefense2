@@ -65,6 +65,10 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         TreeLabel: string;
         FruitTreeLabel: string;
         FruitTreeShortLabel: string;
+        SectionBushesLabel: string;
+        BushLabel: string;
+        BerryBushLabel: string;
+        BerryBushShortLabel: string;
         GrassLabel: string;
 
         SectionFloorLabel: string;
