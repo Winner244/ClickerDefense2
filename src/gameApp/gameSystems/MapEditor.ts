@@ -12,7 +12,7 @@ import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
-import { Ground } from '../floor/Ground';
+import { Ground, GroundSnapshot } from '../floor/Ground';
 import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
 import { Deer } from '../animals/Deer';
@@ -39,7 +39,7 @@ export type MapEditorUiState = {
     brushRadius: number;
 };
 
-type HistoryEntry = { kind: 'map'; map: MapResourceDto[] } | { kind: 'ground'; cells: Uint8Array };
+type HistoryEntry = { kind: 'map'; map: MapResourceDto[] } | { kind: 'ground'; snapshot: GroundSnapshot };
 
 export class MapEditor {
     static isActive: boolean = false;
@@ -137,6 +137,8 @@ export class MapEditor {
 
     static enter(): void {
         MapEditor.isActive = true;
+        Ground.isExpandable = true;
+        Ground.onBoundsChanged = () => MapStorage.saveTempGround();
         Buildings.cancelPlacing();
         Buildings.select(null);
         MapEditor.palette = null;
@@ -153,6 +155,8 @@ export class MapEditor {
     }
 
     static exit(): void {
+        Ground.isExpandable = false;
+        Ground.onBoundsChanged = null;
         MapEditor.resizing = null;
         MapEditor.radiusDraggingId = null;
         MapEditor.updateResizeCursor(null);
@@ -226,13 +230,6 @@ export class MapEditor {
         MapEditor.notify();
     }
 
-    /** Сгенерировать поверхность заново (случайный seed) — можно отменить Ctrl+Z */
-    static regenerateGround(): void {
-        MapEditor.pushHistory({ kind: 'ground', cells: Ground.cells.slice() });
-        Ground.generate(Math.floor(Math.random() * 1000000));
-        MapStorage.saveTempGround();
-    }
-
     /** Рисование поверхности: зажатая ЛКМ ведёт кисть, отпускание — конец мазка (один шаг отмены) */
     private static handleGroundBrush(worldX: number, worldY: number, type: number): void {
         const isDrawing = Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
@@ -246,7 +243,7 @@ export class MapEditor {
 
         const radius = MapEditor.brushRadius;
         if (!MapEditor.brushStroke) {
-            MapEditor.pushHistory({ kind: 'ground', cells: Ground.cells.slice() });
+            MapEditor.pushHistory({ kind: 'ground', snapshot: Ground.snapshot() });
             Ground.paintCircle(worldX, worldY, radius, type);
         }
         else {
@@ -1026,7 +1023,7 @@ export class MapEditor {
 
         if (entry.kind === 'ground') {
             MapEditor.brushStroke = null;
-            Ground.setCells(entry.cells);
+            Ground.restore(entry.snapshot);
             MapStorage.saveTempGround();
             return true;
         }

@@ -122,7 +122,6 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         ],
         GroundEraseLabel: 'Очистка',
         BrushSizeLabel: 'Размер кисти',
-        GenerateGroundButtonLabel: 'Сгенерировать заново',
 
         SectionAnimalsLabel: 'Животные',
         SectionAnimalsDeerLabel: 'Олень',

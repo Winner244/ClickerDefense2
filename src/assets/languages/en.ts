@@ -122,7 +122,6 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         ],
         GroundEraseLabel: 'Erase',
         BrushSizeLabel: 'Brush size',
-        GenerateGroundButtonLabel: 'Regenerate',
 
         SectionAnimalsLabel: 'Animals',
         SectionAnimalsDeerLabel: 'Deer',

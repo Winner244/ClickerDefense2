@@ -251,7 +251,6 @@ export class EditMapPage extends React.Component<Props, State> {
                                     />
                                 </div>
                             ) : null}
-                            <button className='edit-map__saveButton' onClick={() => MapEditor.regenerateGround()}>{lang.GenerateGroundButtonLabel}</button>
                         </>
                     ) : null}
                 </div>
