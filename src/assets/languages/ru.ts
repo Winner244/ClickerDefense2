@@ -82,6 +82,14 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         SectionFloorLabel: 'Пол',
         SectionFloorGrassLabel: 'Трава',
 
+        SectionGroundLabel: 'Поверхность',
+        GroundGrassLabel: 'Трава',
+        GroundGrassDarkLabel: 'Тёмная трава',
+        GroundGrassDryLabel: 'Сухая трава',
+        GroundDirtLabel: 'Земля',
+        BrushSizeLabel: 'Размер кисти',
+        GenerateGroundButtonLabel: 'Сгенерировать заново',
+
         SectionAnimalsLabel: 'Животные',
         SectionAnimalsDeerLabel: 'Олень',
         SectionAnimalsHareLabel: 'Заяц',
@@ -95,6 +103,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         HintLine2: 'ПКМ или Esc — сбросить выбор.',
         HintLine3: 'Delete или кнопка корзины — удалить объект.',
         HintLine4: 'Ctrl + Z — отменить последнее действие.',
+        HintLine5: 'Поверхность: выберите тип и рисуйте зажатой ЛКМ, карту двигайте ПКМ.',
         SaveButtonLabel: 'Сохранить',
         SavedStatusLabel: 'Сохранено',
     }

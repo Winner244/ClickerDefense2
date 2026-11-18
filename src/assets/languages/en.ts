@@ -82,6 +82,14 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         SectionFloorLabel: 'Floor',
         SectionFloorGrassLabel: 'Grass',
 
+        SectionGroundLabel: 'Surface',
+        GroundGrassLabel: 'Grass',
+        GroundGrassDarkLabel: 'Dark grass',
+        GroundGrassDryLabel: 'Dry grass',
+        GroundDirtLabel: 'Dirt',
+        BrushSizeLabel: 'Brush size',
+        GenerateGroundButtonLabel: 'Regenerate',
+
         SectionAnimalsLabel: 'Animals',
         SectionAnimalsDeerLabel: 'Deer',
         SectionAnimalsHareLabel: 'Hare',
@@ -95,6 +103,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         HintLine2: 'RMB or Esc — clear selection.',
         HintLine3: 'Delete or trash button — delete the object.',
         HintLine4: 'Ctrl + Z — undo the last action.',
+        HintLine5: 'Surface: pick a type and paint with the left mouse button held, pan with the right one.',
         SaveButtonLabel: 'Save',
         SavedStatusLabel: 'Saved',
     }

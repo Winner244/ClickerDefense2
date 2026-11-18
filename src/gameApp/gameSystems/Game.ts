@@ -21,6 +21,7 @@ import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Hare } from '../animals/Hare';
 import { Wolf } from '../animals/Wolf';
 import { Floor } from '../floor/Floor';
+import { Ground } from '../floor/Ground';
 import { Buildings } from '../buildings/Buildings';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
@@ -305,6 +306,7 @@ export class Game {
 		// Background layer (floor/grass)
 		Draw.clearBackground();
 		if (Draw.backgroundCtx) {
+			Ground.draw(Draw.backgroundCtx); // поверхность земли (в экранных координатах)
 			Camera.beginWorldFor(Draw.backgroundCtx);
 			Floor.draw(Draw.backgroundCtx);
 			Camera.endWorldFor(Draw.backgroundCtx);

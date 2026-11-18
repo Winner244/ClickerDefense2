@@ -12,6 +12,7 @@ import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
+import { Ground } from '../floor/Ground';
 import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
 import { Deer } from '../animals/Deer';
@@ -25,6 +26,7 @@ export type PaletteSelection =
     | { type: 'fruit_tree' }
     | { type: 'bush'; variant: number }
     | { type: 'grass'; variant: number }
+    | { type: 'ground'; variant: number }
     | { type: 'deer' }
     | { type: 'hare' }
     | { type: 'wolf' };
@@ -35,7 +37,10 @@ export type MapEditorUiState = {
     hoveredResourceId: string | null;
     selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf' | null;
     deerRadius: number | null;
+    brushRadius: number;
 };
+
+type HistoryEntry = { kind: 'map'; map: MapResourceDto[] } | { kind: 'ground'; cells: Uint8Array };
 
 export class MapEditor {
     static isActive: boolean = false;
@@ -50,7 +55,8 @@ export class MapEditor {
 
     /** Сейчас перетаскивается объект карты (камеру в это время не двигаем) */
     static get isDraggingObject(): boolean {
-        return MapEditor.isActive && (MapEditor.draggingResourceId !== null || MapEditor.resizing !== null);
+        return MapEditor.isActive && (MapEditor.draggingResourceId !== null || MapEditor.resizing !== null
+            || MapEditor.palette?.type === 'ground'); // кисть поверхности: ЛКМ рисует, а не двигает карту
     }
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
@@ -71,7 +77,13 @@ export class MapEditor {
     /** История для Ctrl+Z: снимки карты до каждого изменения */
     private static readonly HISTORY_LIMIT: number = 100;
     private static readonly COALESCE_MS: number = 1000;
-    private static history: MapResourceDto[][] = [];
+    private static history: HistoryEntry[] = [];
+
+    /** Кисть поверхности земли */
+    static readonly BRUSH_RADIUS_MIN: number = 32;
+    static readonly BRUSH_RADIUS_MAX: number = 1024;
+    private static brushRadius: number = 160;
+    private static brushStroke: { x: number; y: number } | null = null;
     private static lastSnapshot: MapResourceDto[] = [];
     private static lastCoalesceKey: string | null = null;
     private static lastChangeAtMs: number = 0;
@@ -125,6 +137,7 @@ export class MapEditor {
             hoveredResourceId: this.hoveredResourceId,
             selectedKind,
             deerRadius,
+            brushRadius: this.brushRadius,
         };
     }
 
@@ -139,6 +152,7 @@ export class MapEditor {
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
         MapEditor.lastPointerWorld = null;
+        MapEditor.brushStroke = null;
         MapEditor.resetHistory();
         MapEditor.notify();
     }
@@ -158,6 +172,10 @@ export class MapEditor {
     }
 
     static setPalette(palette: PaletteSelection | null): void {
+        if (MapEditor.brushStroke) {
+            MapEditor.brushStroke = null;
+            MapStorage.saveTempGround();
+        }
         MapEditor.palette = palette;
         MapEditor.selectedResourceId = null;
         MapEditor.draggingResourceId = null;
@@ -184,6 +202,53 @@ export class MapEditor {
         }
 
         MapEditor.notify();
+    }
+
+    static setBrushRadius(radius: number): void {
+        MapEditor.brushRadius = Math.max(MapEditor.BRUSH_RADIUS_MIN, Math.min(MapEditor.BRUSH_RADIUS_MAX, radius));
+        MapEditor.notify();
+    }
+
+    /** Сгенерировать поверхность заново (случайный seed) — можно отменить Ctrl+Z */
+    static regenerateGround(): void {
+        MapEditor.pushHistory({ kind: 'ground', cells: Ground.cells.slice() });
+        Ground.generate(Math.floor(Math.random() * 1000000));
+        MapStorage.saveTempGround();
+    }
+
+    /** Рисование поверхности: зажатая ЛКМ ведёт кисть, отпускание — конец мазка (один шаг отмены) */
+    private static handleGroundBrush(worldX: number, worldY: number, type: number): void {
+        const isDrawing = Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
+        if (!isDrawing) {
+            if (MapEditor.brushStroke) {
+                MapEditor.brushStroke = null;
+                MapStorage.saveTempGround();
+            }
+            return;
+        }
+
+        const radius = MapEditor.brushRadius;
+        if (!MapEditor.brushStroke) {
+            MapEditor.pushHistory({ kind: 'ground', cells: Ground.cells.slice() });
+            Ground.paintCircle(worldX, worldY, radius, type);
+        }
+        else {
+            // промежуточные точки, чтобы быстрый мазок не был пунктиром
+            const from = MapEditor.brushStroke;
+            const distance = Math.hypot(worldX - from.x, worldY - from.y);
+            const steps = Math.max(1, Math.ceil(distance / (radius / 3)));
+            for (let i = 1; i <= steps; i++) {
+                Ground.paintCircle(from.x + (worldX - from.x) * i / steps, from.y + (worldY - from.y) * i / steps, radius, type);
+            }
+        }
+        MapEditor.brushStroke = { x: worldX, y: worldY };
+    }
+
+    private static pushHistory(entry: HistoryEntry): void {
+        MapEditor.history.push(entry);
+        if (MapEditor.history.length > MapEditor.HISTORY_LIMIT) {
+            MapEditor.history.shift();
+        }
     }
 
     /** Изменить размер объекта, центр остаётся на месте */
@@ -300,6 +365,12 @@ export class MapEditor {
             MapEditor.setPalette(null);
             MapEditor.clearSelection();
             Mouse.isRightClick = false;
+            return;
+        }
+
+        if (MapEditor.palette?.type === 'ground') {
+            MapEditor.handleGroundBrush(worldX, worldY, MapEditor.palette.variant);
+            Mouse.isClick = false;
             return;
         }
 
@@ -507,6 +578,19 @@ export class MapEditor {
 				bg.drawImage(image, x, y, width, height);
 				bg.restore();
 				Camera.endWorldFor(bg);
+                return;
+            }
+
+            case 'ground': {
+                Draw.ctx.save();
+                Draw.ctx.beginPath();
+                Draw.ctx.arc(worldX, worldY, MapEditor.brushRadius, 0, Math.PI * 2);
+                Draw.ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+                Draw.ctx.fill();
+                Draw.ctx.lineWidth = 2 / Camera.zoom;
+                Draw.ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                Draw.ctx.stroke();
+                Draw.ctx.restore();
                 return;
             }
 
@@ -805,10 +889,7 @@ export class MapEditor {
             && now - MapEditor.lastChangeAtMs < MapEditor.COALESCE_MS;
 
         if (!isCoalesced) {
-            MapEditor.history.push(MapEditor.lastSnapshot);
-            if (MapEditor.history.length > MapEditor.HISTORY_LIMIT) {
-                MapEditor.history.shift();
-            }
+            MapEditor.pushHistory({ kind: 'map', map: MapEditor.lastSnapshot });
         }
 
         MapEditor.lastSnapshot = current;
@@ -829,10 +910,19 @@ export class MapEditor {
             return false;
         }
 
-        const previous = MapEditor.history.pop();
-        if (!previous) {
+        const entry = MapEditor.history.pop();
+        if (!entry) {
             return false;
         }
+
+        if (entry.kind === 'ground') {
+            MapEditor.brushStroke = null;
+            Ground.setCells(entry.cells);
+            MapStorage.saveTempGround();
+            return true;
+        }
+
+        const previous = entry.map;
 
         // корректно уничтожаем текущих животных перед пересозданием карты
         Animals.all.slice().forEach(animal => Animals.removeById(animal.id));

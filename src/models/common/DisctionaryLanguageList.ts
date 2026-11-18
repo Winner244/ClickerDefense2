@@ -76,6 +76,14 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SectionFloorLabel: string;
         SectionFloorGrassLabel: string;
 
+        SectionGroundLabel: string;
+        GroundGrassLabel: string;
+        GroundGrassDarkLabel: string;
+        GroundGrassDryLabel: string;
+        GroundDirtLabel: string;
+        BrushSizeLabel: string;
+        GenerateGroundButtonLabel: string;
+
         SectionAnimalsLabel: string;
         SectionAnimalsDeerLabel: string;
         SectionAnimalsHareLabel: string;
@@ -89,6 +97,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         HintLine2: string;
         HintLine3: string;
         HintLine4: string;
+        HintLine5: string;
         SaveButtonLabel: string;
         SavedStatusLabel: string;
     }
