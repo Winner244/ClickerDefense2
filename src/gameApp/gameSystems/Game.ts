@@ -21,6 +21,7 @@ import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Hare } from '../animals/Hare';
 import { Wolf } from '../animals/Wolf';
 import { Floor } from '../floor/Floor';
+import { Ground } from '../floor/Ground';
 import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
 import { Units } from '../units/Units';
@@ -169,7 +170,10 @@ export class Game {
 		const screenY = Mouse.canvasY;
 		const worldX = Camera.screenToWorldX(screenX);
 		const worldY = Camera.screenToWorldY(screenY);
-		let alpha = Draw.ctx.getImageData(screenX, screenY, 1, 1).data[3]; //pixel alpha
+		// пока канвас не размечен (clientWidth = 0), координаты мыши — NaN, а getImageData с NaN роняет игровой цикл
+		let alpha = Number.isFinite(screenX) && Number.isFinite(screenY)
+			? Draw.ctx.getImageData(screenX, screenY, 1, 1).data[3] //pixel alpha
+			: 0;
 		let isHoverFound = alpha > 200; //если какой-либо объект находится под курсором (минимум 179 - затемнение фона)
 
 		if(MapEditor.isActive){
@@ -315,8 +319,14 @@ export class Game {
 		// Background layer (floor/grass)
 		Draw.clearBackground();
 		if (Draw.backgroundCtx) {
+			// фон → декали под поверхностью → поверхность земли → декали над поверхностью
+			Ground.drawBackground(Draw.backgroundCtx);
 			Camera.beginWorldFor(Draw.backgroundCtx);
-			Floor.draw(Draw.backgroundCtx);
+			Floor.draw(Draw.backgroundCtx, true);
+			Camera.endWorldFor(Draw.backgroundCtx);
+			Ground.draw(Draw.backgroundCtx); // в экранных координатах
+			Camera.beginWorldFor(Draw.backgroundCtx);
+			Floor.draw(Draw.backgroundCtx, false);
 			Camera.endWorldFor(Draw.backgroundCtx);
 		}
 

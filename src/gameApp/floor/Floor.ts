@@ -22,7 +22,12 @@ export class Floor {
         return Floor.grass.find(x => x.id === id) ?? null;
     }
 
-    static draw(ctx: CanvasRenderingContext2D): void {
-        Floor.grass.forEach(item => item.draw(ctx));
+    /** isBelowGround: true — декали под поверхностью земли, false — над ней */
+    static draw(ctx: CanvasRenderingContext2D, isBelowGround: boolean = false): void {
+        Floor.grass.forEach(item => {
+            if (item.isBelowGround === isBelowGround) {
+                item.draw(ctx);
+            }
+        });
     }
 }

@@ -4,6 +4,7 @@ import { FruitTree } from './mined/FruitTree';
 import { Bush } from './mined/Bush';
 import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
+import { Ground } from '../floor/Ground';
 import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
 import { Hare } from '../animals/Hare';
@@ -21,11 +22,38 @@ export interface MapResourceDto {
     variant?: number;
     radius?: number;
     scale?: number;
+    /** Декаль пола под поверхностью земли */
+    below?: boolean;
 }
 
 export class MapStorage {
     private static readonly TEMP_KEY = 'temp-map';
     private static readonly SAVED_KEY = 'saved-map';
+    private static readonly TEMP_GROUND_KEY = 'temp-ground';
+    private static readonly SAVED_GROUND_KEY = 'saved-ground';
+
+    /** Поверхность земли: сохранённая (или рабочая из редактора), иначе — сгенерированная */
+    static loadGround(isWorking: boolean): void {
+        const keys = isWorking ? [MapStorage.TEMP_GROUND_KEY, MapStorage.SAVED_GROUND_KEY] : [MapStorage.SAVED_GROUND_KEY];
+        for (const key of keys) {
+            const raw = localStorage.getItem(key);
+            const cells = raw ? Ground.deserialize(raw) : null;
+            if (cells) {
+                Ground.setCells(cells);
+                return;
+            }
+        }
+        Ground.generate();
+    }
+
+    static saveTempGround(): void {
+        try {
+            localStorage.setItem(MapStorage.TEMP_GROUND_KEY, Ground.serialize());
+        }
+        catch (error) {
+            console.error('MapStorage.saveTempGround error', error);
+        }
+    }
 
     static loadSaved(): MapResourceDto[] {
         return this.safeRead(MapStorage.SAVED_KEY);
@@ -68,6 +96,10 @@ export class MapStorage {
 
     static commitTempToSaved(): void {
         AnimalsStorage.reset(); //карта изменена — звери в игре снова берутся с неё
+        const tempGround = localStorage.getItem(MapStorage.TEMP_GROUND_KEY);
+        if (tempGround) {
+            localStorage.setItem(MapStorage.SAVED_GROUND_KEY, tempGround);
+        }
         const temp = this.loadTemp();
         if (temp.length) {
             this.saveSaved(temp);
@@ -117,6 +149,7 @@ export class MapStorage {
                 y: item.y,
                 variant: item.variant,
                 scale: MapStorage.scaleOrUndefined(item.scale),
+                below: item.isBelowGround || undefined,
             });
         });
 
@@ -143,6 +176,7 @@ export class MapStorage {
 
     static loadSavedToResources(): MapResourceDto[] {
         const map = this.loadSaved();
+        this.loadGround(false);
         if (map.length) {
             this.applyMap(map);
         }
@@ -151,6 +185,7 @@ export class MapStorage {
 
     static loadWorkingToResources(): MapResourceDto[] {
         const map = this.loadWorking();
+        this.loadGround(true);
         if (map.length) {
             this.applyMap(map);
         }
@@ -192,6 +227,7 @@ export class MapStorage {
                 Grass.init();
                 const grass = new Grass(item.x, item.y, item.variant ?? 0, item.id);
                 grass.scale = scale;
+                grass.isBelowGround = item.below === true;
                 Floor.addGrass(grass);
                 break;
             }
@@ -255,6 +291,7 @@ export class MapStorage {
             variant: Number.isFinite(variant) ? variant : 0,
             radius: Number.isFinite(radius) ? radius : undefined,
             scale: Number.isFinite(scale) ? ObjectScale.clamp(scale) : undefined,
+            below: raw.below === true ? true : undefined,
         };
     }
 

@@ -9,6 +9,7 @@ import { Tree } from '../../../gameApp/resources/mined/Tree';
 import { FruitTree } from '../../../gameApp/resources/mined/FruitTree';
 import { Bush } from '../../../gameApp/resources/mined/Bush';
 import { Grass } from '../../../gameApp/floor/Grass';
+import { Ground } from '../../../gameApp/floor/Ground';
 import { Deer } from '../../../gameApp/animals/Deer';
 import { Hare } from '../../../gameApp/animals/Hare';
 import { Wolf } from '../../../gameApp/animals/Wolf';
@@ -26,6 +27,7 @@ type State = {
     isResourcesOpen: boolean;
     isBushesOpen: boolean;
     isGrassOpen: boolean;
+    isGroundOpen: boolean;
     isAnimalsOpen: boolean;
     isControlsOpen: boolean;
 };
@@ -44,11 +46,12 @@ export class EditMapPage extends React.Component<Props, State> {
         super(props);
 
         this.state = {
-            ui: { palette: null, hoveredResourceId: null, selectedResourceId: null, selectedKind: null },
+            ui: { palette: null, hoveredResourceId: null, selectedResourceId: null, selectedKind: null, brushRadius: 160 },
             saveStatus: null,
             isResourcesOpen: true,
             isBushesOpen: true,
             isGrassOpen: true,
+            isGroundOpen: true,
             isAnimalsOpen: true,
             isControlsOpen: true,
         };
@@ -113,6 +116,15 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setPalette(nextPalette);
     }
 
+    onSelectGround(type: number): void {
+        const nextPalette: PaletteSelection | null =
+            this.state.ui.palette?.type === 'ground' && this.state.ui.palette?.variant === type
+                ? null
+                : { type: 'ground', variant: type };
+
+        MapEditor.setPalette(nextPalette);
+    }
+
     onSelectDeer(): void {
         const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'deer' ? null : { type: 'deer' };
         MapEditor.setPalette(nextPalette);
@@ -133,7 +145,7 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setPalette(nextPalette);
     }
 
-    toggleSection(section: 'resources' | 'bushes' | 'grass' | 'animals' | 'controls'): void {
+    toggleSection(section: 'resources' | 'bushes' | 'grass' | 'ground' | 'animals' | 'controls'): void {
         switch (section) {
             case 'resources':
                 this.setState({ isResourcesOpen: !this.state.isResourcesOpen });
@@ -144,6 +156,9 @@ export class EditMapPage extends React.Component<Props, State> {
             case 'grass':
                 this.setState({ isGrassOpen: !this.state.isGrassOpen });
                 return;
+            case 'ground':
+                this.setState({ isGroundOpen: !this.state.isGroundOpen });
+                return;
             case 'animals':
                 this.setState({ isAnimalsOpen: !this.state.isAnimalsOpen });
                 return;
@@ -153,7 +168,7 @@ export class EditMapPage extends React.Component<Props, State> {
         }
     }
 
-    renderSectionTitle(section: 'resources' | 'bushes' | 'grass' | 'animals' | 'controls', label: string, isOpen: boolean): React.ReactNode {
+    renderSectionTitle(section: 'resources' | 'bushes' | 'grass' | 'ground' | 'animals' | 'controls', label: string, isOpen: boolean): React.ReactNode {
         return <div
             className='edit-map__sectionTitle'
             onClick={() => this.toggleSection(section)}
@@ -185,6 +200,60 @@ export class EditMapPage extends React.Component<Props, State> {
                 <div className='edit-map__header'>
                     <div className='edit-map__title'>{lang.HeaderLabel}</div>
                     <div className='edit-map__subtitle'>{lang.SubtitleLabel}</div>
+                </div>
+
+                <div className='edit-map__section'>
+                    {this.renderSectionTitle('ground', lang.SectionGroundLabel, this.state.isGroundOpen)}
+                    {this.state.isGroundOpen ? (
+                        <>
+                            <div className='edit-map__items'>
+                                {Ground.TEXTURE_URLS.map((src, type) => {
+                                    const isSelected = this.state.ui.palette?.type === 'ground' && this.state.ui.palette.variant === type;
+                                    const label = lang.GroundTypeLabels[type] ?? '#' + (type + 1);
+                                    return <button
+                                        key={type}
+                                        className={'edit-map__itemButton' + (isSelected ? ' edit-map__itemButton--selected' : '')}
+                                        onClick={() => this.onSelectGround(type)}
+                                        aria-pressed={isSelected}
+                                        title={label}
+                                    >
+                                        <img src={src} alt={label} />
+                                        <span className='edit-map__itemLabel'>{label}</span>
+                                    </button>;
+                                })}
+                                {(() => {
+                                    const isSelected = this.state.ui.palette?.type === 'ground' && this.state.ui.palette.variant === Ground.TYPE_EMPTY;
+                                    return <button
+                                        key='erase'
+                                        className={'edit-map__itemButton' + (isSelected ? ' edit-map__itemButton--selected' : '')}
+                                        onClick={() => this.onSelectGround(Ground.TYPE_EMPTY)}
+                                        aria-pressed={isSelected}
+                                        title={lang.GroundEraseLabel}
+                                        aria-label={lang.GroundEraseLabel}
+                                    >
+                                        <span className='edit-map__eraseIcon' aria-hidden='true'></span>
+                                        <span className='edit-map__itemLabel'>{lang.GroundEraseLabel}</span>
+                                    </button>;
+                                })()}
+                            </div>
+                            {this.state.ui.palette?.type === 'ground' ? (
+                                <div className='edit-map__slider'>
+                                    <div className='edit-map__sliderLabel'>
+                                        {lang.BrushSizeLabel}: <b>{this.state.ui.brushRadius}</b>
+                                    </div>
+                                    <input
+                                        type='range'
+                                        min={MapEditor.BRUSH_RADIUS_MIN}
+                                        max={MapEditor.BRUSH_RADIUS_MAX}
+                                        step={16}
+                                        value={this.state.ui.brushRadius}
+                                        onChange={(e) => MapEditor.setBrushRadius(Number(e.target.value))}
+                                    />
+                                </div>
+                            ) : null}
+                            <button className='edit-map__saveButton' onClick={() => MapEditor.regenerateGround()}>{lang.GenerateGroundButtonLabel}</button>
+                        </>
+                    ) : null}
                 </div>
 
                 <div className='edit-map__section'>
@@ -312,6 +381,8 @@ export class EditMapPage extends React.Component<Props, State> {
                                 {lang.HintLine3}
                                 <br></br>
                                 {lang.HintLine4}
+                                <br></br>
+                                {lang.HintLine5}
                             </div>
                             <button className='edit-map__saveButton' onClick={() => this.onSave()}>{lang.SaveButtonLabel}</button>
                             {this.state.saveStatus
