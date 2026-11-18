@@ -512,6 +512,7 @@ export class Ground {
         const grid = Ground.GRID;
         const cell = Ground.CELL;
         const coverage = new Float32Array(Ground.TEXTURE_URLS.length);
+        const sharp = new Float32Array(Ground.TEXTURE_URLS.length);
 
         for (let py = 0; py < size; py++) {
             for (let px = 0; px < size; px++) {
@@ -536,9 +537,28 @@ export class Ground {
                 Ground.addCoverage(coverage, gx + 1, gy + 1, tx * ty, grid);
 
                 const offset = (py * size + px) * 4;
+
+                // Резкость краёв: доля каждого типа через smoothstep, затем нормировка в сумму 1 —
+                // иначе на стыке двух слоёв (напр. земля и грязь) оба полупрозрачны и сквозь них видна трава.
+                let total = Ground.smoothstep(0.32, 0.68, coverage[Ground.TYPE_GRASS] + fine);
                 layers.forEach(type => {
-                    const value = coverage[type] + fine;
-                    const a = Ground.smoothstep(0.32, 0.68, value);
+                    sharp[type] = Ground.smoothstep(0.32, 0.68, coverage[type] + fine);
+                    total += sharp[type];
+                });
+                const useCoverage = total < 1e-4; // стык трёх типов, где все доли малы — берём долю как есть
+                if (useCoverage) {
+                    total = coverage[Ground.TYPE_GRASS];
+                    layers.forEach(type => total += coverage[type]);
+                }
+                total = Math.max(total, 1e-6);
+
+                // Слои кладутся по очереди поверх травы; чтобы итог был ровно смесью весов,
+                // прозрачность слоя = его вес / накопленный вес (трава + все слои до него включительно).
+                let accumulated = (useCoverage ? coverage[Ground.TYPE_GRASS] : total - layers.reduce((sum, type) => sum + sharp[type], 0)) / total;
+                layers.forEach(type => {
+                    const weight = (useCoverage ? coverage[type] : sharp[type]) / total;
+                    accumulated += weight;
+                    const a = accumulated > 1e-6 ? weight / accumulated : 0;
                     const data = (alpha.get(type) as ImageData).data;
                     data[offset] = 255;
                     data[offset + 1] = 255;
@@ -547,6 +567,7 @@ export class Ground {
 
                     const rimData = rim.get(type)?.data;
                     if (rimData) {
+                        const value = coverage[type] + fine;
                         const r = Math.max(0, 1 - Math.abs(value - 0.45) / 0.09);
                         rimData[offset] = 74;
                         rimData[offset + 1] = 46;
