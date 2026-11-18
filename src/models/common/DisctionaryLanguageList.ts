@@ -77,10 +77,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SectionFloorGrassLabel: string;
 
         SectionGroundLabel: string;
-        GroundGrassLabel: string;
-        GroundGrassDarkLabel: string;
-        GroundGrassDryLabel: string;
-        GroundDirtLabel: string;
+        /** Подписи типов поверхности в порядке Ground.TEXTURE_URLS */
+        GroundTypeLabels: string[];
         BrushSizeLabel: string;
         GenerateGroundButtonLabel: string;
 

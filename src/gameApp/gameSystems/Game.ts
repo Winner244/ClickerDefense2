@@ -169,7 +169,10 @@ export class Game {
 		const screenY = Mouse.canvasY;
 		const worldX = Camera.screenToWorldX(screenX);
 		const worldY = Camera.screenToWorldY(screenY);
-		let alpha = Draw.ctx.getImageData(screenX, screenY, 1, 1).data[3]; //pixel alpha
+		// пока канвас не размечен (clientWidth = 0), координаты мыши — NaN, а getImageData с NaN роняет игровой цикл
+		let alpha = Number.isFinite(screenX) && Number.isFinite(screenY)
+			? Draw.ctx.getImageData(screenX, screenY, 1, 1).data[3] //pixel alpha
+			: 0;
 		let isHoverFound = alpha > 200; //если какой-либо объект находится под курсором (минимум 179 - затемнение фона)
 
 		if(MapEditor.isActive){

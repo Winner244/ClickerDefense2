@@ -38,14 +38,6 @@ const bushVariants = Bush.EDITOR_VARIANT_IMAGE_URLS;
 
 type Props = SettingsStore.SettingsState;
 
-/** Подписи типов поверхности в порядке Ground.TEXTURE_URLS */
-const groundLabels = (lang: Props['language']['EditMap']): string[] => [
-    lang.GroundGrassLabel,
-    lang.GroundGrassDarkLabel,
-    lang.GroundGrassDryLabel,
-    lang.GroundDirtLabel,
-];
-
 export class EditMapPage extends React.Component<Props, State> {
     private unsubscribe?: () => void;
     private saveTimer?: number;
@@ -221,7 +213,7 @@ export class EditMapPage extends React.Component<Props, State> {
                             <div className='edit-map__items'>
                                 {Ground.TEXTURE_URLS.map((src, type) => {
                                     const isSelected = this.state.ui.palette?.type === 'ground' && this.state.ui.palette.variant === type;
-                                    const label = groundLabels(lang)[type];
+                                    const label = lang.GroundTypeLabels[type] ?? '#' + (type + 1);
                                     return <button
                                         key={type}
                                         className={'edit-map__itemButton' + (isSelected ? ' edit-map__itemButton--selected' : '')}

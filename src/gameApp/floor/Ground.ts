@@ -4,6 +4,36 @@ import grassUrl from '../../assets/img/ground/grass.jpg';
 import grassDarkUrl from '../../assets/img/ground/grass_dark.jpg';
 import grassDryUrl from '../../assets/img/ground/grass_dry.jpg';
 import dirtUrl from '../../assets/img/ground/dirt.jpg';
+import sandUrl from '../../assets/img/ground/sand.jpg';
+import sandWetUrl from '../../assets/img/ground/sand_wet.jpg';
+import gravelUrl from '../../assets/img/ground/gravel.jpg';
+import pebblesUrl from '../../assets/img/ground/pebbles.jpg';
+import cobblestoneUrl from '../../assets/img/ground/cobblestone.jpg';
+import stoneSlabsUrl from '../../assets/img/ground/stone_slabs.jpg';
+import rockUrl from '../../assets/img/ground/rock.jpg';
+import mudUrl from '../../assets/img/ground/mud.jpg';
+import swampUrl from '../../assets/img/ground/swamp.jpg';
+import mossUrl from '../../assets/img/ground/moss.jpg';
+import cloverUrl from '../../assets/img/ground/clover.jpg';
+import meadowFlowersUrl from '../../assets/img/ground/meadow_flowers.jpg';
+import leavesAutumnUrl from '../../assets/img/ground/leaves_autumn.jpg';
+import pineNeedlesUrl from '../../assets/img/ground/pine_needles.jpg';
+import snowUrl from '../../assets/img/ground/snow.jpg';
+import iceUrl from '../../assets/img/ground/ice.jpg';
+import grassFrostUrl from '../../assets/img/ground/grass_frost.jpg';
+import plowedFieldUrl from '../../assets/img/ground/plowed_field.jpg';
+import clayUrl from '../../assets/img/ground/clay.jpg';
+import earthCrackedUrl from '../../assets/img/ground/earth_cracked.jpg';
+import ashUrl from '../../assets/img/ground/ash.jpg';
+import volcanicUrl from '../../assets/img/ground/volcanic.jpg';
+import waterShallowUrl from '../../assets/img/ground/water_shallow.jpg';
+import waterDeepUrl from '../../assets/img/ground/water_deep.jpg';
+import planksUrl from '../../assets/img/ground/planks.jpg';
+import strawUrl from '../../assets/img/ground/straw.jpg';
+import sandRedUrl from '../../assets/img/ground/sand_red.jpg';
+import pathTrampledUrl from '../../assets/img/ground/path_trampled.jpg';
+import grassTallUrl from '../../assets/img/ground/grass_tall.jpg';
+import stonesMossyUrl from '../../assets/img/ground/stones_mossy.jpg';
 
 type ChunkCanvas = OffscreenCanvas;
 type ChunkEntry = { canvas: ChunkCanvas; lastUsed: number; isDirty: boolean };
@@ -21,18 +51,54 @@ export class Ground {
     static readonly GRID: number = Math.ceil(Ground.WORLD_SIZE / Ground.CELL);
     static readonly CHUNK: number = 1024;
     static readonly CHUNKS: number = Math.ceil(Ground.WORLD_SIZE / Ground.CHUNK);
-    /** Размер бесшовной текстуры, px (CHUNK должен делиться на него) */
+    /** Максимальный размер бесшовной текстуры, px (мелкие структуры — камни, доски — 256) */
     static readonly TEXTURE_SIZE: number = 512;
 
     static readonly TYPE_GRASS: number = 0;
     static readonly TYPE_GRASS_DARK: number = 1;
     static readonly TYPE_GRASS_DRY: number = 2;
     static readonly TYPE_DIRT: number = 3;
-    static readonly TEXTURE_URLS: string[] = [grassUrl, grassDarkUrl, grassDryUrl, dirtUrl];
+    /** Текстуры по типам поверхности (индекс = тип, порядок не менять — он хранится в сохранённых картах) */
+    static readonly TEXTURE_URLS: string[] = [
+        grassUrl, grassDarkUrl, grassDryUrl, dirtUrl,
+        sandUrl,
+        sandWetUrl,
+        gravelUrl,
+        pebblesUrl,
+        cobblestoneUrl,
+        stoneSlabsUrl,
+        rockUrl,
+        mudUrl,
+        swampUrl,
+        mossUrl,
+        cloverUrl,
+        meadowFlowersUrl,
+        leavesAutumnUrl,
+        pineNeedlesUrl,
+        snowUrl,
+        iceUrl,
+        grassFrostUrl,
+        plowedFieldUrl,
+        clayUrl,
+        earthCrackedUrl,
+        ashUrl,
+        volcanicUrl,
+        waterShallowUrl,
+        waterDeepUrl,
+        planksUrl,
+        strawUrl,
+        sandRedUrl,
+        pathTrampledUrl,
+        grassTallUrl,
+        stonesMossyUrl,
+    ];
     static readonly DEFAULT_SEED: number = 1337;
 
     /** Порядок наложения слоёв поверх базовой травы */
-    private static readonly LAYER_ORDER: number[] = [Ground.TYPE_GRASS_DRY, Ground.TYPE_GRASS_DARK, Ground.TYPE_DIRT];
+    private static readonly LAYER_ORDER: number[] = [
+        Ground.TYPE_GRASS_DRY, Ground.TYPE_GRASS_DARK, Ground.TYPE_DIRT,
+        ...Ground.TEXTURE_URLS.map((_, type) => type).slice(Ground.TYPE_DIRT + 1),
+    ];
     /** Уровни детализации: кусок рисуется в CHUNK >> level пикселей */
     private static readonly LEVELS: number = 4;
     /** Разрешение маски на кусок (без полей) — 8 px мира на пиксель маски */
@@ -45,9 +111,10 @@ export class Ground {
 
     static cells: Uint8Array = new Uint8Array(Ground.GRID * Ground.GRID);
 
-    private static images: HTMLImageElement[] = [];
-    /** textures[level][type] — текстура, уменьшенная под уровень детализации */
-    private static textures: ChunkCanvas[][] = [];
+    /** Картинки грузятся лениво — только типы, которые есть на карте или выбраны в редакторе */
+    private static images: Array<HTMLImageElement | undefined> = [];
+    /** textures[type][level] — текстура, уменьшенная под уровень детализации */
+    private static textures: Array<ChunkCanvas[] | undefined> = [];
     private static averageColors: number[][] = [];
     private static cache: Map<string, ChunkEntry> = new Map();
     private static frame: number = 0;
@@ -58,55 +125,60 @@ export class Ground {
     private static scratch: ChunkCanvas | null = null;
 
     static init(): void {
-        if (Ground.images.length) {
-            return;
-        }
-        Ground.images = Ground.TEXTURE_URLS.map(url => {
-            const img = new Image();
-            img.onload = () => Ground.onImageLoaded();
-            img.src = url;
-            return img;
-        });
+        Ground.ensureTexture(Ground.TYPE_GRASS);
     }
 
     static get isReady(): boolean {
-        return Ground.textures.length > 0;
+        return Ground.textures[Ground.TYPE_GRASS] !== undefined;
     }
 
-    private static onImageLoaded(): void {
-        if (Ground.images.some(img => !img.complete || !img.width)) {
-            return;
+    /** Начать загрузку текстуры типа (если ещё не начата); true — уже готова */
+    static ensureTexture(type: number): boolean {
+        if (Ground.textures[type]) {
+            return true;
         }
+        if (Ground.images[type] || type < 0 || type >= Ground.TEXTURE_URLS.length) {
+            return false;
+        }
+        const img = new Image();
+        img.onload = () => Ground.onImageLoaded(type, img);
+        img.src = Ground.TEXTURE_URLS[type];
+        Ground.images[type] = img;
+        return false;
+    }
 
-        Ground.textures = [];
+    /** Загрузить текстуры всех типов, которые есть на карте */
+    private static preloadPresentTypes(): void {
+        const present = new Set<number>(Ground.cells);
+        present.forEach(type => Ground.ensureTexture(type));
+    }
+
+    private static onImageLoaded(type: number, img: HTMLImageElement): void {
+        const levels: ChunkCanvas[] = [];
         for (let level = 0; level < Ground.LEVELS; level++) {
-            const size = Ground.TEXTURE_SIZE >> level;
-            Ground.textures.push(Ground.images.map((img, type) => {
-                // уменьшаем поэтапно с предыдущего уровня — так меньше ряби
-                const source = level === 0 ? img : Ground.textures[level - 1][type];
-                const canvas = new OffscreenCanvas(size, size);
-                const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-                ctx.imageSmoothingQuality = 'high';
-                ctx.drawImage(source, 0, 0, size, size);
-                return canvas;
-            }));
-        }
-
-        const smallest = Ground.textures[Ground.LEVELS - 1];
-        Ground.averageColors = smallest.map(canvas => {
+            // размер плитки в мире = размер картинки (256 или 512; CHUNK должен на него делиться)
+            const size = Math.max(1, Math.min(img.width, Ground.TEXTURE_SIZE) >> level);
+            // уменьшаем поэтапно с предыдущего уровня — так меньше ряби
+            const source = level === 0 ? img : levels[level - 1];
+            const canvas = new OffscreenCanvas(size, size);
             const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-            const sum = [0, 0, 0];
-            for (let i = 0; i < data.length; i += 4) {
-                sum[0] += data[i];
-                sum[1] += data[i + 1];
-                sum[2] += data[i + 2];
-            }
-            const count = data.length / 4;
-            return sum.map(v => Math.round(v / count));
-        });
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(source, 0, 0, size, size);
+            levels.push(canvas);
+        }
+        Ground.textures[type] = levels;
 
-        Ground.invalidateAll();
+        const smallest = levels[Ground.LEVELS - 1];
+        const data = (smallest.getContext('2d') as OffscreenCanvasRenderingContext2D)
+            .getImageData(0, 0, smallest.width, smallest.height).data;
+        const sum = [0, 0, 0];
+        for (let i = 0; i < data.length; i += 4) {
+            sum[0] += data[i];
+            sum[1] += data[i + 1];
+            sum[2] += data[i + 2];
+        }
+        Ground.averageColors[type] = sum.map(v => Math.round(v / (data.length / 4)));
+        Ground.isOverviewDirty = true;
     }
 
     // ---------- данные ----------
@@ -122,6 +194,7 @@ export class Ground {
 
     static setCells(cells: Uint8Array): void {
         Ground.cells = cells.length === Ground.GRID * Ground.GRID ? cells.slice() : new Uint8Array(Ground.GRID * Ground.GRID);
+        Ground.preloadPresentTypes();
         Ground.invalidateAll();
     }
 
@@ -149,11 +222,13 @@ export class Ground {
             }
         }
         Ground.cells = cells;
+        Ground.preloadPresentTypes();
         Ground.invalidateAll();
     }
 
     /** Закрасить круг типом поверхности */
     static paintCircle(worldX: number, worldY: number, radius: number, type: number): void {
+        Ground.ensureTexture(type);
         const cell = Ground.CELL;
         const gx0 = Math.max(0, Math.floor((worldX - radius) / cell));
         const gx1 = Math.min(Ground.GRID - 1, Math.floor((worldX + radius) / cell));
@@ -323,8 +398,10 @@ export class Ground {
 
         if (performance.now() < deadline) {
             const canvas = Ground.renderChunk(cx, cy, level);
-            Ground.cache.set(Ground.key(cx, cy, level), { canvas, lastUsed: Ground.frame, isDirty: false });
-            return canvas;
+            if (canvas) {
+                Ground.cache.set(Ground.key(cx, cy, level), { canvas, lastUsed: Ground.frame, isDirty: false });
+                return canvas;
+            }
         }
 
         if (entry) {
@@ -342,16 +419,23 @@ export class Ground {
         return null;
     }
 
-    private static renderChunk(cx: number, cy: number, level: number): ChunkCanvas {
+    /** null — ещё не загружены текстуры типов этого куска (загрузка запущена) */
+    private static renderChunk(cx: number, cy: number, level: number): ChunkCanvas | null {
+        const presentTypes = Ground.getTypesNear(cx, cy);
+        let isAllLoaded = Ground.ensureTexture(Ground.TYPE_GRASS);
+        presentTypes.forEach(type => isAllLoaded = Ground.ensureTexture(type) && isAllLoaded);
+        if (!isAllLoaded) {
+            return null;
+        }
+
         const res = Ground.CHUNK >> level;
         const canvas = new OffscreenCanvas(res, res);
         const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-        const textures = Ground.textures[level];
+        const texture = (type: number) => (Ground.textures[type] as ChunkCanvas[])[level];
 
-        ctx.fillStyle = ctx.createPattern(textures[Ground.TYPE_GRASS], 'repeat') as CanvasPattern;
+        ctx.fillStyle = ctx.createPattern(texture(Ground.TYPE_GRASS), 'repeat') as CanvasPattern;
         ctx.fillRect(0, 0, res, res);
 
-        const presentTypes = Ground.getTypesNear(cx, cy);
         const layers = Ground.LAYER_ORDER.filter(type => presentTypes.has(type));
         if (!layers.length) {
             return canvas;
@@ -376,7 +460,7 @@ export class Ground {
 
             layerCtx.globalCompositeOperation = 'source-over';
             layerCtx.clearRect(0, 0, res, res);
-            layerCtx.fillStyle = layerCtx.createPattern(textures[type], 'repeat') as CanvasPattern;
+            layerCtx.fillStyle = layerCtx.createPattern(texture(type), 'repeat') as CanvasPattern;
             layerCtx.fillRect(0, 0, res, res);
             layerCtx.globalCompositeOperation = 'destination-in';
             layerCtx.drawImage(maskCanvas, -pixel, -pixel, res + pixel * 2, res + pixel * 2);
