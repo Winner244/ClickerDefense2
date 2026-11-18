@@ -125,7 +125,7 @@ export class FruitTree extends Tree {
 
 		if (this.fruitClicksProgress >= required) {
 			this.fruitClicksProgress = 0;
-			AudioSystem.play(mouseX, takeSound, 100, 1, true);
+			AudioSystem.playAt(mouseX, mouseY, takeSound, 100, 1, true);
 
 			const amount = Math.max(1, Math.floor(damage));
 			Gamer.addFood(amount);

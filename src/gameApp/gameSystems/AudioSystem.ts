@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 
 import {Draw} from "./Draw";
+import {Camera} from "./Camera";
 
 import {Helper} from "../helpers/Helper";
 
@@ -110,8 +111,54 @@ export class AudioSystem{
 		return this.play(-1, pathToAudioFile, volume, 1, false, true, delayStartingSeconds, 0, true);
 	}
 
+	/** Сколько px за краем экрана звук затухает от 50% до 0% */
+	static readonly OFFSCREEN_FADE_PX: number = 100;
+
+	/**
+	 * Множитель громкости (0..1) по положению источника на экране:
+	 * центр экрана — 1, край экрана — 0.5, за экраном линейно гаснет до 0 за OFFSCREEN_FADE_PX.
+	 */
+	static getSpatialFactor(screenX: number, screenY: number): number {
+		const w = Draw.canvas?.width || 0;
+		const h = Draw.canvas?.height || 0;
+		if (w <= 0 || h <= 0 || !Number.isFinite(screenX) || !Number.isFinite(screenY)) {
+			return 1;
+		}
+
+		const outX = Math.max(0, -screenX, screenX - w);
+		const outY = Math.max(0, -screenY, screenY - h);
+		if (outX > 0 || outY > 0) {
+			const outside = Math.hypot(outX, outY);
+			return Math.max(0, 0.5 * (1 - outside / AudioSystem.OFFSCREEN_FADE_PX));
+		}
+
+		const halfW = w / 2;
+		const halfH = h / 2;
+		const d = Math.max(Math.abs(screenX - halfW) / halfW, Math.abs(screenY - halfH) / halfH); //0 — центр, 1 — край
+		return 1 - 0.5 * d;
+	}
+
+	/** Звук из точки мира: громкость зависит от удалённости от центра экрана, панорама — от положения по X */
+	public static playAt(
+		worldX: number,
+		worldY: number,
+		pathToAudioFile: string,
+		volume: number = 100,
+		speed: number = 1,
+		isUseBiquadFilterRandom = false): Promise<Tone.Player|null>
+	{
+		const z = Camera.zoom;
+		const screenX = (worldX - Camera.x) * z;
+		const screenY = (worldY - Camera.y) * z;
+		const factor = AudioSystem.getSpatialFactor(screenX, screenY);
+		if (factor <= 0) {
+			return Promise.resolve(null);
+		}
+		return AudioSystem.play(screenX, pathToAudioFile, volume * factor, speed, isUseBiquadFilterRandom);
+	}
+
 	public static play(
-		x: number, 
+		x: number,
 		pathToAudioFile: string, 
 		volume: number = 100,
 		speed: number = 1, 

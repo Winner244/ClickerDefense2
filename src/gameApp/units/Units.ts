@@ -15,6 +15,7 @@ import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { Mouse } from '../gamer/Mouse';
 import { Camera } from '../gameSystems/Camera';
 import { Draw } from '../gameSystems/Draw';
+import { TabSync } from '../gameSystems/TabSync';
 
 type SavedRespawn = { homeCol: number; homeRow: number; ms: number };
 
@@ -101,7 +102,7 @@ export class Units {
     }
 
     static save(): void {
-        if (!Units.isLoaded) {
+        if (!Units.isLoaded || !TabSync.isActive) { //спящая вкладка не затирает сохранение активной
             return;
         }
         const saved: SavedVillager[] = [];

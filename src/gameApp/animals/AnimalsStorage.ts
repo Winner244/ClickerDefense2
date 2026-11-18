@@ -5,6 +5,7 @@ import { Hare } from './Hare';
 import { Wolf } from './Wolf';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { ObjectScale } from '../../models/objects/ObjectScale';
+import { TabSync } from '../gameSystems/TabSync';
 
 type SavedAnimalType = 'deer' | 'hare' | 'wolf';
 
@@ -150,7 +151,7 @@ export class AnimalsStorage {
     }
 
     static save(): void {
-        if (!AnimalsStorage.isLoaded) {
+        if (!AnimalsStorage.isLoaded || !TabSync.isActive) { //спящая вкладка не затирает сохранение активной
             return;
         }
         const saved: SavedAnimal[] = [];

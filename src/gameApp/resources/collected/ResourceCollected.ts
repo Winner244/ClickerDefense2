@@ -44,7 +44,7 @@ export class ResourceCollected extends AttackedObject{
     }
 
     onClicked(damage: number, mouseX: number, mouseY: number): void{
-      AudioSystem.play(mouseX, takeSound, 100, 1, false);
+      AudioSystem.playAt(mouseX, mouseY, takeSound, 100, 1, false);
       Resources.DestroyResource(this.id);
     }
 

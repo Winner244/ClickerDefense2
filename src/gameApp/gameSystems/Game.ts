@@ -26,6 +26,7 @@ import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
+import { TabSync } from './TabSync';
 
 
 
@@ -75,6 +76,9 @@ export class Game {
 			
 			this._primaryImages = [];
             //TODO: механизм загрузки карты
+
+			// игра открыта в нескольких вкладках: логика идёт только в активной, спящие при переключении перечитывают сохранение
+			TabSync.init(Game.saveState, Game.reloadState);
 		}
 
 		document.removeEventListener('keydown', Game.onKeyDown);
@@ -82,6 +86,37 @@ export class Game {
 
 		if(this._animationId === 0 && this._primaryImages.length){
 			this._animationId = window.requestAnimationFrame(Game.go.bind(this));
+		}
+	}
+
+	/** Записать в localStorage всё, что сохраняется периодически (перед тем как вкладка уснёт) */
+	private static saveState(): void {
+		Units.save();
+		AnimalsStorage.save();
+	}
+
+	/** Перечитать состояние игры из localStorage (пока вкладка спала, играли в другой) */
+	private static reloadState(): void {
+		if (MapEditor.isActive) {
+			return; // редактор работает со своей рабочей картой
+		}
+		Buildings.select(null);
+		Buildings.init();
+		Units.init();
+		Labels.init();
+		Resources.clear();
+		Floor.clear();
+		Animals.init();
+		AnimalsStorage.init();
+		MapStorage.loadSavedToResources();
+		Game.spawnDemoHares();
+		Game.spawnDemoWolf();
+		AnimalsStorage.loadSaved();
+		Buildings.loadSaved();
+		Units.loadSaved();
+		Game.lastDrawTime = 0;
+		if (Game.isPaused) {
+			Game.drawAll(0, 0);
 		}
 	}
 
@@ -133,7 +168,12 @@ export class Game {
 
 		///** logics **//
 		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive);
-		Game.mouseLogic(drawsDiffMs); //логика обработки мыши
+		if (TabSync.isActive || MapEditor.isActive) {
+			Game.mouseLogic(drawsDiffMs); //логика обработки мыши
+		}
+		else {
+			Game.resetMouseClicks(); // спящая вкладка: клики не обрабатываем
+		}
 		Mouse.isLeftUp = false;
 		
 		Labels.logic(drawsDiffMs);
@@ -141,7 +181,8 @@ export class Game {
 		AnimationsSystem.logic();
 
 		// In Map Editor we keep rendering, but avoid applying gameplay logic.
-		if (!MapEditor.isActive) {
+		// Спящая вкладка (игра открыта и в другой) логику не считает — ждёт переключения на себя.
+		if (!MapEditor.isActive && TabSync.isActive) {
 			Resources.logic(drawsDiffMs);
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			AnimalsStorage.logic(drawsDiffMs);

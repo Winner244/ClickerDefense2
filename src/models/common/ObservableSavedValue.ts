@@ -12,6 +12,21 @@ export class ObservableSavedValue<T> {
         if (this.value === undefined){
             this.value = initialValue;
         }
+
+        //значение изменили в другой вкладке — сообщаем подписчикам (например, счётчики ресурсов)
+        window.addEventListener('storage', (event: StorageEvent) => {
+            if (event.storageArea !== window.localStorage || event.key !== this.key) {
+                return;
+            }
+            const value = this.value;
+            for (const listener of this.listeners) {
+                listener(value);
+            }
+        });
+    }
+
+    private get key(): string {
+        return 'observableSavedValue_' + this._name;
     }
 
     get value(): T {

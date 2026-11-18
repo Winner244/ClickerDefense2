@@ -27,6 +27,7 @@ import AxeImage from '../../assets/img/cursors/axe1.png';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';
 import takeSound from '../../assets/sounds/take.mp3';
+import swordAttackSound from '../../assets/sounds/sword_attack.mp3';
 
 type Carry = { kind: 'wood' | 'food'; amount: number; icon: HTMLImageElement; count: number };
 
@@ -164,6 +165,7 @@ export class Villager {
             images.wood.src = WoodImage;
             AudioSystem.load(Axe1Sound);
             AudioSystem.load(takeSound);
+            AudioSystem.load(swordAttackSound);
         }
     }
 
@@ -847,7 +849,7 @@ export class Villager {
             else {
                 Gamer.addFood(carry.amount);
             }
-            AudioSystem.play(this.footX, takeSound, 100, 1, true);
+            AudioSystem.playAt(this.footX, this.footY, takeSound, 100, 1, true);
             Labels.createResourceLabel(this.footX, this.y + this.height * 0.2, 200, 50, 0, 50, 0, 0, `+ ${carry.amount}`, carry.icon);
         }
         this._carry = null;
@@ -940,7 +942,7 @@ export class Villager {
                 if (this._actionMs >= Villager.SWING_MS) {
                     this._actionMs = 0;
                     task.hits++;
-                    AudioSystem.play(this.footX, Axe1Sound, 100, 1, true);
+                    AudioSystem.playAt(this.footX, this.footY, Axe1Sound, 100, 1, true);
                     if (task.hits >= Villager.CHOP_HITS) {
                         task.hits = 0;
                         const wood = tree.spawnWood(tree.trunkBaseX, tree.y + tree.height * 0.6);
@@ -1119,7 +1121,7 @@ export class Villager {
                 this._actionMs += drawsDiffMs;
                 if (this._actionMs >= Villager.SWING_MS) {
                     this._actionMs = 0;
-                    AudioSystem.play(this.footX, Axe1Sound, 100, 1, true);
+                    AudioSystem.playAt(this.footX, this.footY, swordAttackSound, 100, 1, true);
                     animal.onMeleeHit(1, animal.centerX, animal.centerY, this);
                 }
                 break;

@@ -156,7 +156,7 @@ export class Tree extends ResourceMined{
 
 
     onClicked(damage: number, mouseX: number, mouseY: number): void{
-		AudioSystem.play(mouseX, Axe1Sound, 100, 1, true);
+		AudioSystem.playAt(mouseX, mouseY, Axe1Sound, 100, 1, true);
 
         const required = Math.max(1, Math.floor(Gamer.wooodClicksRequired));
         this.woodClicksProgress = Math.min(required, this.woodClicksProgress + 1);

@@ -127,7 +127,7 @@ export class Bush extends ResourceMined {
 
 		if (this.foodClicksProgress >= required) {
 			this.foodClicksProgress = 0;
-			AudioSystem.play(mouseX, takeSound, 100, 1, true);
+			AudioSystem.playAt(mouseX, mouseY, takeSound, 100, 1, true);
 
 			const amount = Math.max(1, Math.floor(damage));
 			Gamer.addFood(amount);

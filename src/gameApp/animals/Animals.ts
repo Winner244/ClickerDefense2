@@ -13,6 +13,7 @@ import { Villager } from '../units/Villager';
 import { Wolf } from './Wolf';
 
 import takeSound from '../../assets/sounds/take.mp3';
+import swordAttackSound from '../../assets/sounds/sword_attack.mp3';
 
 
 
@@ -25,6 +26,7 @@ export class Animals{
 	static init(){
 		Animals.all = [];
 		AudioSystem.load(takeSound);
+		AudioSystem.load(swordAttackSound);
 		Arrows.findAnimalAt = Animals.getAt; //стрелы попадают в животных по непрозрачным пикселям
 	}
 
@@ -74,6 +76,7 @@ export class Animals{
 			Cursor.setCustomCursor(Cursor.sword);
 			if(isClick){
 				Cursor.rotateCustomCursor(Cursor.sword, -40, 260);
+				AudioSystem.playAt(mouseX, mouseY, swordAttackSound, 100, 1, true);
 				animal.onMeleeHit(1, mouseX, mouseY, null);
 			}
 			return true;
@@ -94,7 +97,7 @@ export class Animals{
 	/** Туша разделана: мясо в ресурсы, надпись "+N", животное убирается */
 	static harvest(animal: Animal, labelX: number, labelY: number): void{
 		Gamer.addFood(animal.meatAmount);
-		AudioSystem.play(labelX, takeSound, 100, 1, true);
+		AudioSystem.playAt(labelX, labelY, takeSound, 100, 1, true);
 		Labels.createResourceLabel(labelX, labelY, 200, 50, 0, 50, 0, 0, `+ ${animal.meatAmount}`, Cursor.meat);
 		Animals.kill(animal);
 	}
