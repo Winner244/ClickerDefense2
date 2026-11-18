@@ -12,19 +12,21 @@ import { Grass } from '../floor/Grass';
 import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
 import { Deer } from '../animals/Deer';
+import { Hare } from '../animals/Hare';
 
 
 export type PaletteSelection =
     | { type: 'tree'; variant: number }
     | { type: 'fruit_tree' }
     | { type: 'grass'; variant: number }
-    | { type: 'deer' };
+    | { type: 'deer' }
+    | { type: 'hare' };
 
 export type MapEditorUiState = {
     palette: PaletteSelection | null;
     selectedResourceId: string | null;
     hoveredResourceId: string | null;
-    selectedKind: 'tree' | 'fruit_tree' | 'grass' | 'deer' | null;
+    selectedKind: 'tree' | 'fruit_tree' | 'grass' | 'deer' | 'hare' | null;
     deerRadius: number | null;
 };
 
@@ -38,11 +40,18 @@ export class MapEditor {
     private static hoveredResourceId: string | null = null;
     private static selectedResourceId: string | null = null;
     private static draggingResourceId: string | null = null;
+
+    /** Сейчас перетаскивается объект карты (камеру в это время не двигаем) */
+    static get isDraggingObject(): boolean {
+        return MapEditor.isActive && MapEditor.draggingResourceId !== null;
+    }
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
 
     private static deerRadius: number = Deer.DEFAULT_RADIUS;
     private static deerGhostImage: HTMLImageElement | null = null;
+    private static hareRadius: number = Hare.DEFAULT_RADIUS;
+    private static hareGhostImage: HTMLImageElement | null = null;
 
     private static listeners: Array<(state: MapEditorUiState) => void> = [];
 
@@ -61,8 +70,10 @@ export class MapEditor {
 
     private static getUiState(): MapEditorUiState {
         const selectedObject = this.getObjectById(this.selectedResourceId);
-        const selectedKind: 'tree' | 'fruit_tree' | 'grass' | 'deer' | null =
-            selectedObject instanceof Deer
+        const selectedKind: 'tree' | 'fruit_tree' | 'grass' | 'deer' | 'hare' | null =
+            selectedObject instanceof Hare
+                ? 'hare'
+                : selectedObject instanceof Deer
                 ? 'deer'
                 : selectedObject instanceof Grass
                     ? 'grass'
@@ -73,11 +84,13 @@ export class MapEditor {
                         : null;
 
         const deerRadius: number | null =
-            selectedObject instanceof Deer
+            selectedObject instanceof Deer || selectedObject instanceof Hare
                 ? selectedObject.radius
                 : this.palette?.type === 'deer'
                     ? this.deerRadius
-                    : null;
+                    : this.palette?.type === 'hare'
+                        ? this.hareRadius
+                        : null;
 
         return {
             palette: this.palette,
@@ -120,11 +133,17 @@ export class MapEditor {
         MapEditor.notify();
     }
 
+    /** Радиус спавна для выбранного/создаваемого животного (олень или заяц) */
     static setDeerRadius(radius: number): void {
-        MapEditor.deerRadius = radius;
-
         const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
-        if (selected instanceof Deer) {
+        if (selected instanceof Hare || MapEditor.palette?.type === 'hare') {
+            MapEditor.hareRadius = radius;
+        }
+        else {
+            MapEditor.deerRadius = radius;
+        }
+
+        if (selected instanceof Deer || selected instanceof Hare) {
             selected.radius = radius;
             MapEditor.saveTempMap();
         }
@@ -198,7 +217,7 @@ export class MapEditor {
                 dragged.x = worldX - MapEditor.dragOffset.x;
                 dragged.y = worldY - MapEditor.dragOffset.y;
 
-				if (!(dragged instanceof Grass) && !(dragged instanceof Deer)) {
+				if (!(dragged instanceof Grass) && !(dragged instanceof Deer) && !(dragged instanceof Hare)) {
 					Resources.resortMined();
 				}
             }
@@ -246,7 +265,7 @@ export class MapEditor {
             return;
         }
 
-        if (MapEditor.selectedResourceId && resource instanceof Deer) {
+        if (MapEditor.selectedResourceId && (resource instanceof Deer || resource instanceof Hare)) {
             MapEditor.drawRadiusCircle(resource.centerX, resource.centerY, resource.radius);
         }
 
@@ -329,6 +348,25 @@ export class MapEditor {
 				bg.drawImage(image, x, y, width, height);
 				bg.restore();
 				Camera.endWorldFor(bg);
+                return;
+            }
+
+            case 'hare': {
+                if (!MapEditor.hareGhostImage) {
+                    MapEditor.hareGhostImage = new Image();
+                    MapEditor.hareGhostImage.src = Hare.EDITOR_IMAGE_URL;
+                }
+                const image = MapEditor.hareGhostImage;
+                if (!image.complete || !image.width) {
+                    return;
+                }
+                const width = Hare.DISPLAY_WIDTH_PX;
+                const height = width / image.width * image.height;
+                MapEditor.drawRadiusCircle(worldX, worldY, MapEditor.hareRadius);
+                Draw.ctx.save();
+                Draw.ctx.globalAlpha = 0.9;
+                Draw.ctx.drawImage(image, worldX - width / 2, worldY - height / 2, width, height);
+                Draw.ctx.restore();
                 return;
             }
 
@@ -456,7 +494,7 @@ export class MapEditor {
         if (obj instanceof Grass) {
             Floor.removeGrass(obj.id);
         }
-        else if (obj instanceof Deer) {
+        else if (obj instanceof Deer || obj instanceof Hare) {
             Animals.removeById(obj.id);
         }
         else {
@@ -500,6 +538,15 @@ export class MapEditor {
                 newGrass.x = worldX - newGrass.width / 2;
                 newGrass.y = worldY - newGrass.height / 2;
                 break;
+
+            case 'hare': {
+                Hare.init();
+                const hare = new Hare(worldX, worldY, MapEditor.hareRadius);
+                hare.x = worldX - hare.width / 2;
+                hare.y = worldY - hare.height / 2;
+                newAnimal = hare;
+                break;
+            }
 
             case 'deer': {
                 Deer.init();

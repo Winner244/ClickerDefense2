@@ -16,7 +16,9 @@ import {MapEditor} from './MapEditor';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
 import { Animals } from '../animals/Animals';
+import { Hare } from '../animals/Hare';
 import { Floor } from '../floor/Floor';
+import { Buildings } from '../buildings/Buildings';
 
 
 
@@ -50,9 +52,11 @@ export class Game {
 		Mouse.init();
 		Gamer.init();
 		Labels.init();
+		Buildings.init();
 
 		if(isLoadResources){
 			MapStorage.loadSavedToResources();
+			Game.spawnDemoHares();
 			Menu.loadSelectSound();
 			
 			this._primaryImages = [];
@@ -68,6 +72,18 @@ export class Game {
 	}
 
 	/** основной цикл игры */
+	/** Временно: подселяем зайцев, если на карте их нет — чтобы посмотреть анимации */
+	private static spawnDemoHares(): void {
+		if (Animals.all.some(a => a instanceof Hare)) {
+			return;
+		}
+		Hare.init();
+		const anchor = Animals.all[0] ?? Resources.allMined[0];
+		const baseX = anchor ? anchor.x + 150 : 500;
+		const baseY = anchor ? anchor.y + 100 : 350;
+		[[0, 0], [160, -60], [-120, 90], [80, 150]].forEach(([dx, dy]) => Animals.add(new Hare(baseX + dx, baseY + dy)));
+	}
+
 	private static go(millisecondsFromStart: number) : void{
 		if(Game.isPaused){
 			this._animationId = 0;
@@ -90,7 +106,7 @@ export class Game {
 		}
 
 		///** logics **//
-		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic);
+		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, MapEditor.isActive);
 		Game.mouseLogic(drawsDiffMs); //логика обработки мыши
 		
 		Labels.logic(drawsDiffMs);
@@ -135,6 +151,13 @@ export class Game {
 			return;
 		}
 
+		if(Buildings.handleMouse(worldX, worldY, Mouse.isClick, Mouse.isRightClick)){
+			Cursor.setCursor(Cursor.default);
+			Mouse.isClick = false;
+			Mouse.isRightClick = false;
+			return;
+		}
+
         let isCursorChanged = false;
 
 		if(!isCursorChanged){
@@ -146,6 +169,7 @@ export class Game {
 		}
 
 		Mouse.isClick = false;
+		Mouse.isRightClick = false;
 	}
 
 	private static onKeyDown(event: KeyboardEvent) : void{
@@ -166,6 +190,12 @@ export class Game {
 					Keypad.isEnter = false;
 					return;
 			}
+		}
+
+		if(Buildings.isPlacing && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
+			Buildings.cancelPlacing();
+			Keypad.isEnter = false;
+			return;
 		}
 
 		switch(true){
@@ -198,12 +228,14 @@ export class Game {
 		const worldObjects = [
 			...Resources.allMined,
 			...Animals.all,
+			...Buildings.all,
 		];
 		worldObjects
 			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
 			.forEach(obj => obj.draw(drawsDiffMs));
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		AnimationsSystem.draw(drawsDiffMs);
+		Buildings.drawPlacement();
 		Labels.draw();
 		MapEditor.draw();
 		Camera.endWorld();

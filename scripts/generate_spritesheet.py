@@ -19,7 +19,7 @@ from pathlib import Path
 import generate_image as gi
 
 SHEET_PROMPT = ("character sprite sheet, {n} frames of {anim} animation in a single horizontal row, "
-                "same character in every frame, side view, evenly spaced, same size, consistent design")
+                "same character in every frame, {view}, evenly spaced, same size, consistent design")
 SHEET_NEGATIVE = "different characters, overlapping figures, multiple rows, grid, text, numbers, frame borders"
 
 
@@ -30,6 +30,7 @@ def main():
     p.add_argument("-H", "--height", type=int, default=512,
                    help="высота генерации = размер кадра, кратно 8 (по умолчанию 512)")
     p.add_argument("--anim", default="walk cycle", help="вид анимации для промта (по умолчанию walk cycle)")
+    p.add_argument("--view", default="side view", help="ракурс для промта (по умолчанию side view)")
     p.add_argument("--frame-size", type=int,
                    help="уменьшить результат до кадров этого размера, например 128 -> ширина frames*128")
     p.add_argument("-N", "--negative", default=gi.DEFAULT_NEGATIVE, help="негативный промт, заменяет стандартный")
@@ -62,7 +63,7 @@ def main():
         if not a.prompt:
             sys.exit("Пустой промт.")
     a.host = a.host.rstrip("/")
-    a.prompt = f"{SHEET_PROMPT.format(n=a.frames, anim=a.anim)}, {a.prompt}"
+    a.prompt = f"{SHEET_PROMPT.format(n=a.frames, anim=a.anim, view=a.view)}, {a.prompt}"
     a.negative = f"{a.negative}, {SHEET_NEGATIVE}"
     if a.clean or a.transparent:
         a.prompt = f"{a.prompt}, {gi.CLEAN_PROMPT}"

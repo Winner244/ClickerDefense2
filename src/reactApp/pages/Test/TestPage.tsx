@@ -12,6 +12,7 @@ import {Animals} from '../../../gameApp/animals/Animals';
 import {Menu} from '../../components/Menu/Menu';
 import {Game} from '../../../gameApp/gameSystems/Game';
 import {Deer} from '../../../gameApp/animals/Deer';
+import {Hare} from '../../../gameApp/animals/Hare';
 import { Tree } from '../../../gameApp/resources/mined/Tree';
 import { Wood } from '../../../gameApp/resources/collected/Wood';
 
@@ -62,6 +63,24 @@ class TestPage extends React.Component {
                 Resources.AddResource(new Tree(1400, 50, 6));
 
                 Animals.add(new Deer(750, 350));
+
+                Menu.hide();
+                Game.continue();
+            }
+        },
+
+        {
+            key: 'Hare',
+            code: () => {
+                Hare.init();
+
+                Resources.AddResource(new Tree(0, 50, 0));
+                Resources.AddResource(new Tree(700, 450, 3));
+                Resources.AddResource(new Tree(1200, 350, 5));
+
+                Animals.add(new Hare(500, 300));
+                Animals.add(new Hare(800, 250));
+                Animals.add(new Hare(650, 500));
 
                 Menu.hide();
                 Game.continue();

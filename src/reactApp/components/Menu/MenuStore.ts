@@ -23,7 +23,7 @@ export const actionCreators = {
 };
 
 const defaultMenuState: MenuState = {
-    isOpen: true,
+    isOpen: false, // при запуске игры меню не показываем
 };
 
 // REDUCER 

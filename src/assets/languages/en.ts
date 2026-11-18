@@ -17,12 +17,21 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Help: {
             HeaderLabel: 'Help',
             TextEscMenu: 'ESC - opens menu',
-            TextMoveCamera: 'WASD, arrows, hold right mouse button - move camera',
+            TextMoveCamera: 'WASD, arrows, hold left mouse button - move camera',
             TextInteract: 'Left mouse click - interact with objects on map'
         }
     },
     TopHeader: {
         MenuButtonLabel: 'Menu'
+    },
+    ActionsPanel: {
+        BuildButtonLabel: 'Building',
+        ScienceButtonLabel: 'Science',
+        BuildMenuTitle: 'Buildings',
+        PlacingHint: 'LMB — place, RMB / Esc — cancel',
+        Buildings: {
+            shalash: 'Hut'
+        }
     },
     EditMap: {
         HeaderLabel: 'Map editor',
@@ -36,6 +45,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
 
         SectionAnimalsLabel: 'Animals',
         SectionAnimalsDeerLabel: 'Deer',
+        SectionAnimalsHareLabel: 'Hare',
 
         AnimalCreatingRadiusLabel: 'Creating radius',
 

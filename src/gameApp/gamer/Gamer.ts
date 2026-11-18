@@ -5,6 +5,7 @@ export class Gamer{
 	static cursorDamage: number = 1; //урон кликом
 	static woodCount = new ObservableSavedValue<number>('gamer_woodCount', 0); //количество собранного дерева
 	static foodCount = new ObservableSavedValue<number>('gamer_foodCount', 0); //количество собранной еды
+	static populationCount = new ObservableSavedValue<number>('gamer_populationCount', 0); //население (количество жителей)
 
     static wooodClicksRequired: number = 5; //количество кликов по дереву для получения древесины
     static fruiteClicksRequired: number = 5; //количество кликов по фруктовому дереву для получения еды

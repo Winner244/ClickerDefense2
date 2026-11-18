@@ -11,8 +11,10 @@ import * as SettingsStore from '../../store/SettingsStore';
 import s from './GameDisplay.module.scss';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
-import foodImg from '../../../assets/img/food.png';
+import foodImg from '../../../assets/img/resources/food/meat.png';
+import populationImg from '../../../assets/img/population/villager.png';
 import { Menu } from '../Menu/Menu';
+import ActionsPanel from '../ActionsPanel/ActionsPanel';
 
 type OwnProps = {
     hideTopHeader?: boolean;
@@ -23,6 +25,7 @@ type Props = SettingsStore.SettingsState & OwnProps;
 type State = {
     woodCount: number;
     foodCount: number;
+    populationCount: number;
 };
 
 class GameDisplay extends React.Component<Props, State> {
@@ -32,6 +35,7 @@ class GameDisplay extends React.Component<Props, State> {
     private canvasStack: React.RefObject<HTMLDivElement>;
     private unsubscribeWoodCount?: () => void;
     private unsubscribeFoodCount?: () => void;
+    private unsubscribePopulationCount?: () => void;
     private boundOnResize?: () => void;
 
     constructor(props: any) {
@@ -44,6 +48,7 @@ class GameDisplay extends React.Component<Props, State> {
         this.state = {
             woodCount: Gamer.woodCount.value,
             foodCount: Gamer.foodCount.value,
+            populationCount: Gamer.populationCount.value,
         };
     }
 
@@ -64,6 +69,10 @@ class GameDisplay extends React.Component<Props, State> {
             this.setState({ foodCount });
         });
 
+        this.unsubscribePopulationCount = Gamer.populationCount.subscribe((populationCount) => {
+            this.setState({ populationCount });
+        });
+
         this.applyCanvasSize();
         this.boundOnResize = () => this.applyCanvasSize();
         window.addEventListener('resize', this.boundOnResize, { passive: true });
@@ -72,17 +81,16 @@ class GameDisplay extends React.Component<Props, State> {
             this.canvas.current || new HTMLCanvasElement(),
             this.backgroundCanvas.current,
         );
+        // Игра стартует сразу, без меню
+        Game.continue();
 
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                Game.pause();
-            }
-        });
+        // Меню открывается только вручную (кнопка «Меню»), при уходе со вкладки не открываем.
     }
 
     componentWillUnmount() {
         this.unsubscribeWoodCount?.();
         this.unsubscribeFoodCount?.();
+        this.unsubscribePopulationCount?.();
 
         if (this.boundOnResize) {
             window.removeEventListener('resize', this.boundOnResize);
@@ -97,10 +105,8 @@ class GameDisplay extends React.Component<Props, State> {
             return;
         }
 
-        // Fill the viewport height; if the top header is visible, subtract its height.
-        const headerEl = this.props.hideTopHeader ? null : document.getElementById('topHeader');
-        const headerHeight = headerEl?.offsetHeight ?? 0;
-        const cssHeight = Math.max(1, window.innerHeight - headerHeight);
+        // Fill the whole viewport: the top header is a semi-transparent overlay above the canvas.
+        const cssHeight = Math.max(1, window.innerHeight);
 
         if (stack) {
             stack.style.height = `${cssHeight}px`;
@@ -146,16 +152,27 @@ class GameDisplay extends React.Component<Props, State> {
         }
     }
 
+    private renderResource(img: string, alt: string, value: number) {
+        return (
+            <div className={s.gameDisplay__resource} title={alt}>
+                <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={img} alt={alt} />
+                <span className={s.gameDisplay__resourceValue}>{value}</span>
+            </div>
+        );
+    }
+
     render() {
         return <>
             {this.props.hideTopHeader ? null : (
                 <div id='topHeader' className={s.gameDisplay__header}>
-                    <div className={s.gameDisplay__resources}>
-                        <span className={s.gameDisplay__resourceValue}>{this.state.woodCount}</span>
-                        <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={woodImg} alt="Wood" />
-
-                        <span className={s.gameDisplay__resourceValue}>{this.state.foodCount}</span>
-                        <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={foodImg} alt="Food" />
+                    <div className={clsx(s.gameDisplay__resources, 'noselect')}>
+                        <div className={s.gameDisplay__group}>
+                            {this.renderResource(populationImg, 'Population', this.state.populationCount)}
+                        </div>
+                        <div className={s.gameDisplay__group}>
+                            {this.renderResource(woodImg, 'Wood', this.state.woodCount)}
+                            {this.renderResource(foodImg, 'Food', this.state.foodCount)}
+                        </div>
                     </div>
 
                     <button 
@@ -166,6 +183,7 @@ class GameDisplay extends React.Component<Props, State> {
                     </button>
                 </div>
             )}
+            {this.props.hideTopHeader ? null : <ActionsPanel />}
             <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
                 <canvas className={s.gameDisplay__backgroundCanvas} ref={this.backgroundCanvas}></canvas>
                 <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>

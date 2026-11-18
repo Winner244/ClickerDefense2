@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import { connect } from 'react-redux';
 
 import { MapEditor, PaletteSelection, MapEditorUiState } from '../../../gameApp/gameSystems/MapEditor';
@@ -9,6 +9,7 @@ import { Tree } from '../../../gameApp/resources/mined/Tree';
 import { FruitTree } from '../../../gameApp/resources/mined/FruitTree';
 import { Grass } from '../../../gameApp/floor/Grass';
 import { Deer } from '../../../gameApp/animals/Deer';
+import { Hare } from '../../../gameApp/animals/Hare';
 
 import { ApplicationState } from '../../store';
 import * as SettingsStore from '../../store/SettingsStore';
@@ -53,6 +54,7 @@ export class EditMapPage extends React.Component<Props, State> {
         FruitTree.init();
         Grass.init();
         Deer.init();
+        Hare.init();
         MapStorage.loadWorkingToResources();
         MapStorage.persistTempFromResources();
         MapEditor.enter();
@@ -100,6 +102,11 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setPalette(nextPalette);
     }
 
+    onSelectHare(): void {
+        const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'hare' ? null : { type: 'hare' };
+        MapEditor.setPalette(nextPalette);
+    }
+
     onSelectFruitTree(): void {
         const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'fruit_tree' ? null : { type: 'fruit_tree' };
         MapEditor.setPalette(nextPalette);
@@ -135,6 +142,8 @@ export class EditMapPage extends React.Component<Props, State> {
         const lang = this.props.language.EditMap;
         const isDeerPaletteSelected = this.state.ui.palette?.type === 'deer';
         const isDeerSelected = this.state.ui.selectedKind === 'deer';
+        const isHarePaletteSelected = this.state.ui.palette?.type === 'hare';
+        const isHareSelected = this.state.ui.selectedKind === 'hare';
         const deerRadius = this.state.ui.deerRadius;
 
         return <div className='edit-map'>
@@ -213,9 +222,17 @@ export class EditMapPage extends React.Component<Props, State> {
                                     <img src={Deer.EDITOR_IMAGE_URL} alt={lang.SectionAnimalsDeerLabel} />
                                     <span className='edit-map__itemLabel'>{lang.SectionAnimalsDeerLabel}</span>
                                 </button>
+                                <button
+                                    className={'edit-map__itemButton' + (isHarePaletteSelected ? ' edit-map__itemButton--selected' : '')}
+                                    onClick={() => this.onSelectHare()}
+                                    aria-pressed={isHarePaletteSelected}
+                                >
+                                    <img src={Hare.EDITOR_IMAGE_URL} alt={lang.SectionAnimalsHareLabel} />
+                                    <span className='edit-map__itemLabel'>{lang.SectionAnimalsHareLabel}</span>
+                                </button>
                             </div>
 
-                            {(isDeerPaletteSelected || isDeerSelected) && deerRadius != null ? (
+                            {(isDeerPaletteSelected || isDeerSelected || isHarePaletteSelected || isHareSelected) && deerRadius != null ? (
                                 <div className='edit-map__slider'>
                                     <div className='edit-map__sliderLabel'>
                                         {lang.AnimalCreatingRadiusLabel}: <b>{deerRadius}</b>

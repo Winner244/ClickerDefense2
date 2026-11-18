@@ -17,12 +17,21 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         Help: {
             HeaderLabel: 'Помощь',
             TextEscMenu: 'ESC - открывает меню',
-            TextMoveCamera: 'AWSD, стрелочки, зажатая правая кнопка мыши - для перемещения по карте',
+            TextMoveCamera: 'AWSD, стрелочки, зажатая левая кнопка мыши - для перемещения по карте',
             TextInteract: 'Клик левой кнопкой мыши - для взаимодействия с объектами на карте'
         }
     },
     TopHeader: {
         MenuButtonLabel: 'Меню'
+    },
+    ActionsPanel: {
+        BuildButtonLabel: 'Строительство',
+        ScienceButtonLabel: 'Наука',
+        BuildMenuTitle: 'Строения',
+        PlacingHint: 'ЛКМ — поставить, ПКМ / Esc — отмена',
+        Buildings: {
+            shalash: 'Шалаш'
+        }
     },
     EditMap: {
         HeaderLabel: 'Редактор карты',
@@ -36,6 +45,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
 
         SectionAnimalsLabel: 'Животные',
         SectionAnimalsDeerLabel: 'Олень',
+        SectionAnimalsHareLabel: 'Заяц',
 
         AnimalCreatingRadiusLabel: 'Радиус спавна',
 

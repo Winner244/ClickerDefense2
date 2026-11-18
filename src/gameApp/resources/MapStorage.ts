@@ -5,8 +5,9 @@ import { Floor } from '../floor/Floor';
 import { Grass } from '../floor/Grass';
 import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
+import { Hare } from '../animals/Hare';
 
-export type MapResourceType = 'tree' | 'fruit_tree' | 'grass' | 'deer';
+export type MapResourceType = 'tree' | 'fruit_tree' | 'grass' | 'deer' | 'hare';
 
 export interface MapResourceDto {
     type: MapResourceType;
@@ -102,6 +103,9 @@ export class MapStorage {
         });
 
         Animals.all.forEach(animal => {
+            if (animal instanceof Hare) {
+                map.push({ type: 'hare', x: animal.x, y: animal.y, radius: animal.radius });
+            }
             if (animal instanceof Deer) {
                 map.push({
                     type: 'deer',
@@ -156,6 +160,11 @@ export class MapStorage {
                 Deer.init();
                 Animals.add(new Deer(item.x, item.y, item.radius ?? Deer.DEFAULT_RADIUS));
                 break;
+
+            case 'hare':
+                Hare.init();
+                Animals.add(new Hare(item.x, item.y, item.radius ?? Hare.DEFAULT_RADIUS));
+                break;
         }
     }
 
@@ -164,7 +173,7 @@ export class MapStorage {
             return null;
         }
 
-		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'grass' && raw.type !== 'deer') {
+		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'grass' && raw.type !== 'deer' && raw.type !== 'hare') {
             return null;
         }
 

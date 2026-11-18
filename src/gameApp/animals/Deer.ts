@@ -3,6 +3,7 @@ import { Animal } from "./Animal";
 import { Helper } from "../helpers/Helper";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
+import { Buildings } from "../buildings/Buildings";
 
 import ImageInitial1 from '../../assets/img/animals/deer/initial1.png';
 import ImageWalking from '../../assets/img/animals/deer/walking/walking.png';
@@ -170,6 +171,10 @@ export class Deer extends Animal {
     }
 
     private isBlockedByMinedResource(targetX: number, targetY: number, resourcesMined: ResourceMined[]): boolean {
+        // строения непроходимы: проверяем по копытам (низ спрайта)
+        if (Buildings.isPointBlocked(targetX, targetY + this.height * 0.35)) {
+            return true;
+        }
         return resourcesMined.some(resource => {
             const blockedWidth = resource.width / 2;
             const blockedHeight = resource.height / 5;

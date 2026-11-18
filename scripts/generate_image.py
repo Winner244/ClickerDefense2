@@ -108,8 +108,36 @@ def resize_png(data, size):
     return buf.getvalue()
 
 
+def upload_image(host, path):
+    """Загружает картинку в ComfyUI (input), возвращает имя для LoadImage."""
+    boundary = "----cdboundary" + str(random.randint(0, 10**9))
+    data = Path(path).read_bytes()
+    crlf = chr(13) + chr(10)
+    head = (f"--{boundary}{crlf}Content-Disposition: form-data; name=\"image\"; filename=\"{Path(path).name}\"{crlf}"
+            f"Content-Type: image/png{crlf}{crlf}").encode()
+    tail = (f"{crlf}--{boundary}{crlf}Content-Disposition: form-data; name=\"overwrite\"{crlf}{crlf}true{crlf}"
+            f"--{boundary}--{crlf}").encode()
+    body = head + data + tail
+    req = urllib.request.Request(f"{host}/upload/image", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())["name"]
+
+
+def add_img2img(wf, image_name, denoise):
+    """Заменяет пустой латент на закодированную картинку (img2img)."""
+    wf["i1"] = {"class_type": "LoadImage", "inputs": {"image": image_name}}
+    wf["i2"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["i1", 0], "vae": ["1", 2]}}
+    wf["5"]["inputs"]["latent_image"] = ["i2", 0]
+    wf["5"]["inputs"]["denoise"] = denoise
+    del wf["4"]
+    return wf
+
+
 def generate_one(a, seed, out_dir, stem):
     wf = build_workflow(a, seed)
+    if getattr(a, "init", None):
+        add_img2img(wf, upload_image(a.host, a.init), a.denoise)
     if a.transparent:
         add_bg_removal(wf)
     resp = http_json(f"{a.host}/prompt", {"prompt": wf})
@@ -155,6 +183,8 @@ def main():
                    help="промт без фона и тени (белый фон), фон НЕ вырезается")
     p.add_argument("-t", "--transparent", action="store_true",
                    help="вырезать фон BiRefNet -> прозрачный PNG (включает --clean)")
+    p.add_argument("--init", type=Path, help="img2img: исходная картинка (размер генерации берётся из неё)")
+    p.add_argument("--denoise", type=float, default=0.6, help="img2img: сила перерисовки 0..1 (по умолчанию 0.6)")
     p.add_argument("--steps", type=int, default=6, help="для Lightning 4-8")
     p.add_argument("--cfg", type=float, default=2.0, help="для Lightning 1.5-2.5")
     p.add_argument("--sampler", default="dpmpp_sde")

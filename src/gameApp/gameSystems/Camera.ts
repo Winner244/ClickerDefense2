@@ -13,6 +13,11 @@ export class Camera {
     private static _keysDown: Set<string> = new Set<string>();
     private static _lastPanMouseX: number | null = null;
     private static _lastPanMouseY: number | null = null;
+    private static _panStartMouseX: number | null = null;
+    private static _panStartMouseY: number | null = null;
+    private static _isPanning: boolean = false;
+    /** Сдвиг курсора (px canvas), после которого зажатая кнопка начинает двигать карту */
+    private static readonly PAN_THRESHOLD: number = 5;
     private static _isPaused: boolean = true;
     private static _isBlockMouseLogic: boolean = false;
     private static _boundOnKeyDown: (e: KeyboardEvent) => void;
@@ -63,12 +68,24 @@ export class Camera {
         Camera._isBlockMouseLogic = isBlockMouseLogic;
         if (Camera._isPaused) {
             Camera._keysDown.clear();
-            Camera._lastPanMouseX = null;
-            Camera._lastPanMouseY = null;
+            Camera.resetPan();
         }
     }
 
-    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean): void {
+    /** Карта сейчас перетаскивается зажатой ЛКМ */
+    static get isPanning(): boolean {
+        return Camera._isPanning;
+    }
+
+    private static resetPan(): void {
+        Camera._lastPanMouseX = null;
+        Camera._lastPanMouseY = null;
+        Camera._panStartMouseX = null;
+        Camera._panStartMouseY = null;
+        Camera._isPanning = false;
+    }
+
+    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowRightPan: boolean = false): void {
         Camera.setInputState(isPaused, isBlockMouseLogic);
 
         if (Camera._isPaused) {
@@ -93,23 +110,36 @@ export class Camera {
             Camera.move(0, worldStep);
         }
 
-        // Right-mouse drag pans the world (grab + move)
+        // Left-mouse drag pans the world (grab + move); right-mouse drag too, if allowed (map editor).
+        // Панорамирование начинается только после сдвига на PAN_THRESHOLD, чтобы обычный клик не дёргал карту.
         const mx = Mouse.canvasX;
         const my = Mouse.canvasY;
-        const isInCanvas = mx >= 0 && my >= 0 && mx <= Draw.canvas.width && my <= Draw.canvas.height;
+        const isLeftPan = !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
+        const isRightPan = isAllowRightPan && Mouse.isRightDown && Mouse.isRightDownOnCanvas;
 
-        if (!Camera._isBlockMouseLogic && Mouse.isRightDown && isInCanvas) {
-            if (Camera._lastPanMouseX !== null && Camera._lastPanMouseY !== null) {
+        if (!Camera._isBlockMouseLogic && (isLeftPan || isRightPan)) {
+            if (Camera._panStartMouseX === null || Camera._panStartMouseY === null) {
+                Camera._panStartMouseX = mx;
+                Camera._panStartMouseY = my;
+            }
+
+            if (!Camera._isPanning
+                && Math.hypot(mx - Camera._panStartMouseX, my - Camera._panStartMouseY) >= Camera.PAN_THRESHOLD) {
+                Camera._isPanning = true;
+                Camera._lastPanMouseX = Camera._panStartMouseX;
+                Camera._lastPanMouseY = Camera._panStartMouseY;
+            }
+
+            if (Camera._isPanning && Camera._lastPanMouseX !== null && Camera._lastPanMouseY !== null) {
                 const dx = mx - Camera._lastPanMouseX;
                 const dy = my - Camera._lastPanMouseY;
                 Camera.move(-dx / Math.max(0.01, Camera.zoom), -dy / Math.max(0.01, Camera.zoom));
+                Camera._lastPanMouseX = mx;
+                Camera._lastPanMouseY = my;
             }
-            Camera._lastPanMouseX = mx;
-            Camera._lastPanMouseY = my;
         }
         else {
-            Camera._lastPanMouseX = null;
-            Camera._lastPanMouseY = null;
+            Camera.resetPan();
         }
     }
 
