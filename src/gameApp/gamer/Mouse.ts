@@ -12,6 +12,8 @@ export class Mouse {
     static isLeftDown: boolean;
     /** Левая кнопка была нажата именно на canvas (а не на UI поверх него) */
     static isLeftDownOnCanvas: boolean;
+    /** ЛКМ отпущена после нажатия на canvas (сбрасывается игровой логикой, как isClick) */
+    static isLeftUp: boolean = false;
     /** Правая кнопка была нажата именно на canvas */
     static isRightDownOnCanvas: boolean;
 
@@ -60,6 +62,7 @@ export class Mouse {
 
     static onMouseUp(event: MouseEvent): void {
         if (event.button == 0) {
+            Mouse.isLeftUp = Mouse.isLeftDownOnCanvas;
             Mouse.isLeftDown = false;
             Mouse.isLeftDownOnCanvas = false;
         }
@@ -84,7 +87,8 @@ export class Mouse {
         // (Left button is bit 1, right button is bit 2 in MouseEvent.buttons.)
         Mouse.isRightDown = (event.buttons & 2) === 2;
         Mouse.isLeftDown = (event.buttons & 1) === 1;
-        if (!Mouse.isLeftDown) {
+        if (!Mouse.isLeftDown && Mouse.isLeftDownOnCanvas) {
+            Mouse.isLeftUp = true; //кнопку отпустили вне окна
             Mouse.isLeftDownOnCanvas = false;
         }
     }

@@ -28,6 +28,8 @@ export class Animal extends AttackedObject {
     animationsCollection: IAnimalAnimations; //коллекция анимаций для разных вариаций оленёнка
     currentState: State | null; //текущее состояние животного
     states: { [key: string]: State } = {}; //все состояния животного
+    readonly spawnX: number; //точка появления (с карты) — для сохранения, чтобы «дом» не уползал
+    readonly spawnY: number;
 
     // ---------- охота ----------
     static readonly HUNT_HITS: number = 5; //попаданий стрелой, чтобы животное упало
@@ -71,6 +73,8 @@ export class Animal extends AttackedObject {
         speed: number,
         imageHandler: ImageHandler) {
         super(x, y, healthMax, name, imageCollection.initialImage, imageHandler, 1, 0);
+        this.spawnX = x;
+        this.spawnY = y;
 
         this.speed = speed; //скорость (пикселей в секунду)
         this.imageCollection = imageCollection;
@@ -91,6 +95,17 @@ export class Animal extends AttackedObject {
 
         if (this._health <= 0) {
             this.isDead = true;
+        }
+    }
+
+    /** Восстановление из сохранения: здоровье без урона/надписей, лежащая туша — сразу на спине */
+    restoreSaved(health: number, isDowned: boolean, butcherClicks: number): void {
+        this._health = Math.min(this.healthMax, Math.max(0, health));
+        if (isDowned || this._health <= 0) {
+            this.fallDown();
+            this._fallMs = 0;
+            this.angle = 180 * (this.isLeft ? -1 : 1);
+            this.butcherClicks = Math.min(Animal.BUTCHER_CLICKS - 1, Math.max(0, butcherClicks));
         }
     }
 

@@ -55,8 +55,6 @@ export class Buildings {
                 Buildings.addBuilding(type, item.col, item.row);
             }
         });
-        // население = сумма жителей всех строений (чинит старые сохранения после смены настроек)
-        Gamer.populationCount.value = Buildings.all.reduce((sum, b) => sum + (BuildingSettings.get(b.type).gives.population ?? 0), 0);
     }
 
     private static save(): void {
@@ -131,7 +129,7 @@ export class Buildings {
         };
     }
 
-    /** Снести строение: возврат части ресурсов, жители уходят */
+    /** Снести строение: возврат части ресурсов, жители остаются бездомными */
     static demolish(building: Building): void {
         const index = Buildings.all.indexOf(building);
         if (index === -1) {
@@ -140,7 +138,6 @@ export class Buildings {
         const refund = Buildings.getRefund(building.type);
         Gamer.addWood(refund.wood ?? 0);
         Gamer.addFood(refund.food ?? 0);
-        Gamer.addPopulation(-(BuildingSettings.get(building.type).gives.population ?? 0));
         Buildings.all.splice(index, 1);
         if (Buildings.selected === building) {
             Buildings.selected = null;
@@ -234,7 +231,6 @@ export class Buildings {
             }
             else if (Buildings.canPlace(footprint) && Gamer.spend(config.cost)) {
                 Buildings.addBuilding(type, col, row);
-                Gamer.addPopulation(config.gives.population ?? 0);
                 Buildings.save();
                 Buildings.cancelPlacing();
             }

@@ -493,6 +493,18 @@ export class Wolf extends Animal {
 
             case 'biting':
                 this._stageMs -= drawsDiffMs;
+                if (prey && !prey.isDowned) {
+                    //бросок: во время укуса волк продолжает нестись за добычей, иначе она успевает убежать
+                    const d = Math.hypot(prey.centerX - this.centerX, prey.centerY - this.centerY);
+                    if (d > this.biteDistance(prey) * 0.5) {
+                        this.speed = Wolf.RUN_SPEED;
+                        this.setTarget(prey.centerX, prey.centerY);
+                        if (!this.move(drawsDiffMs, null)) {
+                            this.sidestep(drawsDiffMs, prey);
+                        }
+                    }
+                    this.isLeft = prey.centerX < this.centerX;
+                }
                 if (!this._isBiteApplied && this._stageMs <= this._animBite.durationMs / 2 && prey) {
                     this._isBiteApplied = true;
                     const dist = Math.hypot(prey.centerX - this.centerX, prey.centerY - this.centerY);

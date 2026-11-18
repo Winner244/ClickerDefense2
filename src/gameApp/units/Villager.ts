@@ -39,8 +39,8 @@ type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
 
 /** Сохранённое состояние жителя (цели — по координатам/индексу, т.к. id объектов меняются после перезагрузки) */
 export type SavedVillager = {
-    homeCol: number;
-    homeRow: number;
+    homeCol: number | null; //null — бездомный (жилище снесено)
+    homeRow: number | null;
     footX: number;
     footY: number;
     health: number;
@@ -75,7 +75,7 @@ export class Villager {
     static readonly WOOD_AMOUNT: number = 1; //сколько дерева в бревне
     static readonly SHOOT_RANGE: number = 380; //дистанция выстрела из лука
     static readonly BUTCHER_MS: number = 3000; //сколько возится с тушей
-    static readonly DROP_REACH: number = 45; //с какого расстояния до основания строения можно сдать груз
+    static readonly DROP_REACH: number = 20; //с какого расстояния до видимой части строения можно сдать груз
     static readonly HEALTH_MAX: number = 10; //здоровье жителя
     static readonly HEALTH_REGEN_PER_SEC: number = 0.2; //восстановление здоровья вне боя
     static readonly HEALTH_REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
@@ -89,7 +89,7 @@ export class Villager {
     private static readonly SHOT_PAUSE_MS: number = 350; //пауза после выстрела
 
     readonly id: string = Helper.generateUid();
-    readonly homeId: string; //строение, к которому привязан житель
+    homeId: string | null; //строение, к которому привязан житель (null — жилище снесено)
 
     /** Точка опоры — центр низа (ноги), координаты мира */
     footX: number;
@@ -119,7 +119,7 @@ export class Villager {
     isDead: boolean = false;
     private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
 
-    constructor(homeId: string, footX: number, footY: number) {
+    constructor(homeId: string | null, footX: number, footY: number) {
         this.homeId = homeId;
         this.footX = footX;
         this.footY = footY;
@@ -157,7 +157,7 @@ export class Villager {
         }
     }
 
-    toSaved(home: { col: number; row: number }): SavedVillager {
+    toSaved(home: { col: number; row: number } | null): SavedVillager {
         const c = this._carry;
         const t = this._task;
         let task: SavedVillager['task'];
@@ -184,8 +184,8 @@ export class Villager {
                 task = { kind: t.kind };
         }
         return {
-            homeCol: home.col,
-            homeRow: home.row,
+            homeCol: home?.col ?? null,
+            homeRow: home?.row ?? null,
             footX: this.footX,
             footY: this.footY,
             health: this.health,
@@ -443,6 +443,20 @@ export class Villager {
         return { left, top: r.y + r.height - r.height / 5, right: left + bw, bottom: r.y + r.height };
     }
 
+    /** Точка, до которой можно дойти: если цель внутри основания дерева — встаём перед ним (ниже основания) */
+    private reachablePoint(x: number, y: number): { x: number; y: number } {
+        for (const r of Resources.allMined) {
+            if (r instanceof Bush) {
+                continue;
+            }
+            const b = Villager.resourceBase(r);
+            if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) {
+                return { x, y: b.bottom + 8 };
+            }
+        }
+        return { x, y };
+    }
+
     private isBlocked(px: number, py: number): boolean {
         if (Buildings.isPointBlocked(px, py)) {
             return true;
@@ -568,8 +582,8 @@ export class Villager {
      * Точка сброса ресурсов: ближайшее строение (потом будет склад).
      * Идём к ближайшей точке вокруг его основания — с любой стороны, без обхода к входу.
      */
-    private getDropTarget(): { x: number; y: number; distance: number } | null {
-        let best: { x: number; y: number; distance: number } | null = null;
+    private getDropTarget(): { x: number; y: number; distance: number; reached: boolean } | null {
+        let best: { x: number; y: number; distance: number; reached: boolean } | null = null;
         Buildings.all.forEach(b => {
             if (b.isMoving) {
                 return;
@@ -579,10 +593,16 @@ export class Villager {
             if (best && distance >= best.distance) {
                 return;
             }
-            const m = Villager.DROP_REACH * 0.6; //отступ от стены, чтобы точка была проходимой
-            const x = Math.min(Math.max(this.footX, f.left - m), f.right + m);
-            const y = Math.min(Math.max(this.footY, f.top - m), f.bottom + m);
-            best = { x, y, distance };
+            // точки сдачи вплотную к шалашу: слева и справа посередине основания, спереди по центру
+            const m = 8; //отступ от основания, чтобы точка была проходимой
+            const cx = (f.left + f.right) / 2;
+            const cy = (f.top + f.bottom) / 2;
+            const spots = [{ x: f.left - m, y: cy }, { x: f.right + m, y: cy }, { x: cx, y: f.bottom + m }];
+            const spot = spots.reduce((a, s) =>
+                Math.hypot(s.x - this.footX, s.y - this.footY) < Math.hypot(a.x - this.footX, a.y - this.footY) ? s : a);
+            // сверху (за строением) не сдаём; иначе — только вплотную к видимой части картинки
+            const reached = this.footY >= f.top && b.distanceToImage(this.footX, this.footY) <= Villager.DROP_REACH;
+            best = { x: spot.x, y: spot.y, distance, reached };
         });
         return best;
     }
@@ -590,7 +610,7 @@ export class Villager {
     /** Донести груз: true — сдан */
     private deliver(drawsDiffMs: number): boolean {
         const target = this.getDropTarget();
-        if (target && target.distance > Villager.DROP_REACH) {
+        if (target && !target.reached) {
             this.moveTo(target.x, target.y, drawsDiffMs, 2);
             return false;
         }
@@ -714,7 +734,8 @@ export class Villager {
                     task.phase = 'go';
                     break;
                 }
-                if (this.moveTo(wood.centerX, wood.y + wood.height, drawsDiffMs, 20)) {
+                const pick = this.reachablePoint(wood.centerX, wood.y + wood.height);
+                if (this.moveTo(pick.x, pick.y, drawsDiffMs, 20)) {
                     Resources.DestroyResource(wood.id);
                     task.wood = null;
                     this._carry = { kind: 'wood', amount: Villager.WOOD_AMOUNT, icon: wood.image, count: 1 };

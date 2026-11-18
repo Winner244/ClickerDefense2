@@ -10,7 +10,7 @@ export const ShalashType: BuildingType = {
     imageUrl: ShalashImage,
     image,
     cellsW: 5,
-    cellsH: 2,
+    cellsH: 5,
     displayWidth: 220,
     cost: { wood: 10 },
     population: 1,

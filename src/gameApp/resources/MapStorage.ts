@@ -8,6 +8,7 @@ import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
 import { Hare } from '../animals/Hare';
 import { Wolf } from '../animals/Wolf';
+import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { ObjectScale } from '../../models/objects/ObjectScale';
 
 export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf';
@@ -66,6 +67,7 @@ export class MapStorage {
     }
 
     static commitTempToSaved(): void {
+        AnimalsStorage.reset(); //карта изменена — звери в игре снова берутся с неё
         const temp = this.loadTemp();
         if (temp.length) {
             this.saveSaved(temp);

@@ -26,7 +26,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         MenuButtonLabel: 'Menu',
         PopulationLabel: 'Population',
         WoodLabel: 'Wood',
-        FoodLabel: 'Food'
+        FoodLabel: 'Food',
+        MapMoveHint: 'Move around the map by holding the right mouse button or with the arrow keys'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Building',

@@ -27,7 +27,7 @@ type ActionKey = 'build' | 'science';
 type State = {
     active: ActionKey | null;
     isPlacing: boolean;
-    selectedUnit: Villager | null;
+    selectedUnits: Villager[];
 };
 
 /** Иконка молотка (строительство) */
@@ -46,7 +46,10 @@ const FlaskIcon = () => (
 );
 
 class ActionsPanel extends React.Component<Props, State> {
-    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnit: Units.selected };
+    /** Сколько портретов выделенных жителей показывать, остальные — числом */
+    private static readonly MAX_PORTRAITS: number = 6;
+
+    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected };
 
     private unsubscribe?: () => void;
 
@@ -60,7 +63,7 @@ class ActionsPanel extends React.Component<Props, State> {
             Gamer.woodCount.subscribe(refresh, false),
             Gamer.foodCount.subscribe(refresh, false),
             BuildingSettings.subscribe(refresh),
-            Units.subscribe(() => this.setState({ selectedUnit: Units.selected })),
+            Units.subscribe(() => this.setState({ selectedUnits: Units.selected })),
         ];
     }
 
@@ -152,12 +155,17 @@ class ActionsPanel extends React.Component<Props, State> {
         );
     }
 
-    /** Выбранный житель: портрет справа от кнопок и крестик для снятия выделения */
-    private renderSelectedUnit(unit: Villager) {
+    /** Выбранные жители: портреты справа от кнопок и крестик для снятия выделения */
+    private renderSelectedUnits(units: Villager[]) {
         const lang = this.props.language.ActionsPanel;
+        const shown = units.slice(0, ActionsPanel.MAX_PORTRAITS);
+        const rest = units.length - shown.length;
         return (
             <div className={s.unitPanel}>
-                <img className={clsx(s.unitPanel__image, 'nodrag')} src={villagerImg} alt={lang.VillagerName} title={lang.VillagerName} />
+                {shown.map((unit, i) => (
+                    <img key={i} className={clsx(s.unitPanel__image, 'nodrag')} src={villagerImg} alt={lang.VillagerName} title={lang.VillagerName} />
+                ))}
+                {rest > 0 && <span className={s.unitPanel__more}>+{rest}</span>}
                 <button
                     className={s.unitPanel__close}
                     title={lang.DeselectUnitLabel}
@@ -176,7 +184,7 @@ class ActionsPanel extends React.Component<Props, State> {
             <div className={clsx(s.actionsPanel, 'noselect')}>
                 {this.renderButton('build', lang.BuildButtonLabel, <HammerIcon />)}
                 {this.renderButton('science', lang.ScienceButtonLabel, <FlaskIcon />)}
-                {this.state.selectedUnit && this.renderSelectedUnit(this.state.selectedUnit)}
+                {this.state.selectedUnits.length > 0 && this.renderSelectedUnits(this.state.selectedUnits)}
                 {this.state.active === 'build' && this.renderBuildMenu()}
                 {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}</div>}
             </div>

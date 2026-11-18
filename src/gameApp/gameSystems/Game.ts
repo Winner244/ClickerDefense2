@@ -17,6 +17,7 @@ import {Occlusion} from './Occlusion';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
 import { Animals } from '../animals/Animals';
+import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Hare } from '../animals/Hare';
 import { Wolf } from '../animals/Wolf';
 import { Floor } from '../floor/Floor';
@@ -59,11 +60,13 @@ export class Game {
 		Buildings.init();
 		Units.init();
 		Animals.init();
+		AnimalsStorage.init();
 
 		if(isLoadResources){
 			MapStorage.loadSavedToResources();
 			Game.spawnDemoHares();
 			Game.spawnDemoWolf();
+			AnimalsStorage.loadSaved(); //место и здоровье зверей из прошлой игры (вместо зверей с карты)
 			Buildings.loadSaved();
 			Units.loadSaved();
 			Menu.loadSelectSound();
@@ -129,6 +132,7 @@ export class Game {
 		///** logics **//
 		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, MapEditor.isActive);
 		Game.mouseLogic(drawsDiffMs); //логика обработки мыши
+		Mouse.isLeftUp = false;
 		
 		Labels.logic(drawsDiffMs);
 
@@ -138,6 +142,7 @@ export class Game {
 		if (!MapEditor.isActive) {
 			Resources.logic(drawsDiffMs);
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
+			AnimalsStorage.logic(drawsDiffMs);
 			Units.logic(drawsDiffMs);
 		}
 
@@ -188,6 +193,13 @@ export class Game {
 			return;
 		}
 
+		// рамка выделения жителей (ЛКМ зажата на пустом месте)
+		if(Units.handleBox()){
+			Mouse.isClick = false;
+			Mouse.isRightClick = false;
+			return;
+		}
+
 		// жители: выделение и приказы
 		if(Units.handleMouse(worldX, worldY, Mouse.isClick, Mouse.isRightClick)){
 			Mouse.isClick = false;
@@ -222,6 +234,9 @@ export class Game {
 
 		if(!isCursorChanged){
 			Cursor.setCursor(Cursor.default);
+			if(Mouse.isClick){
+				Units.startBox(); //ЛКМ на пустом месте — начинаем рамку выделения жителей
+			}
 		}
 
 		Mouse.isClick = false;
@@ -260,7 +275,7 @@ export class Game {
 			return;
 		}
 
-		if(Units.selected && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
+		if(Units.hasSelection && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
 			Units.select(null);
 			Keypad.isEnter = false;
 			return;
@@ -323,6 +338,9 @@ export class Game {
 		MapEditor.draw();
 		Camera.endWorld();
 
+        if (!MapEditor.isActive) {
+            Units.drawBox();
+        }
         Cursor.draw(drawsDiffMs);
 	
 		if (Game.isPaused){

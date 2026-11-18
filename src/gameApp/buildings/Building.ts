@@ -107,6 +107,67 @@ export class Building {
         return data.data[(iy * img.width + ix) * 4 + 3] > 100;
     }
 
+    private static _rowsCache: Map<HTMLImageElement, ([number, number] | null)[]> = new Map();
+
+    /** Видимые границы картинки по строкам (px картинки): [minX, maxX] или null */
+    private getSilhouetteRows(): ([number, number] | null)[] | null {
+        const img = this.type.image;
+        if (!img.complete || img.width <= 0) {
+            return null;
+        }
+        let rows = Building._rowsCache.get(img);
+        if (!rows) {
+            this.containsImagePoint(this.x, this.y); //заполняет _alphaCache
+            const data = Building._alphaCache.get(img);
+            if (!data) {
+                return null;
+            }
+            rows = [];
+            for (let y = 0; y < img.height; y++) {
+                let min = -1;
+                let max = -1;
+                for (let x = 0; x < img.width; x++) {
+                    if (data.data[(y * img.width + x) * 4 + 3] > 100) {
+                        if (min < 0) {
+                            min = x;
+                        }
+                        max = x;
+                    }
+                }
+                rows.push(min < 0 ? null : [min, max]);
+            }
+            Building._rowsCache.set(img, rows);
+        }
+        return rows;
+    }
+
+    /** Расстояние от точки мира до видимой (непрозрачной) части картинки строения */
+    distanceToImage(px: number, py: number): number {
+        const rows = this.getSilhouetteRows();
+        const img = this.type.image;
+        if (!rows) {
+            const f = this.footprint;
+            return Math.hypot(Math.max(f.left - px, 0, px - f.right), Math.max(f.top - py, 0, py - f.bottom));
+        }
+        const sx = this.width / img.width;
+        const sy = this.height / img.height;
+        let best = Infinity;
+        for (let y = 0; y < rows.length; y++) {
+            const r = rows[y];
+            if (!r) {
+                continue;
+            }
+            const wy = this.y + (y + 0.5) * sy;
+            const left = this.x + r[0] * sx;
+            const right = this.x + (r[1] + 1) * sx;
+            const d = Math.hypot(Math.max(left - px, 0, px - right), wy - py);
+            if (d < best) {
+                best = d;
+            }
+        }
+        return best;
+    }
+
     draw(drawsDiffMs: number): void {
         Building.drawImage(this.type, this.col, this.row, this.isMoving ? 0.3 : 1);
     }

@@ -32,6 +32,18 @@ export class Camera {
         return Math.max(Camera.MIN_ZOOM, Math.min(Camera.MAX_ZOOM, value));
     }
 
+    private static readonly _moveListeners: Set<() => void> = new Set();
+
+    /** Подписка на перемещение карты игроком (мышью или клавишами) — для подсказки в React */
+    static subscribeUserMove(listener: () => void): () => void {
+        Camera._moveListeners.add(listener);
+        return () => Camera._moveListeners.delete(listener);
+    }
+
+    private static notifyUserMove(): void {
+        Camera._moveListeners.forEach(l => l());
+    }
+
     static reset(): void {
         Camera.x = 0;
         Camera.y = 0;
@@ -72,7 +84,7 @@ export class Camera {
         }
     }
 
-    /** Карта сейчас перетаскивается зажатой ЛКМ */
+    /** Карта сейчас перетаскивается зажатой кнопкой мыши */
     static get isPanning(): boolean {
         return Camera._isPanning;
     }
@@ -85,7 +97,11 @@ export class Camera {
         Camera._isPanning = false;
     }
 
-    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowRightPan: boolean = false): void {
+    /**
+     * isAllowLeftPan — зажатая ЛКМ тоже двигает карту (редактор карты); в игре ЛКМ — рамка выделения жителей,
+     * а карта двигается зажатой ПКМ и стрелками.
+     */
+    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowLeftPan: boolean = false): void {
         Camera.setInputState(isPaused, isBlockMouseLogic);
 
         if (Camera._isPaused) {
@@ -96,6 +112,8 @@ export class Camera {
         const speedPxPerSec = 700;
         const step = speedPxPerSec * dt;
         const worldStep = step / Math.max(0.01, Camera.zoom);
+        const prevX = Camera.x;
+        const prevY = Camera.y;
 
         if (Camera._keysDown.has('ArrowLeft') || Camera._keysDown.has('a')) {
             Camera.move(-worldStep, 0);
@@ -110,12 +128,12 @@ export class Camera {
             Camera.move(0, worldStep);
         }
 
-        // Left-mouse drag pans the world (grab + move); right-mouse drag too, if allowed (map editor).
+        // Right-mouse drag pans the world (grab + move); left-mouse drag too, if allowed (map editor).
         // Панорамирование начинается только после сдвига на PAN_THRESHOLD, чтобы обычный клик не дёргал карту.
         const mx = Mouse.canvasX;
         const my = Mouse.canvasY;
-        const isLeftPan = !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
-        const isRightPan = isAllowRightPan && Mouse.isRightDown && Mouse.isRightDownOnCanvas;
+        const isLeftPan = isAllowLeftPan && !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas;
+        const isRightPan = Mouse.isRightDown && Mouse.isRightDownOnCanvas;
 
         if (!Camera._isBlockMouseLogic && (isLeftPan || isRightPan)) {
             if (Camera._panStartMouseX === null || Camera._panStartMouseY === null) {
@@ -140,6 +158,10 @@ export class Camera {
         }
         else {
             Camera.resetPan();
+        }
+
+        if (Camera.x !== prevX || Camera.y !== prevY) {
+            Camera.notifyUserMove();
         }
     }
 

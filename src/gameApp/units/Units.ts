@@ -6,16 +6,32 @@ import { Building } from '../buildings/Building';
 import { BuildingSettings } from '../buildings/BuildingSettings';
 import { Cursor } from '../gamer/Cursor';
 import { Animals } from '../animals/Animals';
+import { Gamer } from '../gamer/Gamer';
 import { Resources } from '../resources/Resources';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
+import { Mouse } from '../gamer/Mouse';
+import { Camera } from '../gameSystems/Camera';
+import { Draw } from '../gameSystems/Draw';
 
-/** Жители (юниты игрока): появление у строений, выделение и приказы мышью - единичный статичный класс */
+type SavedRespawn = { homeCol: number; homeRow: number; ms: number };
+
+type ScreenPoint = { x: number; y: number };
+
+/** Жители (юниты игрока): появление у строений, выделение (кликом или рамкой) и приказы мышью - единичный статичный класс */
 export class Units {
     static villagers: Villager[] = [];
-    static selected: Villager | null = null;
+    /** Выделенные жители */
+    static selected: Villager[] = [];
+
+    /** Начало рамки выделения (px canvas) — ЛКМ зажата на пустом месте */
+    private static boxStart: ScreenPoint | null = null;
+    /** Рамка растянута дальше порога — при отпускании выделяем, а не отдаём приказ */
+    private static isBoxDragging: boolean = false;
+    /** Шаг между жителями, идущими группой в одну точку */
+    private static readonly GROUP_SPACING: number = 60;
 
     private static readonly _listeners: Set<() => void> = new Set();
 
@@ -29,8 +45,9 @@ export class Units {
         Units._listeners.forEach(l => l());
     }
 
-    static readonly RESPAWN_MS: number = 30000; //через сколько строение даёт нового жителя взамен погибшего
-    private static respawnMs: { [homeId: string]: number } = {};
+    static readonly RESPAWN_MS: number = 60000; //через сколько строение даёт нового жителя взамен погибшего (по одному)
+    private static respawnMs: { [homeId: string]: number } = {}; //таймеры восстановления жителей по строениям
+    private static readonly _savedRespawn = new ObservableSavedValue<SavedRespawn[]>('villagers_respawn', []);
 
     private static readonly SAVE_INTERVAL_MS: number = 1000; //как часто сохраняем жителей
     private static readonly _saved = new ObservableSavedValue<SavedVillager[]>('villagers', []);
@@ -39,7 +56,9 @@ export class Units {
 
     static init(): void {
         Units.villagers = [];
-        Units.selected = null;
+        Units.selected = [];
+        Units.boxStart = null;
+        Units.isBoxDragging = false;
         Units.notify();
         Units.respawnMs = {};
         Units.saveMs = 0;
@@ -54,15 +73,15 @@ export class Units {
     static loadSaved(): void {
         Units.villagers = [];
         (Units._saved.value ?? []).forEach(item => {
-            const home = Buildings.all.find(b => b.col === item.homeCol && b.row === item.homeRow);
-            if (!home || !Number.isFinite(item.footX) || !Number.isFinite(item.footY)) {
+            if (!Number.isFinite(item.footX) || !Number.isFinite(item.footY)) {
                 return;
             }
-            const need = BuildingSettings.get(home.type).gives.population ?? 0;
-            if (Units.villagers.filter(v => v.homeId === home.id).length >= need) {
-                return;
+            // жилище не найдено или уже заполнено — житель остаётся бездомным
+            let home = Buildings.all.find(b => b.col === item.homeCol && b.row === item.homeRow) ?? null;
+            if (home && Units.villagers.filter(v => v.homeId === home!.id).length >= (BuildingSettings.get(home.type).gives.population ?? 0)) {
+                home = null;
             }
-            const villager = new Villager(home.id, item.footX, item.footY);
+            const villager = new Villager(home?.id ?? null, item.footX, item.footY);
             try {
                 villager.applySaved(item);
             }
@@ -70,6 +89,13 @@ export class Units {
                 console.error('Units.loadSaved error', error);
             }
             Units.villagers.push(villager);
+        });
+        Units.respawnMs = {};
+        (Units._savedRespawn.value ?? []).forEach(item => {
+            const home = Buildings.all.find(b => b.col === item.homeCol && b.row === item.homeRow);
+            if (home && Number.isFinite(item.ms)) {
+                Units.respawnMs[home.id] = Math.min(Math.max(0, item.ms), Units.RESPAWN_MS);
+            }
         });
         Units.isLoaded = true;
     }
@@ -80,12 +106,20 @@ export class Units {
         }
         const saved: SavedVillager[] = [];
         Units.villagers.forEach(v => {
-            const home = Buildings.all.find(b => b.id === v.homeId);
-            if (home && !v.isDead) {
-                saved.push(v.toSaved(home));
+            if (!v.isDead) {
+                saved.push(v.toSaved(Buildings.all.find(b => b.id === v.homeId) ?? null));
             }
         });
         Units._saved.value = saved;
+
+        const respawn: SavedRespawn[] = [];
+        Object.keys(Units.respawnMs).forEach(id => {
+            const home = Buildings.all.find(b => b.id === id);
+            if (home) {
+                respawn.push({ homeCol: home.col, homeRow: home.row, ms: Units.respawnMs[id] });
+            }
+        });
+        Units._savedRespawn.value = respawn;
     }
 
     /** Место появления жителя перед строением */
@@ -94,30 +128,59 @@ export class Units {
         return { x: (f.left + f.right) / 2 + 130 + index * 70, y: f.bottom + 20 };
     }
 
-    /** Количество жителей у каждого строения = сколько жителей оно даёт */
+    /**
+     * Количество жителей у каждого строения = сколько жителей оно даёт.
+     * Жители снесённого строения остаются бездомными; строение с нехваткой жителей сначала заселяет бездомных.
+     * Новое строение заселяется сразу; погибших строение восполняет по одному раз в RESPAWN_MS.
+     */
     private static sync(): void {
-        const alive = new Set<string>();
+        const alive = new Set<string>(Buildings.all.map(b => b.id));
+        Units.villagers.filter(v => v.homeId !== null && !alive.has(v.homeId)).forEach(v => v.homeId = null);
+
         Buildings.all.forEach(b => {
-            alive.add(b.id);
             const need = BuildingSettings.get(b.type).gives.population ?? 0;
-            const own = Units.villagers.filter(v => v.homeId === b.id);
-            if ((Units.respawnMs[b.id] ?? 0) > 0 && own.length < need) {
-                return; //погибшего жителя заменит позже
+            let own = Units.villagers.filter(v => v.homeId === b.id);
+            if (own.length < need) {
+                const f = b.footprint;
+                const cx = (f.left + f.right) / 2;
+                Units.villagers
+                    .filter(v => v.homeId === null && !v.isDead)
+                    .sort((a, c) => Math.hypot(a.footX - cx, a.footY - f.bottom) - Math.hypot(c.footX - cx, c.footY - f.bottom))
+                    .slice(0, need - own.length)
+                    .forEach(v => v.homeId = b.id);
+                own = Units.villagers.filter(v => v.homeId === b.id);
+            }
+            if (b.id in Units.respawnMs) {
+                if (own.length >= need) {
+                    delete Units.respawnMs[b.id]; //население восстановлено
+                }
+                else if (Units.respawnMs[b.id] <= 0) {
+                    const p = Units.spawnPoint(b, own.length);
+                    Units.villagers.push(new Villager(b.id, p.x, p.y));
+                    if (own.length + 1 < need) {
+                        Units.respawnMs[b.id] = Units.RESPAWN_MS; //следующий — ещё через минуту
+                    }
+                    else {
+                        delete Units.respawnMs[b.id];
+                    }
+                }
+                return;
             }
             for (let i = own.length; i < need; i++) {
                 const p = Units.spawnPoint(b, i);
                 Units.villagers.push(new Villager(b.id, p.x, p.y));
             }
-            own.slice(need).forEach(v => Units.remove(v));
+            own.slice(need).forEach(v => v.homeId = null); //лишние жители становятся бездомными
         });
-        Units.villagers.filter(v => !alive.has(v.homeId)).forEach(v => Units.remove(v));
+        Object.keys(Units.respawnMs).filter(id => !alive.has(id)).forEach(id => delete Units.respawnMs[id]);
     }
 
     private static remove(villager: Villager): void {
         villager.stop();
         Units.villagers = Units.villagers.filter(v => v !== villager);
-        if (Units.selected === villager) {
-            Units.selected = null;
+        if (Units.selected.includes(villager)) {
+            villager.isSelected = false;
+            Units.selected = Units.selected.filter(v => v !== villager);
             Units.notify();
         }
     }
@@ -125,15 +188,17 @@ export class Units {
     static logic(drawsDiffMs: number): void {
         Object.keys(Units.respawnMs).forEach(id => {
             Units.respawnMs[id] -= drawsDiffMs;
-            if (Units.respawnMs[id] <= 0) {
-                delete Units.respawnMs[id];
-            }
         });
         Units.villagers.filter(v => v.isDead).forEach(v => {
-            Units.respawnMs[v.homeId] = Units.RESPAWN_MS;
+            if (v.homeId !== null && !(v.homeId in Units.respawnMs)) {
+                Units.respawnMs[v.homeId] = Units.RESPAWN_MS; //уже идущий таймер не сбрасываем
+            }
             Units.remove(v);
         });
         Units.sync();
+        if (Gamer.populationCount.value !== Units.villagers.length) {
+            Gamer.populationCount.value = Units.villagers.length; //население = живые жители, включая бездомных
+        }
         Units.villagers.forEach(v => v.logic(drawsDiffMs));
         Arrows.logic(drawsDiffMs);
 
@@ -150,19 +215,112 @@ export class Units {
         return hits[0] ?? null;
     }
 
+    static get hasSelection(): boolean {
+        return Units.selected.length > 0;
+    }
+
+    /** Выделить одного жителя (null — снять выделение) */
     static select(villager: Villager | null): void {
-        if (Units.selected) {
-            Units.selected.isSelected = false;
-        }
-        Units.selected = villager;
-        if (villager) {
-            villager.isSelected = true;
-        }
+        Units.selectMany(villager ? [villager] : []);
+    }
+
+    static selectMany(villagers: Villager[]): void {
+        Units.selected.forEach(v => v.isSelected = false);
+        Units.selected = [...villagers];
+        Units.selected.forEach(v => v.isSelected = true);
         Units.notify();
     }
 
+    /** Начать рамку выделения с текущей позиции мыши (ЛКМ нажата на пустом месте) */
+    static startBox(): void {
+        Units.boxStart = { x: Mouse.canvasX, y: Mouse.canvasY };
+        Units.isBoxDragging = false;
+    }
+
+    private static getBoxRect(): { left: number; top: number; right: number; bottom: number } | null {
+        if (!Units.boxStart || !Units.isBoxDragging) {
+            return null;
+        }
+        const x = Mouse.canvasX;
+        const y = Mouse.canvasY;
+        return {
+            left: Math.min(Units.boxStart.x, x),
+            top: Math.min(Units.boxStart.y, y),
+            right: Math.max(Units.boxStart.x, x),
+            bottom: Math.max(Units.boxStart.y, y),
+        };
+    }
+
     /**
-     * Мышь: клик по жителю выделяет его; у выделенного жителя клик — приказ
+     * Рамка выделения: пока ЛКМ зажата — растягиваем, при отпускании выделяем жителей в рамке;
+     * если мышь почти не двигалась — это был клик по земле: выделенные жители идут туда.
+     * true — мышь обработана.
+     */
+    static handleBox(): boolean {
+        const start = Units.boxStart;
+        if (!start) {
+            return false;
+        }
+        if (!Units.isBoxDragging
+            && Math.hypot(Mouse.canvasX - start.x, Mouse.canvasY - start.y) >= Mouse.DRAG_THRESHOLD) {
+            Units.isBoxDragging = true;
+        }
+        Cursor.setCursor(Cursor.default);
+        if (!Mouse.isLeftUp && Mouse.isLeftDown) {
+            return true;
+        }
+
+        const rect = Units.getBoxRect();
+        Units.boxStart = null;
+        Units.isBoxDragging = false;
+        if (rect) {
+            const z = Camera.zoom;
+            Units.selectMany(Units.villagers.filter(v => {
+                if (v.isDead) {
+                    return false;
+                }
+                const sx = (v.footX - Camera.x) * z;
+                const footY = (v.footY - Camera.y) * z;
+                const headY = (v.y - Camera.y) * z;
+                // житель попадает, если рамка задевает его по вертикали от головы до ног
+                return sx >= rect.left && sx <= rect.right && footY >= rect.top && headY <= rect.bottom;
+            }));
+        }
+        else if (Units.hasSelection) {
+            Units.commandWalkGroup(Camera.screenToWorldX(start.x), Camera.screenToWorldY(start.y));
+        }
+        return true;
+    }
+
+    /** Группа идёт в точку: жители встают рядом друг с другом, а не в одну точку */
+    private static commandWalkGroup(worldX: number, worldY: number): void {
+        const list = Units.selected;
+        const cols = Math.ceil(Math.sqrt(list.length));
+        list.forEach((v, i) => {
+            const col = i % cols - (cols - 1) / 2;
+            const row = Math.floor(i / cols);
+            v.commandWalk(worldX + col * Units.GROUP_SPACING, worldY + row * Units.GROUP_SPACING * 0.6);
+        });
+    }
+
+    /** Рамка выделения поверх карты (в координатах экрана) */
+    static drawBox(): void {
+        const rect = Units.getBoxRect();
+        if (!rect) {
+            return;
+        }
+        const ctx = Draw.ctx;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 230, 140, 0.12)';
+        ctx.strokeStyle = 'rgba(255, 230, 140, 0.9)';
+        ctx.lineWidth = 1;
+        ctx.fillRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+        ctx.strokeRect(rect.left + 0.5, rect.top + 0.5, rect.right - rect.left, rect.bottom - rect.top);
+        ctx.restore();
+    }
+
+    /**
+     * Мышь: клик по жителю выделяет его; у выделенных жителей клик — приказ
      * (дерево — рубить, плоды/ягоды — собирать, животное — охотиться, земля — идти), ПКМ — снять выделение.
      * true — мышь обработана.
      */
@@ -171,13 +329,14 @@ export class Units {
         if (hovered) {
             Cursor.setPointer();
             if (isClick) {
-                Units.select(hovered === Units.selected ? null : hovered);
+                const isOnlyThis = Units.selected.length === 1 && Units.selected[0] === hovered;
+                Units.select(isOnlyThis ? null : hovered);
             }
             return true;
         }
 
         const selected = Units.selected;
-        if (!selected) {
+        if (selected.length === 0) {
             return false;
         }
 
@@ -190,7 +349,7 @@ export class Units {
         if (animal) {
             Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : Cursor.bow);
             if (isClick) {
-                selected.commandHunt(animal);
+                selected.forEach(v => v.commandHunt(animal));
             }
             return true;
         }
@@ -199,21 +358,21 @@ export class Units {
         if (resource instanceof FruitTree && resource.isFruitPoint(worldX - resource.x, worldY - resource.y)) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
-                selected.commandGather(resource);
+                selected.forEach(v => v.commandGather(resource));
             }
             return true;
         }
         if (resource instanceof Tree) {
             Cursor.setCustomCursor(Tree.cursorAxe);
             if (isClick) {
-                selected.commandChop(resource);
+                selected.forEach(v => v.commandChop(resource));
             }
             return true;
         }
         if (resource instanceof Bush && resource.isBerry) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
-                selected.commandGather(resource);
+                selected.forEach(v => v.commandGather(resource));
             }
             return true;
         }
@@ -225,7 +384,7 @@ export class Units {
 
         Cursor.setCursor(Cursor.default);
         if (isClick) {
-            selected.commandWalk(worldX, worldY);
+            Units.startBox(); //отпустили без сдвига — идти сюда, со сдвигом — рамка выделения
         }
         return true;
     }

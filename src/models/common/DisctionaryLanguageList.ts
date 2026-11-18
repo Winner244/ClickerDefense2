@@ -24,7 +24,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         MenuButtonLabel: string,
         PopulationLabel: string,
         WoodLabel: string,
-        FoodLabel: string
+        FoodLabel: string,
+        MapMoveHint: string
     },
     ActionsPanel: {
         BuildButtonLabel: string,

@@ -26,7 +26,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         MenuButtonLabel: 'Меню',
         PopulationLabel: 'Население',
         WoodLabel: 'Древесина',
-        FoodLabel: 'Еда'
+        FoodLabel: 'Еда',
+        MapMoveHint: 'Перемещение по карте зажатием правой кнопкой мыши или на стрелочки'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',
