@@ -92,6 +92,7 @@
     }
 
     &__item{
+        position: relative;
         width: 88px;
         padding: 4px 4px 6px;
         display: flex;
@@ -117,6 +118,83 @@
         filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7));
     }
 
+    &__item_disabled{
+        cursor: not-allowed;
+        border-color: #6e5a3a;
+        background: rgba(45, 32, 18, 0.95);
+
+        &:hover{
+            filter: none;
+            border-color: #6e5a3a;
+        }
+    }
+
+    &__tooltip{
+        display: none;
+        position: absolute;
+        left: calc(100% + 8px);
+        top: 0;
+        z-index: 5;
+        flex-direction: column;
+        gap: 3px;
+        padding: 6px 10px;
+        white-space: nowrap;
+        text-align: left;
+        border-radius: 6px;
+        color: #fbf6ea;
+        font-size: 13px;
+        background: rgba(20, 12, 4, 0.95);
+        border: 1px solid #c0503f;
+        box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+        pointer-events: none;
+    }
+
+    &__item:hover &__tooltip{
+        display: flex;
+    }
+
+    &__tooltipTitle{
+        color: #ff8a7a;
+        font-weight: bold;
+    }
+
+    &__tooltipRow{
+        display: flex;
+        align-items: center;
+        gap: 4px;
+
+        b{
+            color: #ff6a5a;
+        }
+    }
+
+    &__cost{
+        margin-top: 3px;
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+    }
+
+    &__costItem{
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        color: #fbf6ea;
+        font-size: 13px;
+        font-weight: bold;
+        text-shadow: 0 1px 1px #000;
+
+        &_lack{
+            color: #ff6a5a;
+        }
+    }
+
+    &__costIcon{
+        width: 18px;
+        height: 18px;
+        object-fit: contain;
+    }
+
     &__itemName{
         margin-top: 4px;
         color: #fbf6ea;
@@ -138,4 +216,11 @@
     background: rgba(20, 12, 4, 0.8);
     border: 1px solid #9c7a43;
     pointer-events: none;
+}
+
+/* неактивное строение: серые картинка и подписи, подсказка остаётся цветной */
+.buildMenu__item_disabled .buildMenu__itemImage,
+.buildMenu__item_disabled .buildMenu__itemName,
+.buildMenu__item_disabled .buildMenu__cost{
+    filter: grayscale(0.85) brightness(0.7);
 }

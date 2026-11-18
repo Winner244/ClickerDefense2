@@ -7,6 +7,11 @@ import { Resources } from '../resources/Resources';
 import { ResourceMined } from '../resources/mined/ResourceMined';
 import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
+import { Gamer, ResourceCost } from '../gamer/Gamer';
+import { BuildingSettings } from './BuildingSettings';
+import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
+
+type SavedBuilding = { type: string; col: number; row: number };
 
 /** Система строений и режима их размещения - единичный статичный класс */
 export class Buildings {
@@ -18,15 +23,52 @@ export class Buildings {
     /** Тип строения, которое сейчас размещаем (null — режим размещения выключен) */
     static placing: BuildingType | null = null;
 
+    /** Строение, которое переносим (режим размещения без оплаты) */
+    static moving: Building | null = null;
+
+    /** Строение, по которому кликнули (открыто окно строения) */
+    static selected: Building | null = null;
+
+    /** Доля ресурсов, возвращаемая при сносе */
+    static readonly DEMOLISH_REFUND: number = 0.5;
+
     private static readonly GRID_RADIUS_CELLS: number = 7; //радиус видимой сетки вокруг курсора
     private static _pointer: { x: number; y: number } | null = null;
     private static _listeners: Set<() => void> = new Set();
+    private static readonly _saved = new ObservableSavedValue<SavedBuilding[]>('buildings', []);
 
     static init(): void {
         Buildings.all = [];
         Buildings.placing = null;
+        Buildings.moving = null;
+        Buildings.selected = null;
         Buildings._pointer = null;
         initShalash();
+    }
+
+    /** Восстановить сохранённые строения (после загрузки карты): убираем деревья/животных под ними */
+    static loadSaved(): void {
+        Buildings.all = [];
+        (Buildings._saved.value ?? []).forEach(item => {
+            const type = Buildings.available.find(t => t.key === item.type);
+            if (type) {
+                Buildings.addBuilding(type, item.col, item.row);
+            }
+        });
+    }
+
+    private static save(): void {
+        Buildings._saved.value = Buildings.all.map(b => ({ type: b.type.key, col: b.col, row: b.row }));
+    }
+
+    private static clearUnder(footprint: Rect): void {
+        Buildings.getResourcesUnder(footprint).forEach(r => Resources.DestroyResource(r.id));
+        Buildings.getAnimalsUnder(footprint).forEach(a => Animals.removeById(a.id));
+    }
+
+    private static addBuilding(type: BuildingType, col: number, row: number): void {
+        Buildings.clearUnder(Building.getFootprint(type, col, row));
+        Buildings.all.push(type.create(col, row));
     }
 
     static get isPlacing(): boolean {
@@ -44,6 +86,8 @@ export class Buildings {
     }
 
     static startPlacing(type: BuildingType): void {
+        Buildings.cancelPlacing();
+        Buildings.selected = null;
         Buildings.placing = type;
         Buildings._pointer = null;
         Buildings.notify();
@@ -53,14 +97,66 @@ export class Buildings {
         if (!Buildings.placing) {
             return;
         }
+        if (Buildings.moving) {
+            Buildings.moving.isMoving = false;
+            Buildings.moving = null;
+        }
         Buildings.placing = null;
         Buildings._pointer = null;
         Buildings.notify();
     }
 
+    // ---------- выбор / снос / перенос ----------
+
+    /** Верхнее строение под курсором (по непрозрачным пикселям картинки) */
+    static getBuildingAt(worldX: number, worldY: number): Building | null {
+        const hits = Buildings.all.filter(b => !b.isMoving && b.containsImagePoint(worldX, worldY));
+        hits.sort((a, b) => b.footprint.bottom - a.footprint.bottom);
+        return hits[0] ?? null;
+    }
+
+    static select(building: Building | null): void {
+        Buildings.selected = building;
+        Buildings.notify();
+    }
+
+    /** Сколько ресурсов вернётся при сносе */
+    static getRefund(type: BuildingType): ResourceCost {
+        const { cost } = BuildingSettings.get(type);
+        return {
+            wood: Math.floor((cost.wood ?? 0) * Buildings.DEMOLISH_REFUND),
+            food: Math.floor((cost.food ?? 0) * Buildings.DEMOLISH_REFUND),
+        };
+    }
+
+    /** Снести строение: возврат части ресурсов, жители уходят */
+    static demolish(building: Building): void {
+        const index = Buildings.all.indexOf(building);
+        if (index === -1) {
+            return;
+        }
+        const refund = Buildings.getRefund(building.type);
+        Gamer.addWood(refund.wood ?? 0);
+        Gamer.addFood(refund.food ?? 0);
+        Gamer.addPopulation(-(BuildingSettings.get(building.type).gives.population ?? 0));
+        Buildings.all.splice(index, 1);
+        if (Buildings.selected === building) {
+            Buildings.selected = null;
+        }
+        Buildings.save();
+        Buildings.notify();
+    }
+
+    /** Начать перенос строения на другое место */
+    static startMoving(building: Building): void {
+        Buildings.startPlacing(building.type);
+        Buildings.moving = building;
+        building.isMoving = true;
+    }
+
     /** Точка непроходима для животных (внутри основания строения) */
     static isPointBlocked(px: number, py: number): boolean {
-        return Buildings.all.some(b => b.containsPoint(px, py));
+        return Buildings.all.some(b => !b.isMoving && b.containsPoint(px, py));
     }
 
     // ---------- размещение ----------
@@ -91,7 +187,7 @@ export class Buildings {
     }
 
     private static canPlace(footprint: Rect): boolean {
-        return !Buildings.all.some(b => Buildings.intersects(b.footprint, footprint));
+        return !Buildings.all.some(b => b !== Buildings.moving && Buildings.intersects(b.footprint, footprint));
     }
 
     private static getResourcesUnder(footprint: Rect): ResourceMined[] {
@@ -119,10 +215,25 @@ export class Buildings {
         if (isClick) {
             const { col, row } = Buildings.getCell(type, worldX, worldY);
             const footprint = Building.getFootprint(type, col, row);
-            if (Buildings.canPlace(footprint)) {
-                Buildings.getResourcesUnder(footprint).forEach(r => Resources.DestroyResource(r.id));
-                Buildings.getAnimalsUnder(footprint).forEach(a => Animals.removeById(a.id));
-                Buildings.all.push(type.create(col, row));
+            const config = BuildingSettings.get(type);
+            const moving = Buildings.moving;
+            if (moving) {
+                // перенос: без оплаты, место под новым основанием расчищается
+                if (Buildings.canPlace(footprint)) {
+                    Buildings.clearUnder(footprint);
+                    moving.col = col;
+                    moving.row = row;
+                    Buildings.save();
+                    Buildings.cancelPlacing();
+                }
+            }
+            else if (!Gamer.canAfford(config.cost)) {
+                Buildings.cancelPlacing(); //ресурсы закончились
+            }
+            else if (Buildings.canPlace(footprint) && Gamer.spend(config.cost)) {
+                Buildings.addBuilding(type, col, row);
+                Gamer.addPopulation(config.gives.population ?? 0);
+                Buildings.save();
                 Buildings.cancelPlacing();
             }
         }
@@ -164,7 +275,7 @@ export class Buildings {
 
         // занятые основания других строений
         ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-        Buildings.all.forEach(b => {
+        Buildings.all.filter(b => b !== Buildings.moving).forEach(b => {
             const f = b.footprint;
             ctx.fillRect(f.left, f.top, f.right - f.left, f.bottom - f.top);
         });

@@ -59,8 +59,8 @@ export class Hare extends Animal {
 
     private static pickRandomCollections(): [IAnimalImages, IAnimalAnimations] {
         const images = Hare.imageCollection[0];
-        // eating 220мс/кадр, eatingStart 70мс/кадр, walking (прыжки) 90мс/кадр
-        const animations = AnimalAnimationsHelper.toAnimals(images, 220, 70, 100, 100, 90, 90);
+        // eating 220мс/кадр, eatingStart 70мс/кадр, walking (прыжки) 110мс/кадр
+        const animations = AnimalAnimationsHelper.toAnimals(images, 220, 70, 100, 100, 110, 90);
         return [images, animations];
     }
 
@@ -82,7 +82,7 @@ export class Hare extends Animal {
     static init(): void {
         if (Hare.imageHandler.isEmpty && !Hare.imageCollection.length) {
             const empty = () => ({ image: new Image(), frames: 0 });
-            const running = () => ({ image: new Image(), frames: 4 });
+            const running = () => ({ image: new Image(), frames: 5 });
             Hare.imageCollection.push({
                 initialImage: new Image(),
                 imageEatingStart: { image: new Image(), frames: 6 },

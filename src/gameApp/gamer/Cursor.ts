@@ -43,6 +43,13 @@ export class Cursor{
 		document.body.style.cursor = "url(" + cursor + "), auto";
 	}
 
+	/** Указательный палец (системный курсор) — для кликабельных объектов вроде строений */
+	static setPointer()
+	{
+        this.customCursor = null;
+		document.body.style.cursor = "pointer";
+	}
+
 	static setCustomCursor(cursor: HTMLImageElement)
 	{
         document.body.style.cursor = "none";

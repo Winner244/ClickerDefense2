@@ -15,6 +15,7 @@ import foodImg from '../../../assets/img/resources/food/meat.png';
 import populationImg from '../../../assets/img/population/villager.png';
 import { Menu } from '../Menu/Menu';
 import ActionsPanel from '../ActionsPanel/ActionsPanel';
+import BuildingDialog from '../BuildingDialog/BuildingDialog';
 
 type OwnProps = {
     hideTopHeader?: boolean;
@@ -167,11 +168,11 @@ class GameDisplay extends React.Component<Props, State> {
                 <div id='topHeader' className={s.gameDisplay__header}>
                     <div className={clsx(s.gameDisplay__resources, 'noselect')}>
                         <div className={s.gameDisplay__group}>
-                            {this.renderResource(populationImg, 'Population', this.state.populationCount)}
+                            {this.renderResource(populationImg, this.props.language.TopHeader.PopulationLabel, this.state.populationCount)}
                         </div>
                         <div className={s.gameDisplay__group}>
-                            {this.renderResource(woodImg, 'Wood', this.state.woodCount)}
-                            {this.renderResource(foodImg, 'Food', this.state.foodCount)}
+                            {this.renderResource(woodImg, this.props.language.TopHeader.WoodLabel, this.state.woodCount)}
+                            {this.renderResource(foodImg, this.props.language.TopHeader.FoodLabel, this.state.foodCount)}
                         </div>
                     </div>
 
@@ -184,6 +185,7 @@ class GameDisplay extends React.Component<Props, State> {
                 </div>
             )}
             {this.props.hideTopHeader ? null : <ActionsPanel />}
+            {this.props.hideTopHeader ? null : <BuildingDialog />}
             <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
                 <canvas className={s.gameDisplay__backgroundCanvas} ref={this.backgroundCanvas}></canvas>
                 <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>

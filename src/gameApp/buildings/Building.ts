@@ -1,5 +1,6 @@
 import { Draw } from '../gameSystems/Draw';
 import { Helper } from '../helpers/Helper';
+import { ResourceCost } from '../gamer/Gamer';
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 
@@ -11,6 +12,8 @@ export interface BuildingType {
     cellsW: number; //ширина основания в клетках сетки
     cellsH: number; //глубина основания в клетках сетки
     displayWidth: number; //ширина картинки на карте (px мира)
+    cost: ResourceCost; //стоимость постройки
+    population: number; //сколько жителей добавляет
     create(col: number, row: number): Building;
 }
 
@@ -20,8 +23,11 @@ export class Building {
 
     readonly id: string = Helper.generateUid();
     readonly type: BuildingType;
-    readonly col: number;
-    readonly row: number;
+    col: number;
+    row: number;
+    isMoving: boolean = false; //строение сейчас переносят (рисуется призраком на старом месте)
+
+    private static _alphaCache: Map<HTMLImageElement, ImageData> = new Map();
 
     constructor(type: BuildingType, col: number, row: number) {
         this.type = type;
@@ -77,7 +83,31 @@ export class Building {
         Draw.ctx.restore();
     }
 
+    /** Точное попадание по непрозрачному пикселю картинки строения (координаты мира) */
+    containsImagePoint(px: number, py: number): boolean {
+        const img = this.type.image;
+        if (!img.complete || img.width <= 0 || px < this.x || px > this.x + this.width || py < this.y || py > this.y + this.height) {
+            return false;
+        }
+        let data = Building._alphaCache.get(img);
+        if (!data) {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                return true;
+            }
+            ctx.drawImage(img, 0, 0);
+            data = ctx.getImageData(0, 0, img.width, img.height);
+            Building._alphaCache.set(img, data);
+        }
+        const ix = Math.min(img.width - 1, Math.floor((px - this.x) / this.width * img.width));
+        const iy = Math.min(img.height - 1, Math.floor((py - this.y) / this.height * img.height));
+        return data.data[(iy * img.width + ix) * 4 + 3] > 100;
+    }
+
     draw(drawsDiffMs: number): void {
-        Building.drawImage(this.type, this.col, this.row);
+        Building.drawImage(this.type, this.col, this.row, this.isMoving ? 0.3 : 1);
     }
 }

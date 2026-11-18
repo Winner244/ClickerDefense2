@@ -1,3 +1,4 @@
+import { Buildings } from '../buildings/Buildings';
 import { Draw } from './Draw';
 import { Camera } from './Camera';
 import { Mouse } from '../gamer/Mouse';
@@ -103,6 +104,8 @@ export class MapEditor {
 
     static enter(): void {
         MapEditor.isActive = true;
+        Buildings.cancelPlacing();
+        Buildings.select(null);
         MapEditor.palette = null;
         MapEditor.hoveredResourceId = null;
         MapEditor.selectedResourceId = null;

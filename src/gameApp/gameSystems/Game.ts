@@ -57,6 +57,7 @@ export class Game {
 		if(isLoadResources){
 			MapStorage.loadSavedToResources();
 			Game.spawnDemoHares();
+			Buildings.loadSaved();
 			Menu.loadSelectSound();
 			
 			this._primaryImages = [];
@@ -151,8 +152,31 @@ export class Game {
 			return;
 		}
 
+		// открыто окно строения — игра не реагирует на мышь, курсор обычный
+		if(Buildings.selected){
+			Cursor.setCursor(Cursor.default);
+			Mouse.isClick = false;
+			Mouse.isRightClick = false;
+			return;
+		}
+
 		if(Buildings.handleMouse(worldX, worldY, Mouse.isClick, Mouse.isRightClick)){
 			Cursor.setCursor(Cursor.default);
+			Mouse.isClick = false;
+			Mouse.isRightClick = false;
+			return;
+		}
+
+		// клик по строению открывает его окно (если поверх него не дерево, стоящее ближе к камере)
+		const building = Buildings.getBuildingAt(worldX, worldY);
+		if(building && !Resources.allMined.some(r =>
+			r.y + r.height > building.footprint.bottom
+			&& worldX > r.x && worldX < r.x + r.width && worldY > r.y && worldY < r.y + r.height
+			&& r.containsPoint(worldX - r.x, worldY - r.y))){
+			Cursor.setPointer();
+			if(Mouse.isClick){
+				Buildings.select(building);
+			}
 			Mouse.isClick = false;
 			Mouse.isRightClick = false;
 			return;
@@ -192,6 +216,12 @@ export class Game {
 			}
 		}
 
+		if(Buildings.selected && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
+			Buildings.select(null);
+			Keypad.isEnter = false;
+			return;
+		}
+
 		if(Buildings.isPlacing && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
 			Buildings.cancelPlacing();
 			Keypad.isEnter = false;
@@ -228,14 +258,16 @@ export class Game {
 		const worldObjects = [
 			...Resources.allMined,
 			...Animals.all,
-			...Buildings.all,
+			...(MapEditor.isActive ? [] : Buildings.all), // в редакторе карты строения не показываем
 		];
 		worldObjects
 			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
 			.forEach(obj => obj.draw(drawsDiffMs));
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		AnimationsSystem.draw(drawsDiffMs);
-		Buildings.drawPlacement();
+		if (!MapEditor.isActive) {
+			Buildings.drawPlacement();
+		}
 		Labels.draw();
 		MapEditor.draw();
 		Camera.endWorld();

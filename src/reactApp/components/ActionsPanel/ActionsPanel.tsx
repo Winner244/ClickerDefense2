@@ -11,6 +11,11 @@ import hammerImg from '../../../assets/img/ui/actions/hammer.png';
 
 import { Buildings } from '../../../gameApp/buildings/Buildings';
 import { BuildingType } from '../../../gameApp/buildings/Building';
+import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
+import { Gamer } from '../../../gameApp/gamer/Gamer';
+
+import woodImg from '../../../assets/img/resources/wood/wood1.png';
+import foodImg from '../../../assets/img/resources/food/meat.png';
 
 type Props = SettingsStore.SettingsState;
 
@@ -41,12 +46,22 @@ class ActionsPanel extends React.Component<Props, State> {
 
     private unsubscribe?: () => void;
 
+    private unsubscribeResources: (() => void)[] = [];
+
     componentDidMount() {
         this.unsubscribe = Buildings.subscribe(() => this.setState({ isPlacing: Buildings.isPlacing }));
+        // перерисовка меню при изменении ресурсов (доступность строений)
+        const refresh = () => this.forceUpdate();
+        this.unsubscribeResources = [
+            Gamer.woodCount.subscribe(refresh, false),
+            Gamer.foodCount.subscribe(refresh, false),
+            BuildingSettings.subscribe(refresh),
+        ];
     }
 
     componentWillUnmount() {
         this.unsubscribe?.();
+        this.unsubscribeResources.forEach(u => u());
     }
 
     private onClick(key: ActionKey) {
@@ -57,6 +72,9 @@ class ActionsPanel extends React.Component<Props, State> {
 
     /** Выбор строения: закрываем меню и переходим в режим размещения на карте */
     private onSelectBuilding(type: BuildingType) {
+        if (!Gamer.canAfford(BuildingSettings.get(type).cost)) {
+            return;
+        }
         this.setState({ active: null });
         Buildings.startPlacing(type);
     }
@@ -69,15 +87,45 @@ class ActionsPanel extends React.Component<Props, State> {
                 <div className={s.buildMenu__list}>
                     {Buildings.available.map(type => {
                         const name = lang.Buildings[type.key] ?? type.key;
+                        const { cost } = BuildingSettings.get(type);
+                        const isAffordable = Gamer.canAfford(cost);
+                        const resLang = this.props.language.BuildingsSettings;
+                        const costItems = [
+                            { img: woodImg, label: resLang.WoodLabel, amount: cost.wood ?? 0, have: Gamer.woodCount.value },
+                            { img: foodImg, label: resLang.FoodLabel, amount: cost.food ?? 0, have: Gamer.foodCount.value },
+                        ].filter(x => x.amount > 0);
+                        const lacks = costItems.filter(c => c.have < c.amount);
                         return (
                             <button
                                 key={type.key}
-                                className={s.buildMenu__item}
-                                title={name}
+                                className={clsx(s.buildMenu__item, !isAffordable && s.buildMenu__item_disabled)}
+                                title={isAffordable ? name : undefined}
+                                aria-disabled={!isAffordable}
                                 onClick={() => this.onSelectBuilding(type)}
                             >
                                 <img className={clsx(s.buildMenu__itemImage, 'nodrag')} src={type.imageUrl} alt="" />
                                 <span className={s.buildMenu__itemName}>{name}</span>
+                                {costItems.length > 0 && (
+                                    <span className={s.buildMenu__cost}>
+                                        {costItems.map(c => (
+                                            <span key={c.img} className={clsx(s.buildMenu__costItem, c.have < c.amount && s.buildMenu__costItem_lack)}>
+                                                <img className={clsx(s.buildMenu__costIcon, 'nodrag')} src={c.img} alt="" />
+                                                {c.amount}
+                                            </span>
+                                        ))}
+                                    </span>
+                                )}
+                                {lacks.length > 0 && (
+                                    <span className={s.buildMenu__tooltip}>
+                                        <span className={s.buildMenu__tooltipTitle}>{lang.NotEnoughResources}:</span>
+                                        {lacks.map(c => (
+                                            <span key={c.img} className={s.buildMenu__tooltipRow}>
+                                                <img className={clsx(s.buildMenu__costIcon, 'nodrag')} src={c.img} alt="" />
+                                                {c.label}: <b>{c.amount - c.have}</b>
+                                            </span>
+                                        ))}
+                                    </span>
+                                )}
                             </button>
                         );
                     })}

@@ -166,7 +166,7 @@ export class EditMapPage extends React.Component<Props, State> {
                                     onClick={() => this.onSelectTree(i)}
                                     aria-pressed={isSelected}
                                 >
-                                    <img src={src} alt={'Tree ' + (i + 1)} />
+                                    <img src={src} alt={lang.TreeLabel + ' ' + (i + 1)} />
                                     <span className='edit-map__itemLabel'>#{i + 1}</span>
                                 </button>;
                             })}
@@ -179,8 +179,8 @@ export class EditMapPage extends React.Component<Props, State> {
                                     onClick={() => this.onSelectFruitTree()}
                                     aria-pressed={isSelected}
                                 >
-                                    <img src={FruitTree.EDITOR_IMAGE_URL} alt='Fruit Tree' />
-                                    <span className='edit-map__itemLabel'>Fruit</span>
+                                    <img src={FruitTree.EDITOR_IMAGE_URL} alt={lang.FruitTreeLabel} />
+                                    <span className='edit-map__itemLabel'>{lang.FruitTreeShortLabel}</span>
                                 </button>;
                             })()}
                         </div>
@@ -200,7 +200,7 @@ export class EditMapPage extends React.Component<Props, State> {
                                     onClick={() => this.onSelectGrass(i)}
                                     aria-pressed={isSelected}
                                 >
-                                    <img src={src} alt={'Grass ' + (i + 1)} />
+                                    <img src={src} alt={lang.GrassLabel + ' ' + (i + 1)} />
                                     <span className='edit-map__itemLabel'>#{i + 1}</span>
                                 </button>;
                             })}

@@ -1,6 +1,7 @@
 import { DisctionaryLanguageList } from '../../models/common/DisctionaryLanguageList';
 
 export const DisctionaryRuList: DisctionaryLanguageList = {
+    PageTitle: 'Игра Кликер 2',
     Menu: {
         HeaderLabel: 'Меню',
         ContinueButtonLabel: 'Продолжить',
@@ -22,16 +23,44 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         }
     },
     TopHeader: {
-        MenuButtonLabel: 'Меню'
+        MenuButtonLabel: 'Меню',
+        PopulationLabel: 'Население',
+        WoodLabel: 'Древесина',
+        FoodLabel: 'Еда'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',
         ScienceButtonLabel: 'Наука',
         BuildMenuTitle: 'Строения',
         PlacingHint: 'ЛКМ — поставить, ПКМ / Esc — отмена',
+        NotEnoughResources: 'Не хватает ресурсов',
         Buildings: {
             shalash: 'Шалаш'
         }
+    },
+    BuildingDialog: {
+        MoveLabel: 'Переместить',
+        DemolishLabel: 'Снести строение',
+        ConfirmTitle: 'Снести строение?',
+        ConfirmText: 'Будет снесено строение «{name}».',
+        RefundLabel: 'Возврат 50% ресурсов:',
+        ConfirmYes: 'Снести',
+        ConfirmNo: 'Отмена',
+        CloseLabel: 'Закрыть',
+        Descriptions: {
+            shalash: 'Жилище увеличивает население и даёт доход в монетах'
+        }
+    },
+    BuildingsSettings: {
+        HeaderLabel: 'Настройка строений',
+        SubtitleLabel: 'Стоимость и бонусы строений. Изменения сохраняются сразу.',
+        CostLabel: 'Стоимость',
+        GivesLabel: 'Даёт',
+        WoodLabel: 'Древесина',
+        FoodLabel: 'Еда',
+        PopulationLabel: 'Жители',
+        ResetLabel: 'Сбросить',
+        BackLabel: 'В игру'
     },
     EditMap: {
         HeaderLabel: 'Редактор карты',
@@ -39,6 +68,10 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
 
         SectionResourcesLabel: 'Ресурсы',
         SectionResourcesTreesLabel: 'Деревья',
+        TreeLabel: 'Дерево',
+        FruitTreeLabel: 'Фруктовое дерево',
+        FruitTreeShortLabel: 'Фруктовое',
+        GrassLabel: 'Трава',
 
         SectionFloorLabel: 'Пол',
         SectionFloorGrassLabel: 'Трава',

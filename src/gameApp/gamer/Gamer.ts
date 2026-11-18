@@ -1,5 +1,11 @@
 import { ObservableSavedValue } from "../../models/common/ObservableSavedValue";
 
+/** Стоимость в ресурсах */
+export interface ResourceCost {
+	wood?: number;
+	food?: number;
+}
+
 /** Данные Игрока - единичный статичный класс */
 export class Gamer{
 	static cursorDamage: number = 1; //урон кликом
@@ -27,6 +33,32 @@ export class Gamer{
 			case 'food':
 				Gamer.foodCount.value = Gamer.foodCount.value + safeAmount;
 				return;
+		}
+	}
+
+	/** Хватает ли ресурсов на стоимость */
+	static canAfford(cost: ResourceCost): boolean{
+		return (cost.wood ?? 0) <= Gamer.woodCount.value
+			&& (cost.food ?? 0) <= Gamer.foodCount.value;
+	}
+
+	/** Списать стоимость. false — если ресурсов не хватает (ничего не списывается) */
+	static spend(cost: ResourceCost): boolean{
+		if(!Gamer.canAfford(cost)){
+			return false;
+		}
+		if(cost.wood){
+			Gamer.woodCount.value = Gamer.woodCount.value - cost.wood;
+		}
+		if(cost.food){
+			Gamer.foodCount.value = Gamer.foodCount.value - cost.food;
+		}
+		return true;
+	}
+
+	static addPopulation(amount: number): void{
+		if(amount){
+			Gamer.populationCount.value = Math.max(0, Gamer.populationCount.value + amount);
 		}
 	}
 

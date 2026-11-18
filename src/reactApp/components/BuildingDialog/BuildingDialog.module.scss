@@ -1,0 +1,201 @@
+.backdrop{
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.dialog{
+    position: relative;
+    width: 560px;
+    max-width: calc(100vw - 32px);
+    padding: 20px 22px 16px;
+    border-radius: 12px;
+    color: #fbf6ea;
+    background: linear-gradient(to bottom, rgba(58, 40, 22, 0.97), rgba(34, 23, 12, 0.98));
+    border: 2px solid #9c7a43;
+    box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 2px rgba(255, 220, 150, 0.12),
+        0 0 14px rgba(0, 0, 0, 0.8);
+
+    &_confirm{
+        width: 470px;
+        border-color: #c0503f;
+    }
+
+    &__close{
+        position: absolute;
+        top: 4px;
+        right: 8px;
+        padding: 0 4px;
+        border: none;
+        background: none;
+        color: #e0b25c;
+        font-size: 30px;
+        line-height: 1;
+        cursor: pointer;
+
+        &:hover{
+            color: #fff1b8;
+        }
+    }
+
+    &__body{
+        display: flex;
+        gap: 18px;
+        align-items: flex-start;
+    }
+
+    &__image{
+        width: 160px;
+        height: 160px;
+        flex-shrink: 0;
+        object-fit: contain;
+        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7));
+    }
+
+    &__title{
+        margin-bottom: 8px;
+        font-size: 30px;
+        font-weight: bold;
+        color: #f3dfae;
+        text-shadow: 0 1px 1px #000;
+    }
+
+    &__text{
+        font-size: 22px;
+        line-height: 1.4;
+    }
+
+    &__actions{
+        margin-top: 14px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+
+    &__iconButton{
+        position: relative;
+        width: 46px;
+        height: 46px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        cursor: pointer;
+        outline: none;
+        box-shadow:
+            inset 0 2px 3px rgba(255, 255, 255, 0.35),
+            inset 0 -3px 4px rgba(0, 0, 0, 0.4),
+            0 1px 2px rgba(0, 0, 0, 0.8);
+        transition: filter 0.1s;
+
+        &:hover{
+            filter: brightness(1.15);
+        }
+
+        &:active{
+            transform: translateY(1px);
+        }
+
+        &_move{
+            border: 2px solid #8fe08a;
+            background: radial-gradient(ellipse at 50% 30%, #4fbf4a 0%, #2f8a2b 60%, #1b5a18 100%);
+        }
+
+        &_demolish{
+            border: 2px solid #ff9a8a;
+            background: radial-gradient(ellipse at 50% 30%, #e0503e 0%, #b02a1c 60%, #6e140b 100%);
+        }
+    }
+
+    &__icon{
+        width: 28px;
+        height: 28px;
+        fill: #fbf6ea;
+        filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+    }
+
+    &__tooltip{
+        display: none;
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 3px 8px;
+        white-space: nowrap;
+        border-radius: 5px;
+        font-size: 16px;
+        color: #fbf6ea;
+        background: rgba(20, 12, 4, 0.95);
+        border: 1px solid #9c7a43;
+        pointer-events: none;
+    }
+
+    &__iconButton:hover &__tooltip{
+        display: block;
+    }
+
+    &__list{
+        margin-top: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 21px;
+    }
+
+    &__listTitle{
+        color: #e0b25c;
+    }
+
+    &__listRow{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    &__resIcon{
+        width: 30px;
+        height: 30px;
+        object-fit: contain;
+    }
+
+    &__plus{
+        color: #8fe08a;
+    }
+
+    &__minus{
+        color: #ff6a5a;
+    }
+
+    &__confirmButtons{
+        margin-top: 14px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    &__textButton{
+        padding: 8px 18px;
+        border-radius: 6px;
+        border: 1px solid #9c7a43;
+        color: #fbf6ea;
+        background: rgba(0, 0, 0, 0.35);
+        font-size: 17px;
+        cursor: pointer;
+
+        &:hover{
+            filter: brightness(1.2);
+        }
+
+        &_danger{
+            border-color: #ff9a8a;
+            background: linear-gradient(to bottom, #c8402f, #8a1f13);
+        }
+    }
+}

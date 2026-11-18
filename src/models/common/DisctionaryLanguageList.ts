@@ -1,4 +1,5 @@
 export type DisctionaryLanguageList = {  //values are stored in /assets/languages/*.ts
+    PageTitle: string,
     Menu: {
         HeaderLabel: string,
         ContinueButtonLabel: string,
@@ -20,14 +21,40 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         }
     },
     TopHeader: {
-        MenuButtonLabel: string
+        MenuButtonLabel: string,
+        PopulationLabel: string,
+        WoodLabel: string,
+        FoodLabel: string
     },
     ActionsPanel: {
         BuildButtonLabel: string,
         ScienceButtonLabel: string,
         BuildMenuTitle: string,
         PlacingHint: string,
+        NotEnoughResources: string,
         Buildings: { [key: string]: string }
+    },
+    BuildingDialog: {
+        MoveLabel: string,
+        DemolishLabel: string,
+        ConfirmTitle: string,
+        ConfirmText: string,
+        RefundLabel: string,
+        ConfirmYes: string,
+        ConfirmNo: string,
+        CloseLabel: string,
+        Descriptions: { [key: string]: string }
+    },
+    BuildingsSettings: {
+        HeaderLabel: string,
+        SubtitleLabel: string,
+        CostLabel: string,
+        GivesLabel: string,
+        WoodLabel: string,
+        FoodLabel: string,
+        PopulationLabel: string,
+        ResetLabel: string,
+        BackLabel: string
     },
     EditMap: {
         HeaderLabel: string;
@@ -35,6 +62,10 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
 
         SectionResourcesLabel: string;
         SectionResourcesTreesLabel: string;
+        TreeLabel: string;
+        FruitTreeLabel: string;
+        FruitTreeShortLabel: string;
+        GrassLabel: string;
 
         SectionFloorLabel: string;
         SectionFloorGrassLabel: string;

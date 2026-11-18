@@ -1,6 +1,7 @@
 import { DisctionaryLanguageList } from '../../models/common/DisctionaryLanguageList';
 
 export const DisctionaryEnList: DisctionaryLanguageList = {
+    PageTitle: 'Clicker Game 2',
     Menu: {
         HeaderLabel: 'Menu',
         ContinueButtonLabel: 'Continue',
@@ -22,16 +23,44 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         }
     },
     TopHeader: {
-        MenuButtonLabel: 'Menu'
+        MenuButtonLabel: 'Menu',
+        PopulationLabel: 'Population',
+        WoodLabel: 'Wood',
+        FoodLabel: 'Food'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Building',
         ScienceButtonLabel: 'Science',
         BuildMenuTitle: 'Buildings',
         PlacingHint: 'LMB — place, RMB / Esc — cancel',
+        NotEnoughResources: 'Not enough resources',
         Buildings: {
             shalash: 'Hut'
         }
+    },
+    BuildingDialog: {
+        MoveLabel: 'Move',
+        DemolishLabel: 'Demolish building',
+        ConfirmTitle: 'Demolish building?',
+        ConfirmText: 'The building «{name}» will be demolished.',
+        RefundLabel: '50% of resources returned:',
+        ConfirmYes: 'Demolish',
+        ConfirmNo: 'Cancel',
+        CloseLabel: 'Close',
+        Descriptions: {
+            shalash: 'A dwelling that increases population and brings coin income'
+        }
+    },
+    BuildingsSettings: {
+        HeaderLabel: 'Buildings settings',
+        SubtitleLabel: 'Building costs and bonuses. Changes are saved immediately.',
+        CostLabel: 'Cost',
+        GivesLabel: 'Gives',
+        WoodLabel: 'Wood',
+        FoodLabel: 'Food',
+        PopulationLabel: 'Population',
+        ResetLabel: 'Reset',
+        BackLabel: 'To game'
     },
     EditMap: {
         HeaderLabel: 'Map editor',
@@ -39,6 +68,10 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
 
         SectionResourcesLabel: 'Resources',
         SectionResourcesTreesLabel: 'Trees',
+        TreeLabel: 'Tree',
+        FruitTreeLabel: 'Fruit tree',
+        FruitTreeShortLabel: 'Fruit',
+        GrassLabel: 'Grass',
 
         SectionFloorLabel: 'Floor',
         SectionFloorGrassLabel: 'Grass',

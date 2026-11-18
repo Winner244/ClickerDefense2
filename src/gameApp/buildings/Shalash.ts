@@ -12,6 +12,8 @@ export const ShalashType: BuildingType = {
     cellsW: 5,
     cellsH: 2,
     displayWidth: 220,
+    cost: { wood: 10 },
+    population: 2,
     create: (col: number, row: number) => new Building(ShalashType, col, row),
 };
 
