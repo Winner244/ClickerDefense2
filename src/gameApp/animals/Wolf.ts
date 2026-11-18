@@ -4,6 +4,7 @@ import { Animals } from "./Animals";
 import { Helper } from "../helpers/Helper";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
+import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
 import { Units } from "../units/Units";
 import { Villager } from "../units/Villager";
@@ -155,6 +156,10 @@ export class Wolf extends Animal {
         return { x: this._homeX, y: this._homeY, radius: this.radius };
     }
 
+    get isInCombat(): boolean {
+        return this._stage === 'fighting' || this._stage === 'chasing' || this._stage === 'biting';
+    }
+
     /** Волк от стрел не убегает — бросается на стрелка-жителя */
     protected onHuntHit(fromX: number, fromY: number): void {
         if (this.huntedBy instanceof Villager && !this.huntedBy.isDead) {
@@ -238,7 +243,7 @@ export class Wolf extends Animal {
         if (!resourcesMined) {
             return false;
         }
-        return resourcesMined.some(r => {
+        return resourcesMined.filter(r => !(r instanceof Bush)).some(r => {
             const bw = r.width / 2;
             const bh = r.height / 5;
             const left = r.x + (r.width - bw) / 2;

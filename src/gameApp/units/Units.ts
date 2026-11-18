@@ -1,4 +1,4 @@
-import { Villager } from './Villager';
+import { Villager, SavedVillager } from './Villager';
 import { Arrows } from './Arrows';
 
 import { Buildings } from '../buildings/Buildings';
@@ -10,21 +10,82 @@ import { Resources } from '../resources/Resources';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
+import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
 /** Жители (юниты игрока): появление у строений, выделение и приказы мышью - единичный статичный класс */
 export class Units {
     static villagers: Villager[] = [];
     static selected: Villager | null = null;
 
+    private static readonly _listeners: Set<() => void> = new Set();
+
+    /** Подписка на смену выделенного жителя (для React) */
+    static subscribe(listener: () => void): () => void {
+        Units._listeners.add(listener);
+        return () => Units._listeners.delete(listener);
+    }
+
+    private static notify(): void {
+        Units._listeners.forEach(l => l());
+    }
+
     static readonly RESPAWN_MS: number = 30000; //через сколько строение даёт нового жителя взамен погибшего
     private static respawnMs: { [homeId: string]: number } = {};
+
+    private static readonly SAVE_INTERVAL_MS: number = 1000; //как часто сохраняем жителей
+    private static readonly _saved = new ObservableSavedValue<SavedVillager[]>('villagers', []);
+    private static saveMs: number = 0;
+    private static isLoaded: boolean = false; //сохраняем только после загрузки, чтобы не затереть сохранение
 
     static init(): void {
         Units.villagers = [];
         Units.selected = null;
+        Units.notify();
         Units.respawnMs = {};
+        Units.saveMs = 0;
+        Units.isLoaded = false;
         Villager.init();
         Arrows.init();
+        window.removeEventListener('beforeunload', Units.save);
+        window.addEventListener('beforeunload', Units.save);
+    }
+
+    /** Восстановить жителей (после загрузки карты и строений): место, здоровье, груз и текущее дело */
+    static loadSaved(): void {
+        Units.villagers = [];
+        (Units._saved.value ?? []).forEach(item => {
+            const home = Buildings.all.find(b => b.col === item.homeCol && b.row === item.homeRow);
+            if (!home || !Number.isFinite(item.footX) || !Number.isFinite(item.footY)) {
+                return;
+            }
+            const need = BuildingSettings.get(home.type).gives.population ?? 0;
+            if (Units.villagers.filter(v => v.homeId === home.id).length >= need) {
+                return;
+            }
+            const villager = new Villager(home.id, item.footX, item.footY);
+            try {
+                villager.applySaved(item);
+            }
+            catch (error) {
+                console.error('Units.loadSaved error', error);
+            }
+            Units.villagers.push(villager);
+        });
+        Units.isLoaded = true;
+    }
+
+    static save(): void {
+        if (!Units.isLoaded) {
+            return;
+        }
+        const saved: SavedVillager[] = [];
+        Units.villagers.forEach(v => {
+            const home = Buildings.all.find(b => b.id === v.homeId);
+            if (home && !v.isDead) {
+                saved.push(v.toSaved(home));
+            }
+        });
+        Units._saved.value = saved;
     }
 
     /** Место появления жителя перед строением */
@@ -57,6 +118,7 @@ export class Units {
         Units.villagers = Units.villagers.filter(v => v !== villager);
         if (Units.selected === villager) {
             Units.selected = null;
+            Units.notify();
         }
     }
 
@@ -74,6 +136,12 @@ export class Units {
         Units.sync();
         Units.villagers.forEach(v => v.logic(drawsDiffMs));
         Arrows.logic(drawsDiffMs);
+
+        Units.saveMs += drawsDiffMs;
+        if (Units.saveMs >= Units.SAVE_INTERVAL_MS) {
+            Units.saveMs = 0;
+            Units.save();
+        }
     }
 
     static getAt(worldX: number, worldY: number): Villager | null {
@@ -90,6 +158,7 @@ export class Units {
         if (villager) {
             villager.isSelected = true;
         }
+        Units.notify();
     }
 
     /**

@@ -52,7 +52,6 @@ export class Animals{
 		if(animal.isDowned){
 			Cursor.setCustomCursor(Cursor.meat);
 			if(isClick){
-				Cursor.rotateCustomCursor(Cursor.meat, -30, 200);
 				if(animal.butcherClick()){
 					Animals.harvest(animal, mouseX, mouseY);
 					return true;

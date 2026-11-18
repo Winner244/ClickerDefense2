@@ -13,6 +13,7 @@ import {Gamer} from '../gamer/Gamer';
 import {Resources} from '../resources/Resources';
 import {MapStorage} from '../resources/MapStorage';
 import {MapEditor} from './MapEditor';
+import {Occlusion} from './Occlusion';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
 import { Animals } from '../animals/Animals';
@@ -64,6 +65,7 @@ export class Game {
 			Game.spawnDemoHares();
 			Game.spawnDemoWolf();
 			Buildings.loadSaved();
+			Units.loadSaved();
 			Menu.loadSelectSound();
 			
 			this._primaryImages = [];
@@ -303,9 +305,12 @@ export class Game {
 			...(MapEditor.isActive ? [] : Buildings.all), // в редакторе карты строения не показываем
 			...(MapEditor.isActive ? [] : Units.villagers),
 		];
+		const occluders = [...Resources.allMined, ...(MapEditor.isActive ? [] : Buildings.all)];
+		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers)];
+		Occlusion.update(occluders, movers, drawsDiffMs);
 		worldObjects
 			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
-			.forEach(obj => obj.draw(drawsDiffMs));
+			.forEach(obj => Occlusion.drawWithAlpha(obj, () => obj.draw(drawsDiffMs)));
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		if(!MapEditor.isActive){
 			Arrows.draw();

@@ -209,6 +209,18 @@ export class MapEditor {
             .find(corner => Math.abs(worldX - corner.x) <= half && Math.abs(worldY - corner.y) <= half) ?? null;
     }
 
+    /** Выделенный объект, если курсор внутри его рамки */
+    private static getSelectedInFrame(worldX: number, worldY: number): EditorSelectable | null {
+        const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
+        if (!selected) {
+            return null;
+        }
+
+        const corners = MapEditor.getFrameCorners(MapEditor.getBounds(selected));
+        const left = corners[0].x, top = corners[0].y, right = corners[1].x, bottom = corners[1].y;
+        return worldX >= left && worldX <= right && worldY >= top && worldY <= bottom ? selected : null;
+    }
+
     private static getFrameCorners(bounds: { x: number; y: number; width: number; height: number }): Array<{ x: number; y: number; cursor: string }> {
         const padding = 6 / Camera.zoom;
         const left = bounds.x - padding;
@@ -278,7 +290,10 @@ export class MapEditor {
 			return;
 		}
 
-        const hovered = MapEditor.palette ? null : MapEditor.findResource(worldX, worldY);
+        // выделенный объект имеет приоритет в пределах своей рамки (иначе куст под деревом не перетащить)
+        const hovered = MapEditor.palette
+            ? null
+            : MapEditor.getSelectedInFrame(worldX, worldY) ?? MapEditor.findResource(worldX, worldY);
         MapEditor.hoveredResourceId = hovered?.id ?? null;
 
         if (Mouse.isRightClick) {

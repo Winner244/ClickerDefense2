@@ -78,7 +78,7 @@ export class Building {
         const w = type.displayWidth;
         const h = w / img.width * img.height;
         Draw.ctx.save();
-        Draw.ctx.globalAlpha = alpha;
+        Draw.ctx.globalAlpha *= alpha;
         Draw.ctx.drawImage(img, (f.left + f.right) / 2 - w / 2, f.bottom + Building.CELL_SIZE * 0.25 - h, w, h);
         Draw.ctx.restore();
     }

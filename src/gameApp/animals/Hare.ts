@@ -3,6 +3,7 @@ import { Animal } from "./Animal";
 import { Helper } from "../helpers/Helper";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
+import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
 
 import ImageInitial from '../../assets/img/animals/hare/initial.png';
@@ -130,7 +131,7 @@ export class Hare extends Animal {
         if (this.isBlockedByBuilding(px, py)) {
             return true;
         }
-        return resourcesMined.some(r => {
+        return resourcesMined.filter(r => !(r instanceof Bush)).some(r => {
             const bw = r.width / 2;
             const bh = r.height / 5;
             const left = r.x + (r.width - bw) / 2;

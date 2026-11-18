@@ -14,6 +14,7 @@ import { Wood } from '../resources/collected/Wood';
 import { Animal } from '../animals/Animal';
 import { Animals } from '../animals/Animals';
 import { Arrows } from './Arrows';
+import { Pathfinder, BlockedFn, Point } from './Pathfinder';
 
 import FrontLeftImage from '../../assets/img/units/villager/villager_front_left.png';
 import BackImage from '../../assets/img/units/villager/villager_back.png';
@@ -26,10 +27,35 @@ type Carry = { kind: 'wood' | 'food'; amount: number; icon: HTMLImageElement; co
 
 type Task =
     | { kind: 'idle' }
+    | { kind: 'deliver'; thenHunt?: boolean } //thenHunt — после сдачи мяса продолжить охоту
     | { kind: 'walk'; x: number; y: number }
     | { kind: 'chop'; tree: Tree; phase: 'go' | 'chop' | 'waitLog' | 'toLog' | 'deliver'; hits: number; wood: Wood | null }
     | { kind: 'gather'; source: ResourceMined; phase: 'go' | 'gather' | 'deliver'; picks: number }
-    | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number };
+    // auto — охота по приказу: после сдачи мяса житель сам ищет следующую добычу
+    | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean }
+    | { kind: 'huntWait'; scanMs: number }; //охотник ждёт появления добычи
+
+type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
+
+/** Сохранённое состояние жителя (цели — по координатам/индексу, т.к. id объектов меняются после перезагрузки) */
+export type SavedVillager = {
+    homeCol: number;
+    homeRow: number;
+    footX: number;
+    footY: number;
+    health: number;
+    faceX: number;
+    faceY: number;
+    carry: { kind: 'wood' | 'food'; amount: number; icon: CarryIcon; count: number } | null;
+    task:
+        | { kind: 'idle' }
+        | { kind: 'deliver'; thenHunt?: boolean }
+        | { kind: 'walk'; x: number; y: number }
+        | { kind: 'chop'; treeX: number; treeY: number; phase: string; hits: number }
+        | { kind: 'gather'; sourceX: number; sourceY: number; phase: string; picks: number }
+        | { kind: 'hunt'; animalIndex: number; animalType: string; phase: string; meat: number; auto?: boolean }
+        | { kind: 'huntWait' };
+};
 
 const images = {
     frontLeft: new Image(),
@@ -52,7 +78,10 @@ export class Villager {
     static readonly DROP_REACH: number = 45; //с какого расстояния до основания строения можно сдать груз
     static readonly HEALTH_MAX: number = 10; //здоровье жителя
     static readonly HEALTH_REGEN_PER_SEC: number = 0.2; //восстановление здоровья вне боя
+    static readonly HEALTH_REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
     static readonly MELEE_RANGE: number = 115; //хищник ближе (от центра до ног) — бьём топором
+    static readonly HUNT_SEARCH_RADIUS: number = 10000; //в каком радиусе охотник ищет следующую добычу
+    private static readonly HUNT_SCAN_MS: number = 1000; //как часто ожидающий охотник ищет добычу
 
     private static readonly SWING_MS: number = 700; //удар топором
     private static readonly PICK_MS: number = 650; //одно движение сбора
@@ -77,8 +106,18 @@ export class Villager {
     private _actionMs: number = 0; //таймер текущего действия (удар, сбор, прицеливание)
     private _isAiming: boolean = false;
 
+    private static readonly REPATH_MS: number = 1000; //как часто перепрокладывать путь
+    private static readonly REPATH_GOAL_SHIFT: number = 24; //цель сдвинулась дальше — путь заново
+    private static readonly STUCK_MS: number = 400; //стоим на месте столько мс — путь заново
+    private _path: Point[] = []; //промежуточные точки обхода препятствий
+    private _pathGoalX: number = Infinity;
+    private _pathGoalY: number = Infinity;
+    private _repathMs: number = 0;
+    private _stuckMs: number = 0;
+
     health: number = Villager.HEALTH_MAX;
     isDead: boolean = false;
+    private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
 
     constructor(homeId: string, footX: number, footY: number) {
         this.homeId = homeId;
@@ -95,6 +134,146 @@ export class Villager {
             AudioSystem.load(Axe1Sound);
             AudioSystem.load(takeSound);
         }
+    }
+
+    // ---------- сохранение ----------
+
+    private static carryIconKey(icon: HTMLImageElement, kind: 'wood' | 'food'): CarryIcon {
+        if (kind === 'wood') {
+            return 'wood';
+        }
+        if (icon === Cursor.meat) {
+            return 'meat';
+        }
+        return icon === FruitTree.fruitIcon ? 'fruit' : 'berry';
+    }
+
+    private static carryIconImage(key: CarryIcon): HTMLImageElement {
+        switch (key) {
+            case 'wood': return images.wood;
+            case 'meat': return Cursor.meat;
+            case 'fruit': return FruitTree.fruitIcon;
+            default: return Bush.foodIconImage;
+        }
+    }
+
+    toSaved(home: { col: number; row: number }): SavedVillager {
+        const c = this._carry;
+        const t = this._task;
+        let task: SavedVillager['task'];
+        switch (t.kind) {
+            case 'walk':
+                task = { kind: 'walk', x: t.x, y: t.y };
+                break;
+            case 'chop':
+                task = { kind: 'chop', treeX: t.tree.x, treeY: t.tree.y, phase: t.phase, hits: t.hits };
+                break;
+            case 'gather':
+                task = { kind: 'gather', sourceX: t.source.x, sourceY: t.source.y, phase: t.phase, picks: t.picks };
+                break;
+            case 'hunt':
+                task = { kind: 'hunt', animalIndex: Animals.all.indexOf(t.animal), animalType: t.animal.constructor.name, phase: t.phase, meat: t.meat, auto: t.auto };
+                break;
+            case 'huntWait':
+                task = { kind: 'huntWait' };
+                break;
+            case 'deliver':
+                task = { kind: 'deliver', thenHunt: t.thenHunt };
+                break;
+            default:
+                task = { kind: t.kind };
+        }
+        return {
+            homeCol: home.col,
+            homeRow: home.row,
+            footX: this.footX,
+            footY: this.footY,
+            health: this.health,
+            faceX: this._faceX,
+            faceY: this._faceY,
+            carry: c ? { kind: c.kind, amount: c.amount, icon: Villager.carryIconKey(c.icon, c.kind), count: c.count } : null,
+            task,
+        };
+    }
+
+    /** Восстановить состояние. Цель, которой больше нет на карте, — житель просто стоит (или доносит груз) */
+    applySaved(s: SavedVillager): void {
+        this.health = Math.max(0.1, Math.min(Villager.HEALTH_MAX, s.health));
+        this._faceX = s.faceX;
+        this._faceY = s.faceY;
+        this._carry = s.carry
+            ? { kind: s.carry.kind, amount: s.carry.amount, icon: Villager.carryIconImage(s.carry.icon), count: s.carry.count }
+            : null;
+
+        const findMined = (x: number, y: number) =>
+            Resources.allMined.find(r => Math.abs(r.x - x) < 1 && Math.abs(r.y - y) < 1) ?? null;
+        const t = s.task;
+        switch (t.kind) {
+            case 'walk':
+                this._task = { kind: 'walk', x: t.x, y: t.y };
+                return;
+            case 'deliver':
+                if (t.thenHunt) {
+                    if (this._carry) {
+                        this._task = { kind: 'deliver', thenHunt: true };
+                    }
+                    else {
+                        this.huntNext();
+                    }
+                    return;
+                }
+                break;
+            case 'chop': {
+                const tree = findMined(t.treeX, t.treeY);
+                if (tree instanceof Tree) {
+                    // бревно не сохраняется — если ждали/шли к нему, рубим заново
+                    const phase = t.phase === 'chop' || t.phase === 'deliver' ? t.phase : 'go';
+                    this._task = { kind: 'chop', tree, phase: phase === 'deliver' && !this._carry ? 'go' : phase, hits: t.hits, wood: null };
+                    return;
+                }
+                break;
+            }
+            case 'gather': {
+                const source = findMined(t.sourceX, t.sourceY);
+                if (source) {
+                    const phase = t.phase === 'deliver' && !this._carry ? 'go' : t.phase as 'go' | 'gather' | 'deliver';
+                    this._task = { kind: 'gather', source, phase, picks: t.picks };
+                    return;
+                }
+                break;
+            }
+            case 'hunt': {
+                const auto = t.auto ?? true;
+                if (t.phase === 'deliver') {
+                    //туши уже нет — донесёт мясо и (если охотился по приказу) пойдёт за следующей добычей
+                    if (this._carry && auto) {
+                        this._task = { kind: 'deliver', thenHunt: true };
+                        return;
+                    }
+                    break;
+                }
+                const animal = Animals.all[t.animalIndex];
+                if (animal && animal.constructor.name === t.animalType && !animal.isRemoved) {
+                    this.commandHunt(animal); //животные после перезагрузки на исходных местах — начинаем охоту заново
+                    if (this._task.kind === 'hunt') {
+                        this._task.auto = auto;
+                    }
+                    return;
+                }
+                if (auto && !this._carry) {
+                    this.huntNext();
+                    return;
+                }
+                break;
+            }
+            case 'huntWait':
+                if (!this._carry) {
+                    this.huntNext();
+                    return;
+                }
+                break;
+        }
+        this._task = this._carry ? { kind: 'deliver' } : { kind: 'idle' };
     }
 
     // ---------- размеры (для общей Y-сортировки объектов мира) ----------
@@ -146,9 +325,46 @@ export class Villager {
     commandHunt(animal: Animal): void {
         this.releaseAnimal();
         animal.huntedBy = this;
-        this._task = { kind: 'hunt', animal, phase: animal.isDowned ? 'toCarcass' : 'chase', meat: 0 };
+        this._task = { kind: 'hunt', animal, phase: animal.isDowned ? 'toCarcass' : 'chase', meat: 0, auto: true };
         this._actionMs = 0;
         this._isAiming = false;
+    }
+
+    /**
+     * Ближайшая добыча в радиусе поиска: не убранная, не занятая другим жителем.
+     * Раненый житель (здоровье не полное) не трогает хищников.
+     */
+    private findNearestPrey(): Animal | null {
+        const canFightPredators = this.health >= Villager.HEALTH_MAX;
+        let best: Animal | null = null;
+        let bestDist = Villager.HUNT_SEARCH_RADIUS;
+        for (const a of Animals.all) {
+            if (a.isRemoved || (a.isPredator && !a.isDowned && !canFightPredators)) {
+                continue;
+            }
+            const hunter = a.huntedBy;
+            if (hunter && hunter !== this && !(hunter instanceof Villager && hunter.isDead)) {
+                continue;
+            }
+            const dist = this.distanceTo(a);
+            if (dist <= bestDist) {
+                best = a;
+                bestDist = dist;
+            }
+        }
+        return best;
+    }
+
+    /** Охота по приказу: идти на ближайшую добычу, а если её нет — стоять и ждать */
+    private huntNext(): void {
+        const prey = this.findNearestPrey();
+        if (prey) {
+            this.commandHunt(prey);
+        }
+        else {
+            this.releaseAnimal();
+            this._task = { kind: 'huntWait', scanMs: 0 };
+        }
     }
 
     stop(): void {
@@ -169,6 +385,7 @@ export class Villager {
             return;
         }
         this.health = Math.max(0, this.health - damage);
+        this._noDamageMs = 0;
         Labels.createDamageLabel(this.footX, this.y + this.height * 0.3, '-' + damage.toFixed(1), 3000);
         if (this.health <= 0) {
             this.isDead = true;
@@ -192,12 +409,14 @@ export class Villager {
             }
             return;
         }
-        if (task.kind === 'hunt' && task.phase === 'deliver') {
+        if ((task.kind === 'hunt' && task.phase === 'deliver') || (task.kind === 'deliver' && task.thenHunt)) {
             return; //несёт мясо — не отвлекается
         }
+        // охотник (в т.ч. ждущий добычу) после боя продолжит охоту; остальные — просто отбиваются
+        const auto = (task.kind === 'hunt' && task.auto) || task.kind === 'huntWait';
         this.releaseAnimal();
         predator.huntedBy = this;
-        this._task = { kind: 'hunt', animal: predator, phase: 'melee', meat: 0 };
+        this._task = { kind: 'hunt', animal: predator, phase: 'melee', meat: 0, auto };
         this._actionMs = 0;
     }
 
@@ -217,27 +436,109 @@ export class Villager {
         }
     }
 
-    private isBlocked(px: number, py: number): boolean {
-        return Buildings.isPointBlocked(px, py);
+    /** Основание дерева (ствол) — как у животных: нижняя пятая часть, половина ширины по центру. Кусты проходимы */
+    private static resourceBase(r: ResourceMined): { left: number; top: number; right: number; bottom: number } {
+        const bw = r.width / 2;
+        const left = r.x + (r.width - bw) / 2;
+        return { left, top: r.y + r.height - r.height / 5, right: left + bw, bottom: r.y + r.height };
     }
 
-    /** Шаг к точке. true — дошёл */
+    private isBlocked(px: number, py: number): boolean {
+        if (Buildings.isPointBlocked(px, py)) {
+            return true;
+        }
+        return Resources.allMined.some(r => {
+            if (r instanceof Bush) {
+                return false;
+            }
+            const b = Villager.resourceBase(r);
+            return px >= b.left && px <= b.right && py >= b.top && py <= b.bottom;
+        });
+    }
+
+    /** Проверка проходимости только по препятствиям в прямоугольнике (быстрее для поиска пути) */
+    private makeRegionBlocker(left: number, top: number, right: number, bottom: number): BlockedFn {
+        const bases = Resources.allMined
+            .filter(r => !(r instanceof Bush))
+            .map(r => Villager.resourceBase(r))
+            .filter(b => b.right >= left && b.left <= right && b.bottom >= top && b.top <= bottom);
+        return (px, py) => Buildings.isPointBlocked(px, py)
+            || bases.some(b => px >= b.left && px <= b.right && py >= b.top && py <= b.bottom);
+    }
+
+    /** Проложить путь к цели (или сбросить, если идти можно напрямую) */
+    private updatePath(tx: number, ty: number): void {
+        this._pathGoalX = tx;
+        this._pathGoalY = ty;
+        this._repathMs = 0;
+        const m = 520;
+        const blocker = this.makeRegionBlocker(
+            Math.min(this.footX, tx) - m, Math.min(this.footY, ty) - m,
+            Math.max(this.footX, tx) + m, Math.max(this.footY, ty) + m);
+        if (Pathfinder.isLineClear(this.footX, this.footY, tx, ty, blocker)) {
+            this._path = [];
+            return;
+        }
+        this._path = Pathfinder.findPath(this.footX, this.footY, tx, ty, blocker) ?? [];
+    }
+
+    /** Шаг к точке (с обходом препятствий по пути). true — дошёл */
     private moveTo(tx: number, ty: number, drawsDiffMs: number, stopDistance: number = 4): boolean {
+        if (Math.hypot(tx - this.footX, ty - this.footY) <= stopDistance) {
+            this._path = [];
+            this._isMoving = false;
+            return true;
+        }
+        // цель сдвинулась, путь устарел или житель застрял — прокладываем заново
+        this._repathMs += drawsDiffMs;
+        if (Math.hypot(tx - this._pathGoalX, ty - this._pathGoalY) > Villager.REPATH_GOAL_SHIFT
+            || this._repathMs >= Villager.REPATH_MS
+            || this._stuckMs >= Villager.STUCK_MS) {
+            this._stuckMs = 0;
+            this.updatePath(tx, ty);
+        }
+        // следующая точка пути (дошли до промежуточной — берём следующую)
+        while (this._path.length > 1 && Math.hypot(this._path[0].x - this.footX, this._path[0].y - this.footY) <= 6) {
+            this._path.shift();
+        }
+        const wp = this._path.length > 1 ? this._path[0] : { x: tx, y: ty };
+        const beforeX = this.footX;
+        const beforeY = this.footY;
+        const result = this.stepTowards(wp.x, wp.y, tx, drawsDiffMs);
+        const moved = Math.hypot(this.footX - beforeX, this.footY - beforeY);
+        const expected = Villager.SPEED * drawsDiffMs / 1000;
+        this._stuckMs = moved < expected * 0.3 ? this._stuckMs + drawsDiffMs : 0;
+        if (result && wp.x === tx && wp.y === ty) {
+            this._path = [];
+            return true;
+        }
+        return false;
+    }
+
+    /** Один шаг к точке со скольжением вдоль препятствий. true — упёрлись и дальше не пройти */
+    private stepTowards(tx: number, ty: number, finalX: number, drawsDiffMs: number): boolean {
         const dx = tx - this.footX;
         const dy = ty - this.footY;
         const dist = Math.hypot(dx, dy);
-        if (dist <= stopDistance) {
-            this._isMoving = false;
-            return true;
+        if (dist < 0.5) {
+            return false;
         }
         const step = Math.min(dist, Villager.SPEED * drawsDiffMs / 1000);
         const sx = dx / dist * step;
         const sy = dy / dist * step;
+        const tx0 = finalX;
         this.face(tx, ty);
         this._isMoving = true;
         this._walkMs += drawsDiffMs;
 
-        // строения обходим: скольжение вдоль стены
+        // оказались внутри препятствия (поставили дерево/строение на жителя) — выходим свободно
+        if (this.isBlocked(this.footX, this.footY)) {
+            this.footX += sx;
+            this.footY += sy;
+            return false;
+        }
+
+        // строения и основания ресурсов обходим: скольжение вдоль стены
         const tries: [number, number][] = [[sx, sy], [sx === 0 ? step : Math.sign(sx) * step, 0], [0, sy === 0 ? step : Math.sign(sy) * step]];
         for (const [mx, my] of tries) {
             if (!this.isBlocked(this.footX + mx, this.footY + my)) {
@@ -247,7 +548,7 @@ export class Villager {
             }
         }
         // упёрлись — обходим вбок
-        const side = this.footX < tx ? -step : step;
+        const side = this.footX < tx0 ? -step : step;
         if (!this.isBlocked(this.footX + side, this.footY)) {
             this.footX += side;
             return false;
@@ -313,13 +614,36 @@ export class Villager {
     logic(drawsDiffMs: number): void {
         this._isMoving = false;
         const task = this._task;
-        if (this.health < Villager.HEALTH_MAX && !(task.kind === 'hunt' && task.phase === 'melee')) {
+        if (task.kind === 'hunt' && task.phase === 'melee') {
+            this._noDamageMs = 0; //в бою не восстанавливается
+        }
+        else {
+            this._noDamageMs += drawsDiffMs;
+        }
+        if (this.health < Villager.HEALTH_MAX && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
             this.health = Math.min(Villager.HEALTH_MAX, this.health + Villager.HEALTH_REGEN_PER_SEC * drawsDiffMs / 1000);
         }
         switch (task.kind) {
             case 'walk':
                 if (this.moveTo(task.x, task.y, drawsDiffMs)) {
                     this._task = { kind: 'idle' };
+                }
+                break;
+            case 'deliver':
+                if (this.deliver(drawsDiffMs)) {
+                    if (task.thenHunt) {
+                        this.huntNext();
+                    }
+                    else {
+                        this._task = { kind: 'idle' };
+                    }
+                }
+                break;
+            case 'huntWait':
+                task.scanMs += drawsDiffMs;
+                if (task.scanMs >= Villager.HUNT_SCAN_MS) {
+                    task.scanMs = 0;
+                    this.huntNext();
                 }
                 break;
             case 'chop':
@@ -451,7 +775,12 @@ export class Villager {
     private huntLogic(task: Extract<Task, { kind: 'hunt' }>, drawsDiffMs: number): void {
         const animal = task.animal;
         if (animal.isRemoved && task.phase !== 'deliver') {
-            this.stop();
+            if (task.auto) {
+                this.huntNext(); //добычу забрали — ищем другую
+            }
+            else {
+                this.stop();
+            }
             return;
         }
         switch (task.phase) {
@@ -547,7 +876,12 @@ export class Villager {
                 break;
             case 'deliver':
                 if (this.deliver(drawsDiffMs)) {
-                    this._task = { kind: 'idle' };
+                    if (task.auto) {
+                        this.huntNext();
+                    }
+                    else {
+                        this._task = { kind: 'idle' };
+                    }
                 }
                 break;
         }

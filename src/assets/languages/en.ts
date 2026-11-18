@@ -34,6 +34,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         BuildMenuTitle: 'Buildings',
         PlacingHint: 'LMB — place, RMB / Esc — cancel',
         NotEnoughResources: 'Not enough resources',
+        VillagerName: 'Villager',
+        DeselectUnitLabel: 'Deselect',
         Buildings: {
             shalash: 'Hut'
         }

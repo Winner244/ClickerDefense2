@@ -34,6 +34,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         BuildMenuTitle: 'Строения',
         PlacingHint: 'ЛКМ — поставить, ПКМ / Esc — отмена',
         NotEnoughResources: 'Не хватает ресурсов',
+        VillagerName: 'Житель',
+        DeselectUnitLabel: 'Снять выделение',
         Buildings: {
             shalash: 'Шалаш'
         }

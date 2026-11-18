@@ -32,6 +32,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         BuildMenuTitle: string,
         PlacingHint: string,
         NotEnoughResources: string,
+        VillagerName: string,
+        DeselectUnitLabel: string,
         Buildings: { [key: string]: string }
     },
     BuildingDialog: {

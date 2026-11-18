@@ -13,9 +13,12 @@ import { Buildings } from '../../../gameApp/buildings/Buildings';
 import { BuildingType } from '../../../gameApp/buildings/Building';
 import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
 import { Gamer } from '../../../gameApp/gamer/Gamer';
+import { Units } from '../../../gameApp/units/Units';
+import { Villager } from '../../../gameApp/units/Villager';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
+import villagerImg from '../../../assets/img/units/villager/villager_front_left.png';
 
 type Props = SettingsStore.SettingsState;
 
@@ -24,6 +27,7 @@ type ActionKey = 'build' | 'science';
 type State = {
     active: ActionKey | null;
     isPlacing: boolean;
+    selectedUnit: Villager | null;
 };
 
 /** Иконка молотка (строительство) */
@@ -42,7 +46,7 @@ const FlaskIcon = () => (
 );
 
 class ActionsPanel extends React.Component<Props, State> {
-    state: State = { active: null, isPlacing: Buildings.isPlacing };
+    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnit: Units.selected };
 
     private unsubscribe?: () => void;
 
@@ -56,6 +60,7 @@ class ActionsPanel extends React.Component<Props, State> {
             Gamer.woodCount.subscribe(refresh, false),
             Gamer.foodCount.subscribe(refresh, false),
             BuildingSettings.subscribe(refresh),
+            Units.subscribe(() => this.setState({ selectedUnit: Units.selected })),
         ];
     }
 
@@ -147,12 +152,31 @@ class ActionsPanel extends React.Component<Props, State> {
         );
     }
 
+    /** Выбранный житель: портрет справа от кнопок и крестик для снятия выделения */
+    private renderSelectedUnit(unit: Villager) {
+        const lang = this.props.language.ActionsPanel;
+        return (
+            <div className={s.unitPanel}>
+                <img className={clsx(s.unitPanel__image, 'nodrag')} src={villagerImg} alt={lang.VillagerName} title={lang.VillagerName} />
+                <button
+                    className={s.unitPanel__close}
+                    title={lang.DeselectUnitLabel}
+                    aria-label={lang.DeselectUnitLabel}
+                    onClick={() => Units.select(null)}
+                >
+                    ×
+                </button>
+            </div>
+        );
+    }
+
     render() {
         const lang = this.props.language.ActionsPanel;
         return (
             <div className={clsx(s.actionsPanel, 'noselect')}>
                 {this.renderButton('build', lang.BuildButtonLabel, <HammerIcon />)}
                 {this.renderButton('science', lang.ScienceButtonLabel, <FlaskIcon />)}
+                {this.state.selectedUnit && this.renderSelectedUnit(this.state.selectedUnit)}
                 {this.state.active === 'build' && this.renderBuildMenu()}
                 {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}</div>}
             </div>

@@ -3,6 +3,7 @@ import { Animal } from "./Animal";
 import { Helper } from "../helpers/Helper";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
+import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
 
 import ImageInitial1 from '../../assets/img/animals/deer/initial1.png';
@@ -188,7 +189,7 @@ export class Deer extends Animal {
         if (Buildings.isPointBlocked(targetX, targetY + this.height * 0.35)) {
             return true;
         }
-        return resourcesMined.some(resource => {
+        return resourcesMined.filter(r => !(r instanceof Bush)).some(resource => {
             const blockedWidth = resource.width / 2;
             const blockedHeight = resource.height / 5;
             const blockedLeft = resource.x + (resource.width - blockedWidth) / 2;

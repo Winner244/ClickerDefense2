@@ -37,7 +37,7 @@ export class Animal extends AttackedObject {
     private static readonly STUCK_ARROW_FADE_MS: number = 500; //последние мс стрела плавно тает
     static readonly FLEE_DISTANCE_MIN: number = 250; //дальность бегства после попадания (px)
     static readonly FLEE_DISTANCE_MAX: number = 550;
-    static readonly FLEE_FORBIDDEN_SIDE_PART: number = 0.15; //доля круга по каждую сторону от направления «назад», куда не бежит
+    static readonly FLEE_FORBIDDEN_SIDE_PART: number = 0.25; //доля круга по каждую сторону от направления «назад», куда не бежит (0.25 = 90°)
 
     meatAmount: number = 0; //сколько мяса (еды) даёт туша
     fleeSpeed: number = 300; //скорость бегства (px/с)
@@ -50,6 +50,11 @@ export class Animal extends AttackedObject {
     isPredator: boolean = false; //хищник (волк): игрок бьёт его мечом, а не стреляет из лука
     predator: Animal | null = null; //хищник, который сейчас гонится за этим животным
 
+    // ---------- восстановление здоровья ----------
+    static readonly REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
+    static readonly REGEN_FULL_MS: number = 40000; //за сколько мс восстанавливается от 0 до максимума
+
+    private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
     private _stuckArrows: StuckArrow[] = [];
     private _fleeX: number | null = null;
     private _fleeY: number | null = null;
@@ -98,7 +103,30 @@ export class Animal extends AttackedObject {
     protected onFleeEnd(): void { }
 
     get isFleeing(): boolean {
-        return this._fleeX !== null;
+        return this._fleeX !== null || this.predator !== null;
+    }
+
+    /** Животное в бою/погоне (переопределяется у хищников) */
+    get isInCombat(): boolean {
+        return false;
+    }
+
+    applyDamage(damage: number, x: number | null = null, y: number | null = null, attackingObject: AttackedObject | null = null, isCreateLabel: boolean = true): number {
+        this._noDamageMs = 0;
+        return super.applyDamage(damage, x, y, attackingObject, isCreateLabel);
+    }
+
+    /** Постепенное восстановление здоровья, пока животное не дерётся и не убегает */
+    private regenLogic(drawsDiffMs: number): void {
+        if (this.isDowned || this.isRemoved || this.isDead || this.isFleeing || this.isInCombat) {
+            this._noDamageMs = 0;
+            return;
+        }
+        this._noDamageMs += drawsDiffMs;
+        if (this._health >= this.healthMax || this._noDamageMs < Animal.REGEN_DELAY_MS) {
+            return;
+        }
+        this._health = Math.min(this.healthMax, this._health + this.healthMax * drawsDiffMs / Animal.REGEN_FULL_MS);
     }
 
     /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает */
@@ -176,6 +204,7 @@ export class Animal extends AttackedObject {
      * true — состояние обработано, обычную логику животного выполнять не нужно.
      */
     protected huntLogic(drawsDiffMs: number): boolean {
+        this.regenLogic(drawsDiffMs);
         if (this.isDowned) {
             this.currentState = null;
             if (this._fallMs > 0) {
