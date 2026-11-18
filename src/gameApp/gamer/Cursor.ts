@@ -5,6 +5,9 @@ import {Mouse} from './Mouse';
 import StandartImage from '../../assets/cursors/Standart.png';
 import HandImage from '../../assets/cursors/Hand.png';
 import HandActiveImage from '../../assets/cursors/HandActive.png';
+import BowImage from '../../assets/img/cursors/bow.png';
+import SwordImage from '../../assets/img/cursors/sword.png';
+import MeatImage from '../../assets/img/resources/food/meat.png';
 
 /** Отображение курсора мыши - единичный статичный класс */
 export class Cursor{
@@ -19,6 +22,27 @@ export class Cursor{
     static readonly handActive: HTMLImageElement = (() => {
         const img = new Image();
         img.src = HandActiveImage;
+        return img;
+    })();
+
+    /** Лук — охота на животных */
+    static readonly bow: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = BowImage;
+        return img;
+    })();
+
+    /** Меч — бой с хищниками */
+    static readonly sword: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = SwordImage;
+        return img;
+    })();
+
+    /** Мясо — разделка туши */
+    static readonly meat: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = MeatImage;
         return img;
     })();
 
@@ -41,6 +65,13 @@ export class Cursor{
 	{
         this.customCursor = null;
 		document.body.style.cursor = "url(" + cursor + "), auto";
+	}
+
+	/** Системный CSS-курсор (например 'nwse-resize') */
+	static setSystemCursor(cursor: string)
+	{
+        this.customCursor = null;
+		document.body.style.cursor = cursor;
 	}
 
 	/** Указательный палец (системный курсор) — для кликабельных объектов вроде строений */

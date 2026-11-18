@@ -16,6 +16,11 @@ import Tree5Image from '../../../assets/img/resources/tree/tree5.png';
 import Tree6Image from '../../../assets/img/resources/tree/tree6.png';  
 import Tree7Image from '../../../assets/img/resources/tree/tree7.png'; 
 import Tree8Image from '../../../assets/img/resources/tree/tree8.png'; 
+import Tree9Image from '../../../assets/img/resources/tree/restored_b_01.png';
+import Tree10Image from '../../../assets/img/resources/tree/restored_b_03.png';
+import Tree11Image from '../../../assets/img/resources/tree/restored_b_04.png';
+import Tree12Image from '../../../assets/img/resources/tree/restored_b_05.png';
+import Tree13Image from '../../../assets/img/resources/tree/restored_b_07.png';
 
 import Axe1Image from '../../../assets/img/cursors/axe1.png';  
 
@@ -35,6 +40,11 @@ export class Tree extends ResourceMined{
         Tree6Image,
         Tree7Image,
         Tree8Image,
+        Tree9Image,
+        Tree10Image,
+        Tree11Image,
+        Tree12Image,
+        Tree13Image,
     ];
 
     static readonly cursorAxe: HTMLImageElement = new Image();
@@ -57,6 +67,11 @@ export class Tree extends ResourceMined{
         5: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.88 },
         6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
         7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.8 },
+        8: { xMin: 0.42, xMax: 0.58, yMin: 0.55, yMax: 0.92 },
+        9: { xMin: 0.4, xMax: 0.54, yMin: 0.55, yMax: 0.9 },
+        10: { xMin: 0.43, xMax: 0.56, yMin: 0.7, yMax: 0.95 },
+        11: { xMin: 0.4, xMax: 0.54, yMin: 0.6, yMax: 0.92 },
+        12: { xMin: 0.43, xMax: 0.56, yMin: 0.65, yMax: 0.95 },
     };
 
     private static normalizeVariantByLength(variant: number, length: number): number {
@@ -118,6 +133,11 @@ export class Tree extends ResourceMined{
 			Tree.imageHandler.add(Tree.images).src = Tree6Image;
 			Tree.imageHandler.add(Tree.images).src = Tree7Image;
 			Tree.imageHandler.add(Tree.images).src = Tree8Image;
+			Tree.imageHandler.add(Tree.images).src = Tree9Image;
+			Tree.imageHandler.add(Tree.images).src = Tree10Image;
+			Tree.imageHandler.add(Tree.images).src = Tree11Image;
+			Tree.imageHandler.add(Tree.images).src = Tree12Image;
+			Tree.imageHandler.add(Tree.images).src = Tree13Image;
 			Tree.imageHandler.new(Tree.cursorAxe).src = Axe1Image;
 			AudioSystem.load(Axe1Sound);
 		}
@@ -144,14 +164,27 @@ export class Tree extends ResourceMined{
         if(this.woodClicksProgress >= required){
             this.woodClicksProgress = 0;
 
-            Wood.init();
-            const woodX = mouseX;
-            const woodY = mouseY;
-            const woodBottomY = this.y + this.height - this.height / 10;
-            const wood = new Wood(woodX,  woodY, woodBottomY, 1);
-            wood.x = mouseX - wood.width / 2;
-            Resources.AddResource(wood);
+            this.spawnWood(mouseX, mouseY);
         }
+    }
+
+    /** Из дерева выпадает бревно (падает от точки удара на землю у ствола) */
+    spawnWood(fromX: number, fromY: number): Wood {
+        Wood.init();
+        const woodBottomY = this.y + this.height - this.height / 10;
+        const wood = new Wood(fromX, fromY, woodBottomY, 1);
+        wood.x = fromX - wood.width / 2;
+        Resources.AddResource(wood);
+        return wood;
+    }
+
+    /** Точка у основания ствола (ноги дровосека встают рядом) */
+    get trunkBaseX(): number {
+        return this.x + this.width * (this.clickOffset.xMin + this.clickOffset.xMax) / 2;
+    }
+
+    get trunkBaseY(): number {
+        return this.y + this.height * this.clickOffset.yMax;
     }
 
     getCursorProgress(): { current: number; max: number; color?: string; borderColor?: string; backgroundColor?: string } | null {

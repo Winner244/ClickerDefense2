@@ -11,6 +11,7 @@ import { Labels } from '../../gameApp/labels/Labels';
 import { Draw } from '../../gameApp/gameSystems/Draw';
 
 import { ImageHandler } from '../../gameApp/ImageHandler';
+import { ObjectScale } from './ObjectScale';
 
 
 
@@ -25,6 +26,15 @@ export class AttackedObject {
     animation: AnimationInfinite | null = null;
 
     angle: number = 0; //угол поворота при отрисовке в градусах
+
+    /** масштаб относительно оригинального размера (ObjectScale.MIN..ObjectScale.MAX) */
+    get scale(): number {
+        return this._scale;
+    }
+    set scale(value: number) {
+        this._scale = ObjectScale.clamp(value);
+    }
+    protected _scale: number = 1;
 
     healthMax: number; //максимум хп
     defense: number = 0; //защита (уменьшает урон)
@@ -81,14 +91,14 @@ export class AttackedObject {
             return this.width / ((this.animation.image.width || 1) / this.animation.frames) * (this.animation.image.height || 1);
         }
 
-        return this.image.height;
+        return this.image.height * this.scale;
     }
     get width(): number {
         if (this.animation) {
-            return this.animation.image.width / this.animation.frames;
+            return this.animation.image.width / this.animation.frames * this.scale;
         }
 
-        return this.image.width;
+        return this.image.width * this.scale;
     }
 
     get shiftXForCenter() {
@@ -186,20 +196,25 @@ export class AttackedObject {
             ? imageOrAnimation.src
             : imageOrAnimation.image.src;
         const isInverted = invertSign < 0;
-        var key = src + '|' + frame + '|' + this.angle + '|' + (isInverted ? '1' : '0');
+        // canvas строится в реальном размере отрисовки (this.width/height), а не в размере исходного кадра:
+        // иначе у объектов с уменьшенным спрайтом (зайцы, олени) рамка и зона наведения больше картинки
+        const drawWidth = Math.max(1, this.width);
+        const drawHeight = Math.max(1, this.height);
+        var key = src + '|' + frame + '|' + this.angle + '|' + (isInverted ? '1' : '0') + '|' + Math.round(drawWidth) + 'x' + Math.round(drawHeight);
         if (key in this._canvas) {
             this.currentCanvas = this._canvas[key];
         }
         else {
-            var width = imageOrAnimation.width;
-            var height = imageOrAnimation.height;
+            var width = drawWidth;
+            var height = drawHeight;
 
             const angleRad = Math.abs(this.angle * Math.PI / 180);
             const canvasWidth = Math.max(1, Math.ceil(Math.abs(width * Math.cos(angleRad)) + Math.abs(height * Math.sin(angleRad))));
             const canvasHeight = Math.max(1, Math.ceil(Math.abs(width * Math.sin(angleRad)) + Math.abs(height * Math.cos(angleRad))));
 
             var newCanvas = new OffscreenCanvas(canvasWidth, canvasHeight);
-            var context = newCanvas.getContext('2d');
+            // canvas нужен для проверки наведения (getImageData каждый кадр) — держим его в памяти, а не на видеокарте
+            var context = newCanvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | null;
             if (context) {
                 context.setTransform(1, 0, 0, 1, canvasWidth / 2, canvasHeight / 2);
                 context.rotate(this.angle * Math.PI / 180);

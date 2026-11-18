@@ -9,6 +9,12 @@ import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
 import { IAnimalAnimations, IAnimalImages } from '../../models/CollectionImages';
 import { State } from '../../models/State';
+import { Buildings } from '../buildings/Buildings';
+import { Arrows } from '../units/Arrows';
+import { Draw } from '../gameSystems/Draw';
+
+/** Стрела, застрявшая в животном (координаты в системе спрайта, до отражения) */
+type StuckArrow = { x: number; y: number; angle: number; bornAt: number };
 
 
 /** Базовый класс для всех животных */
@@ -22,6 +28,33 @@ export class Animal extends AttackedObject {
     animationsCollection: IAnimalAnimations; //коллекция анимаций для разных вариаций оленёнка
     currentState: State | null; //текущее состояние животного
     states: { [key: string]: State } = {}; //все состояния животного
+
+    // ---------- охота ----------
+    static readonly HUNT_HITS: number = 5; //попаданий стрелой, чтобы животное упало
+    static readonly BUTCHER_CLICKS: number = 5; //кликов игрока, чтобы разделать тушу
+    private static readonly FALL_DURATION_MS: number = 350;
+    static readonly STUCK_ARROW_LIFE_MS: number = 5000; //через сколько исчезает воткнутая стрела
+    private static readonly STUCK_ARROW_FADE_MS: number = 500; //последние мс стрела плавно тает
+    static readonly FLEE_DISTANCE_MIN: number = 250; //дальность бегства после попадания (px)
+    static readonly FLEE_DISTANCE_MAX: number = 550;
+    static readonly FLEE_FORBIDDEN_SIDE_PART: number = 0.15; //доля круга по каждую сторону от направления «назад», куда не бежит
+
+    meatAmount: number = 0; //сколько мяса (еды) даёт туша
+    fleeSpeed: number = 300; //скорость бегства (px/с)
+    isDowned: boolean = false; //подстрелено и лежит
+    isRemoved: boolean = false; //убрано с карты
+    butcherClicks: number = 0; //прогресс разделки игроком
+    huntedBy: object | null = null; //житель, который охотится/разделывает
+
+    // ---------- хищники ----------
+    isPredator: boolean = false; //хищник (волк): игрок бьёт его мечом, а не стреляет из лука
+    predator: Animal | null = null; //хищник, который сейчас гонится за этим животным
+
+    private _stuckArrows: StuckArrow[] = [];
+    private _fleeX: number | null = null;
+    private _fleeY: number | null = null;
+    private _lastFleeAngle: number | null = null; //направление прошлого бегства (радианы)
+    private _fallMs: number = 0;
 
     constructor(
         x: number,
@@ -54,6 +87,199 @@ export class Animal extends AttackedObject {
         if (this._health <= 0) {
             this.isDead = true;
         }
+    }
+
+    /** Домашняя точка и радиус обитания (переопределяется у конкретных животных) */
+    protected getHome(): { x: number; y: number; radius: number } {
+        return { x: this.centerX, y: this.centerY, radius: 200 };
+    }
+
+    /** Вызывается, когда животное перестало убегать — вернуть свою логику в спокойное состояние */
+    protected onFleeEnd(): void { }
+
+    get isFleeing(): boolean {
+        return this._fleeX !== null;
+    }
+
+    /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает */
+    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number): void {
+        if (this.isDowned || this.isRemoved) {
+            return;
+        }
+        const invert = this.isLeft ? 1 : -1;
+        this._stuckArrows.push({
+            x: (hitX - this.centerX) * invert,
+            y: hitY - this.centerY,
+            angle: invert > 0 ? angle : Math.PI - angle,
+            bornAt: performance.now(),
+        });
+        this.applyDamage(1, hitX, hitY, null, false);
+        if (this._health <= 0) {
+            this.fallDown();
+            return;
+        }
+        this.onHuntHit(fromX, fromY);
+    }
+
+    /** Реакция на попадание стрелой (по умолчанию — убежать). Хищники переопределяют */
+    protected onHuntHit(fromX: number, fromY: number): void {
+        this.startHuntFlee(fromX, fromY);
+    }
+
+    /** Животное падает замертво (туша, которую можно разделать) */
+    protected fallDown(): void {
+        this.isDowned = true;
+        this._fleeX = this._fleeY = null;
+        this._fallMs = Animal.FALL_DURATION_MS;
+        this.currentState = null;
+        this.predator = null;
+    }
+
+    /** Укус хищника */
+    onBitten(damage: number, x: number, y: number): void {
+        if (this.isDowned || this.isRemoved) {
+            return;
+        }
+        this.applyDamage(damage, x, y, null, true);
+        if (this._health <= 0) {
+            this.fallDown();
+        }
+    }
+
+    /** Удар в ближнем бою (меч игрока — attacker null, топор жителя — сам житель). Только у хищников */
+    onMeleeHit(damage: number, x: number, y: number, attacker: object | null): void { }
+
+    /**
+     * Бегство после попадания: случайное направление и случайная дальность, радиус обитания не ограничивает.
+     * Назад, туда откуда прибежало (при первом попадании — к стрелку), не бежит: этот сектор исключён.
+     */
+    private startHuntFlee(fromX: number, fromY: number): void {
+        const forbidden = this._lastFleeAngle !== null
+            ? this._lastFleeAngle + Math.PI //откуда прибежало
+            : Math.atan2(fromY - this.centerY, fromX - this.centerX); //к стрелку
+        const halfSector = Math.PI * 2 * Animal.FLEE_FORBIDDEN_SIDE_PART;
+        // случайный угол вне запрещённого сектора [forbidden - halfSector, forbidden + halfSector]
+        const angle = forbidden + halfSector + Math.random() * (Math.PI * 2 - halfSector * 2);
+        const dist = Animal.FLEE_DISTANCE_MIN + Math.random() * (Animal.FLEE_DISTANCE_MAX - Animal.FLEE_DISTANCE_MIN);
+        this._lastFleeAngle = angle;
+        this._fleeX = this.centerX + Math.cos(angle) * dist;
+        this._fleeY = this.centerY + Math.sin(angle) * dist * 0.7; //по вертикали карта «сжата» видом сверху
+        this.speed = this.fleeSpeed;
+        if (Math.abs(this._fleeX - this.centerX) >= 1) {
+            this.isLeft = this._fleeX < this.centerX;
+        }
+        this.animationsCollection.animationWalking.restart();
+    }
+
+    /**
+     * Охотничья логика (бегство после попадания, лежащая туша).
+     * true — состояние обработано, обычную логику животного выполнять не нужно.
+     */
+    protected huntLogic(drawsDiffMs: number): boolean {
+        if (this.isDowned) {
+            this.currentState = null;
+            if (this._fallMs > 0) {
+                this._fallMs = Math.max(0, this._fallMs - drawsDiffMs);
+            }
+            const t = 1 - this._fallMs / Animal.FALL_DURATION_MS;
+            this.angle = Math.round(t * 180 / 15) * 15 * (this.isLeft ? -1 : 1); //заваливается на спину
+            return true;
+        }
+        if (this.predator) {
+            if (this.predator.isDowned || this.predator.isRemoved) {
+                this.predator = null;
+                this._fleeX = this._fleeY = null;
+                this.onFleeEnd();
+                return false;
+            }
+            this._fleeX = this._fleeY = null;
+            this.fleeFromPredator(this.predator, drawsDiffMs);
+            return true;
+        }
+        if (this._fleeX === null || this._fleeY === null) {
+            return false;
+        }
+        this.currentState = this.states['walking'] ?? null;
+        const step = this.speed * drawsDiffMs / 1000;
+        const dx = this._fleeX - this.centerX;
+        const dy = this._fleeY - this.centerY;
+        const dist = Math.hypot(dx, dy);
+        const nx = this.centerX + (dist > 0 ? dx / dist * Math.min(step, dist) : 0);
+        const ny = this.centerY + (dist > 0 ? dy / dist * Math.min(step, dist) : 0);
+        if (dist <= step || Buildings.isPointBlocked(nx, ny + this.height * 0.35)) {
+            this._fleeX = this._fleeY = null;
+            this.onFleeEnd();
+            return false;
+        }
+        this.x = nx - this.width / 2;
+        this.y = ny - this.height / 2;
+        return true;
+    }
+
+    /** Бегство от хищника: прочь от него, огибая строения (деревья не мешают) */
+    private fleeFromPredator(predator: Animal, drawsDiffMs: number): void {
+        this.currentState = this.states['walking'] ?? null;
+        this.speed = this.fleeSpeed;
+        let dx = this.centerX - predator.centerX;
+        let dy = this.centerY - predator.centerY;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) {
+            dx = this.isLeft ? -1 : 1;
+            dy = 0;
+        }
+        else {
+            dx /= len;
+            dy /= len;
+        }
+        const step = this.fleeSpeed * drawsDiffMs / 1000;
+        const baseAngle = Math.atan2(dy, dx);
+        for (const turn of [0, 35, -35, 70, -70, 110, -110]) {
+            const a = baseAngle + turn * Math.PI / 180;
+            const nx = this.centerX + Math.cos(a) * step;
+            const ny = this.centerY + Math.sin(a) * step;
+            if (Buildings.isPointBlocked(nx, ny + this.height * 0.35)) {
+                continue;
+            }
+            if (Math.abs(nx - this.centerX) >= 0.5) {
+                this.isLeft = nx < this.centerX;
+            }
+            this.x = nx - this.width / 2;
+            this.y = ny - this.height / 2;
+            return;
+        }
+        //зажат строениями — стоит на месте
+    }
+
+    /** Игрок кликает по туше: 5 кликов — мясо готово. true — туша разделана */
+    butcherClick(): boolean {
+        this.butcherClicks = Math.min(Animal.BUTCHER_CLICKS, this.butcherClicks + 1);
+        return this.butcherClicks >= Animal.BUTCHER_CLICKS;
+    }
+
+    /** Застрявшие стрелы (у упавшего животного — обломанные пополам) */
+    protected drawStuckArrows(): void {
+        const now = performance.now();
+        this._stuckArrows = this._stuckArrows.filter(a => now - a.bornAt < Animal.STUCK_ARROW_LIFE_MS);
+        if (!this._stuckArrows.length) {
+            return;
+        }
+        const ctx = Draw.ctx;
+        ctx.save();
+        ctx.translate(this.centerX, this.centerY);
+        ctx.rotate(this.angle * Math.PI / 180);
+        if (!this.isLeft) {
+            ctx.scale(-1, 1);
+        }
+        this._stuckArrows.forEach(a => {
+            ctx.globalAlpha = Math.min(1, (Animal.STUCK_ARROW_LIFE_MS - (now - a.bornAt)) / Animal.STUCK_ARROW_FADE_MS);
+            if (this.isDowned) {
+                Arrows.drawArrow(a.x, a.y, a.angle, 0.45, 0.8, ctx);
+            }
+            else {
+                Arrows.drawArrow(a.x, a.y, a.angle, 0, 0.8, ctx);
+            }
+        });
+        ctx.restore();
     }
 
     playSound(): void { }
@@ -91,7 +317,10 @@ export class Animal extends AttackedObject {
                 this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
         }
 
-        this.drawHealth();
+        this.drawStuckArrows();
+        if (!this.isDowned) {
+            this.drawHealth();
+        }
     }
 
     drawObject(

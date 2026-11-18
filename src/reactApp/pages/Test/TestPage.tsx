@@ -13,6 +13,8 @@ import {Menu} from '../../components/Menu/Menu';
 import {Game} from '../../../gameApp/gameSystems/Game';
 import {Deer} from '../../../gameApp/animals/Deer';
 import {Hare} from '../../../gameApp/animals/Hare';
+import {Wolf} from '../../../gameApp/animals/Wolf';
+import {Units} from '../../../gameApp/units/Units';
 import { Tree } from '../../../gameApp/resources/mined/Tree';
 import { Wood } from '../../../gameApp/resources/collected/Wood';
 
@@ -87,6 +89,26 @@ class TestPage extends React.Component {
             }
         },
 
+        {
+            key: 'Wolf',
+            code: () => {
+                Hare.init();
+                Deer.init();
+                Wolf.init();
+
+                Resources.AddResource(new Tree(0, 50, 0));
+                Resources.AddResource(new Tree(1200, 350, 5));
+
+                Animals.add(new Wolf(150, 300));
+                Animals.add(new Hare(600, 250));
+                Animals.add(new Hare(750, 500));
+                Animals.add(new Deer(1000, 300));
+
+                Menu.hide();
+                Game.continue();
+            }
+        },
+
     ];
 
     waitLoadingImage(imageHandler: ImageHandler, callback: Function){
@@ -112,6 +134,7 @@ class TestPage extends React.Component {
     }
 
     componentDidMount(){
+        (window as any).__debug = { Units, Animals, Wolf }; //отладка тестов из консоли
         //pre load sounds/images
         const variant = this.getSelectedTestNumber();
         if(variant > 0){

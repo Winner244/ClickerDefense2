@@ -50,6 +50,17 @@ export class FruitTree extends Tree {
 		}
 	}
 
+	/** Иконка собранной еды (для надписей и того, что несёт житель) */
+	static get fruitIcon(): HTMLImageElement {
+		return FruitTree.apple;
+	}
+
+	/** Точка (в координатах картинки) попадает в крону с плодами */
+	isFruitPoint(localX: number, localY: number): boolean {
+		return localX > this.width * FruitTree.CLICK_FRUIT_OFFSET.xMin && localX < this.width * FruitTree.CLICK_FRUIT_OFFSET.xMax &&
+			localY > this.height * FruitTree.CLICK_FRUIT_OFFSET.yMin && localY < this.height * FruitTree.CLICK_FRUIT_OFFSET.yMax;
+	}
+
 	static getEditorImage(): HTMLImageElement | null {
 		if (!FruitTree.fruitImages.length) {
 			return null;

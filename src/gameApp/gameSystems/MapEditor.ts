@@ -2,10 +2,11 @@ import { Buildings } from '../buildings/Buildings';
 import { Draw } from './Draw';
 import { Camera } from './Camera';
 import { Mouse } from '../gamer/Mouse';
+import { Cursor } from '../gamer/Cursor';
 import { Resources } from '../resources/Resources';
 import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { ResourceMined } from '../resources/mined/ResourceMined';
-import { MapStorage } from '../resources/MapStorage';
+import { MapStorage, MapResourceDto } from '../resources/MapStorage';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
@@ -15,6 +16,8 @@ import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
 import { Deer } from '../animals/Deer';
 import { Hare } from '../animals/Hare';
+import { Wolf } from '../animals/Wolf';
+import { ObjectScale } from '../../models/objects/ObjectScale';
 
 
 export type PaletteSelection =
@@ -23,13 +26,14 @@ export type PaletteSelection =
     | { type: 'bush'; variant: number }
     | { type: 'grass'; variant: number }
     | { type: 'deer' }
-    | { type: 'hare' };
+    | { type: 'hare' }
+    | { type: 'wolf' };
 
 export type MapEditorUiState = {
     palette: PaletteSelection | null;
     selectedResourceId: string | null;
     hoveredResourceId: string | null;
-    selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | null;
+    selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf' | null;
     deerRadius: number | null;
 };
 
@@ -46,7 +50,7 @@ export class MapEditor {
 
     /** Сейчас перетаскивается объект карты (камеру в это время не двигаем) */
     static get isDraggingObject(): boolean {
-        return MapEditor.isActive && MapEditor.draggingResourceId !== null;
+        return MapEditor.isActive && (MapEditor.draggingResourceId !== null || MapEditor.resizing !== null);
     }
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
@@ -55,8 +59,22 @@ export class MapEditor {
     private static deerGhostImage: HTMLImageElement | null = null;
     private static hareRadius: number = Hare.DEFAULT_RADIUS;
     private static hareGhostImage: HTMLImageElement | null = null;
+    private static wolfRadius: number = Wolf.DEFAULT_RADIUS;
+    private static wolfGhostImage: HTMLImageElement | null = null;
+    /** Масштабирование выделенного объекта за угол рамки */
+    private static readonly RESIZE_HANDLE_PX: number = 10;
+    private static resizing: { resourceId: string; centerX: number; centerY: number; startDist: number; startScale: number } | null = null;
+    private static isResizeCursorShown: boolean = false;
 
     private static listeners: Array<(state: MapEditorUiState) => void> = [];
+
+    /** История для Ctrl+Z: снимки карты до каждого изменения */
+    private static readonly HISTORY_LIMIT: number = 100;
+    private static readonly COALESCE_MS: number = 1000;
+    private static history: MapResourceDto[][] = [];
+    private static lastSnapshot: MapResourceDto[] = [];
+    private static lastCoalesceKey: string | null = null;
+    private static lastChangeAtMs: number = 0;
 
     static subscribe(listener: (state: MapEditorUiState) => void): () => void {
         this.listeners.push(listener);
@@ -73,8 +91,10 @@ export class MapEditor {
 
     private static getUiState(): MapEditorUiState {
         const selectedObject = this.getObjectById(this.selectedResourceId);
-        const selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | null =
-            selectedObject instanceof Hare
+        const selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf' | null =
+            selectedObject instanceof Wolf
+                ? 'wolf'
+                : selectedObject instanceof Hare
                 ? 'hare'
                 : selectedObject instanceof Deer
                 ? 'deer'
@@ -89,13 +109,15 @@ export class MapEditor {
                         : null;
 
         const deerRadius: number | null =
-            selectedObject instanceof Deer || selectedObject instanceof Hare
+            selectedObject instanceof Deer || selectedObject instanceof Hare || selectedObject instanceof Wolf
                 ? selectedObject.radius
                 : this.palette?.type === 'deer'
                     ? this.deerRadius
                     : this.palette?.type === 'hare'
                         ? this.hareRadius
-                        : null;
+                        : this.palette?.type === 'wolf'
+                            ? this.wolfRadius
+                            : null;
 
         return {
             palette: this.palette,
@@ -117,10 +139,13 @@ export class MapEditor {
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
         MapEditor.lastPointerWorld = null;
+        MapEditor.resetHistory();
         MapEditor.notify();
     }
 
     static exit(): void {
+        MapEditor.resizing = null;
+        MapEditor.updateResizeCursor(null);
         MapEditor.isActive = false;
         MapEditor.palette = null;
         MapEditor.hoveredResourceId = null;
@@ -143,19 +168,70 @@ export class MapEditor {
     /** Радиус спавна для выбранного/создаваемого животного (олень или заяц) */
     static setDeerRadius(radius: number): void {
         const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
-        if (selected instanceof Hare || MapEditor.palette?.type === 'hare') {
+        if (selected instanceof Wolf || (!selected && MapEditor.palette?.type === 'wolf')) {
+            MapEditor.wolfRadius = radius;
+        }
+        else if (selected instanceof Hare || MapEditor.palette?.type === 'hare') {
             MapEditor.hareRadius = radius;
         }
         else {
             MapEditor.deerRadius = radius;
         }
 
-        if (selected instanceof Deer || selected instanceof Hare) {
+        if (selected instanceof Deer || selected instanceof Hare || selected instanceof Wolf) {
             selected.radius = radius;
-            MapEditor.saveTempMap();
+            MapEditor.saveTempMap('radius:' + selected.id);
         }
 
         MapEditor.notify();
+    }
+
+    /** Изменить размер объекта, центр остаётся на месте */
+    private static applyScale(target: EditorSelectable, value: number, centerX: number, centerY: number): void {
+        target.scale = ObjectScale.clamp(value);
+        target.x = centerX - target.width / 2;
+        target.y = centerY - target.height / 2;
+
+        if (target instanceof ResourceMined) {
+            Resources.resortMined();
+        }
+    }
+
+    /** Угол рамки выделенного объекта под курсором */
+    private static getResizeCorner(worldX: number, worldY: number): { x: number; y: number; cursor: string } | null {
+        const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
+        if (!selected) {
+            return null;
+        }
+
+        const half = MapEditor.RESIZE_HANDLE_PX / Camera.zoom;
+        return MapEditor.getFrameCorners(MapEditor.getBounds(selected))
+            .find(corner => Math.abs(worldX - corner.x) <= half && Math.abs(worldY - corner.y) <= half) ?? null;
+    }
+
+    private static getFrameCorners(bounds: { x: number; y: number; width: number; height: number }): Array<{ x: number; y: number; cursor: string }> {
+        const padding = 6 / Camera.zoom;
+        const left = bounds.x - padding;
+        const top = bounds.y - padding;
+        const right = bounds.x + bounds.width + padding;
+        const bottom = bounds.y + bounds.height + padding;
+        return [
+            { x: left, y: top, cursor: 'nwse-resize' },
+            { x: right, y: bottom, cursor: 'nwse-resize' },
+            { x: right, y: top, cursor: 'nesw-resize' },
+            { x: left, y: bottom, cursor: 'nesw-resize' },
+        ];
+    }
+
+    private static updateResizeCursor(cursor: string | null): void {
+        if (cursor) {
+            Cursor.setSystemCursor(cursor);
+            MapEditor.isResizeCursorShown = true;
+        }
+        else if (MapEditor.isResizeCursorShown) {
+            Cursor.setCursor(Cursor.default);
+            MapEditor.isResizeCursorShown = false;
+        }
     }
 
     static setUiBlocked(isBlocked: boolean): void {
@@ -212,6 +288,45 @@ export class MapEditor {
             return;
         }
 
+        // --- масштабирование за угол рамки ---
+        if (MapEditor.resizing) {
+            const target = MapEditor.getObjectById(MapEditor.resizing.resourceId);
+            if (!target || !Mouse.isLeftDown) {
+                MapEditor.resizing = null;
+                MapEditor.saveTempMap();
+                MapEditor.notify();
+            }
+            else {
+                const r = MapEditor.resizing;
+                const dist = Math.hypot(worldX - r.centerX, worldY - r.centerY);
+                MapEditor.applyScale(target, r.startScale * dist / r.startDist, r.centerX, r.centerY);
+                Mouse.isClick = false;
+                return;
+            }
+        }
+
+        const resizeCorner = MapEditor.palette ? null : MapEditor.getResizeCorner(worldX, worldY);
+        MapEditor.updateResizeCursor(resizeCorner?.cursor ?? null);
+
+        if (Mouse.isClick && resizeCorner) {
+            const selected = MapEditor.getObjectById(MapEditor.selectedResourceId);
+            if (selected) {
+                const centerX = selected.x + selected.width / 2;
+                const centerY = selected.y + selected.height / 2;
+                MapEditor.resizing = {
+                    resourceId: selected.id,
+                    centerX,
+                    centerY,
+                    startDist: Math.max(1, Math.hypot(worldX - centerX, worldY - centerY)),
+                    startScale: selected.scale,
+                };
+                MapEditor.draggingResourceId = null;
+                MapEditor.dragOffset = null;
+                Mouse.isClick = false;
+                return;
+            }
+        }
+
         if (MapEditor.draggingResourceId && !Mouse.isLeftDown) {
             MapEditor.draggingResourceId = null;
             MapEditor.dragOffset = null;
@@ -224,7 +339,7 @@ export class MapEditor {
                 dragged.x = worldX - MapEditor.dragOffset.x;
                 dragged.y = worldY - MapEditor.dragOffset.y;
 
-				if (!(dragged instanceof Grass) && !(dragged instanceof Deer) && !(dragged instanceof Hare)) {
+				if (!(dragged instanceof Grass) && !(dragged instanceof Deer) && !(dragged instanceof Hare) && !(dragged instanceof Wolf)) {
 					Resources.resortMined();
 				}
             }
@@ -272,7 +387,7 @@ export class MapEditor {
             return;
         }
 
-        if (MapEditor.selectedResourceId && (resource instanceof Deer || resource instanceof Hare)) {
+        if (MapEditor.selectedResourceId && (resource instanceof Deer || resource instanceof Hare || resource instanceof Wolf)) {
             MapEditor.drawRadiusCircle(resource.centerX, resource.centerY, resource.radius);
         }
 
@@ -288,6 +403,9 @@ export class MapEditor {
             bounds.height + padding * 2);
 
         MapEditor.drawDeleteButton(resource, bounds);
+        if (MapEditor.selectedResourceId === resource.id) {
+            MapEditor.drawResizeHandles(bounds);
+        }
         Draw.ctx.restore();
     }
 
@@ -377,6 +495,25 @@ export class MapEditor {
                 return;
             }
 
+            case 'wolf': {
+                if (!MapEditor.wolfGhostImage) {
+                    MapEditor.wolfGhostImage = new Image();
+                    MapEditor.wolfGhostImage.src = Wolf.EDITOR_IMAGE_URL;
+                }
+                const image = MapEditor.wolfGhostImage;
+                if (!image.complete || !image.width) {
+                    return;
+                }
+                const width = Wolf.DISPLAY_WIDTH_PX;
+                const height = width / image.width * image.height;
+                MapEditor.drawRadiusCircle(worldX, worldY, MapEditor.wolfRadius);
+                Draw.ctx.save();
+                Draw.ctx.globalAlpha = 0.9;
+                Draw.ctx.drawImage(image, worldX - width / 2, worldY - height / 2, width, height);
+                Draw.ctx.restore();
+                return;
+            }
+
             case 'hare': {
                 if (!MapEditor.hareGhostImage) {
                     MapEditor.hareGhostImage = new Image();
@@ -434,6 +571,17 @@ export class MapEditor {
         Draw.ctx.strokeStyle = 'rgba(38, 200, 80, 0.95)';
         Draw.ctx.stroke();
         Draw.ctx.restore();
+    }
+
+    private static drawResizeHandles(bounds: { x: number; y: number; width: number; height: number }): void {
+        const size = 10 / Camera.zoom;
+        Draw.ctx.lineWidth = 2 / Camera.zoom;
+        Draw.ctx.fillStyle = '#fff7e0';
+        Draw.ctx.strokeStyle = '#111111';
+        MapEditor.getFrameCorners(bounds).forEach(corner => {
+            Draw.ctx.fillRect(corner.x - size / 2, corner.y - size / 2, size, size);
+            Draw.ctx.strokeRect(corner.x - size / 2, corner.y - size / 2, size, size);
+        });
     }
 
     private static drawDeleteButton(resource: EditorSelectable, bounds: { x: number; y: number; width: number; height: number }): void {
@@ -520,7 +668,7 @@ export class MapEditor {
         if (obj instanceof Grass) {
             Floor.removeGrass(obj.id);
         }
-        else if (obj instanceof Deer || obj instanceof Hare) {
+        else if (obj instanceof Deer || obj instanceof Hare || obj instanceof Wolf) {
             Animals.removeById(obj.id);
         }
         else {
@@ -575,6 +723,13 @@ export class MapEditor {
                 newGrass.y = worldY - newGrass.height / 2;
                 break;
 
+            case 'wolf': {
+                Wolf.init();
+                const wolf = new Wolf(worldX, worldY, MapEditor.wolfRadius);
+                newAnimal = wolf;
+                break;
+            }
+
             case 'hare': {
                 Hare.init();
                 const hare = new Hare(worldX, worldY, MapEditor.hareRadius);
@@ -619,8 +774,63 @@ export class MapEditor {
         }
     }
 
-    private static saveTempMap(): void {
-        MapStorage.persistTempFromResources();
+    /**
+     * Сохраняет карту и кладёт предыдущее состояние в историю.
+     * coalesceKey: серия изменений с одинаковым ключом (слайдер радиуса) = один шаг отмены.
+     */
+    private static saveTempMap(coalesceKey: string | null = null): void {
+        const current = MapStorage.persistTempFromResources();
+        if (JSON.stringify(current) === JSON.stringify(MapEditor.lastSnapshot)) {
+            return;
+        }
+
+        const now = Date.now();
+        const isCoalesced = coalesceKey !== null
+            && coalesceKey === MapEditor.lastCoalesceKey
+            && now - MapEditor.lastChangeAtMs < MapEditor.COALESCE_MS;
+
+        if (!isCoalesced) {
+            MapEditor.history.push(MapEditor.lastSnapshot);
+            if (MapEditor.history.length > MapEditor.HISTORY_LIMIT) {
+                MapEditor.history.shift();
+            }
+        }
+
+        MapEditor.lastSnapshot = current;
+        MapEditor.lastCoalesceKey = coalesceKey;
+        MapEditor.lastChangeAtMs = now;
+    }
+
+    private static resetHistory(): void {
+        MapEditor.history = [];
+        MapEditor.lastSnapshot = MapStorage.exportFromResources();
+        MapEditor.lastCoalesceKey = null;
+        MapEditor.lastChangeAtMs = 0;
+    }
+
+    /** Ctrl+Z — отменить последнее действие */
+    static undo(): boolean {
+        if (!MapEditor.isActive) {
+            return false;
+        }
+
+        const previous = MapEditor.history.pop();
+        if (!previous) {
+            return false;
+        }
+
+        // корректно уничтожаем текущих животных перед пересозданием карты
+        Animals.all.slice().forEach(animal => Animals.removeById(animal.id));
+        MapStorage.applyMap(previous);
+        MapStorage.saveTemp(previous);
+
+        MapEditor.lastSnapshot = previous;
+        MapEditor.lastCoalesceKey = null;
+        MapEditor.lastChangeAtMs = 0;
+        MapEditor.draggingResourceId = null;
+        MapEditor.dragOffset = null;
+        MapEditor.clearSelection();
+        return true;
     }
 
     private static findResource(worldX: number, worldY: number): EditorSelectable | null {

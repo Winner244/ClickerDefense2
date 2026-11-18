@@ -66,7 +66,6 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         HeaderLabel: 'Map editor',
         SubtitleLabel: 'All actions are saved automatically',
 
-        SectionResourcesLabel: 'Resources',
         SectionResourcesTreesLabel: 'Trees',
         TreeLabel: 'Tree',
         FruitTreeLabel: 'Fruit tree',
@@ -83,6 +82,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         SectionAnimalsLabel: 'Animals',
         SectionAnimalsDeerLabel: 'Deer',
         SectionAnimalsHareLabel: 'Hare',
+        SectionAnimalsWolfLabel: 'Wolf',
 
         AnimalCreatingRadiusLabel: 'Creating radius',
 
@@ -91,6 +91,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         HintLine1: 'LMB — place an item or select an existing one. Drag the selected object.',
         HintLine2: 'RMB or Esc — clear selection.',
         HintLine3: 'Delete or trash button — delete the object.',
+        HintLine4: 'Ctrl + Z — undo the last action.',
         SaveButtonLabel: 'Save',
         SavedStatusLabel: 'Saved',
     }

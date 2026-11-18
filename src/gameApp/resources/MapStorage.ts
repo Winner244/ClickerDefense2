@@ -7,8 +7,10 @@ import { Grass } from '../floor/Grass';
 import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
 import { Hare } from '../animals/Hare';
+import { Wolf } from '../animals/Wolf';
+import { ObjectScale } from '../../models/objects/ObjectScale';
 
-export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare';
+export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf';
 
 export interface MapResourceDto {
     type: MapResourceType;
@@ -17,6 +19,7 @@ export interface MapResourceDto {
     y: number;
     variant?: number;
     radius?: number;
+    scale?: number;
 }
 
 export class MapStorage {
@@ -81,6 +84,7 @@ export class MapStorage {
               type: 'fruit_tree',
               x: resource.x,
               y: resource.y,
+              scale: MapStorage.scaleOrUndefined(resource.scale),
             });
           }
           else if (resource instanceof Bush) {
@@ -89,6 +93,7 @@ export class MapStorage {
                   x: resource.x,
                   y: resource.y,
                   variant: resource.variant,
+                  scale: MapStorage.scaleOrUndefined(resource.scale),
               });
           }
           else if (resource instanceof Tree) {
@@ -97,6 +102,7 @@ export class MapStorage {
                   x: resource.x,
                   y: resource.y,
                   variant: resource.variant,
+                  scale: MapStorage.scaleOrUndefined(resource.scale),
               });
           }
         });
@@ -108,12 +114,16 @@ export class MapStorage {
                 x: item.x,
                 y: item.y,
                 variant: item.variant,
+                scale: MapStorage.scaleOrUndefined(item.scale),
             });
         });
 
         Animals.all.forEach(animal => {
+            if (animal instanceof Wolf) {
+                map.push({ type: 'wolf', x: animal.x, y: animal.y, radius: animal.radius, scale: MapStorage.scaleOrUndefined(animal.scale) });
+            }
             if (animal instanceof Hare) {
-                map.push({ type: 'hare', x: animal.x, y: animal.y, radius: animal.radius });
+                map.push({ type: 'hare', x: animal.x, y: animal.y, radius: animal.radius, scale: MapStorage.scaleOrUndefined(animal.scale) });
             }
             if (animal instanceof Deer) {
                 map.push({
@@ -121,6 +131,7 @@ export class MapStorage {
                     x: animal.x,
                     y: animal.y,
                     radius: animal.radius,
+                    scale: MapStorage.scaleOrUndefined(animal.scale),
                 });
             }
         });
@@ -149,37 +160,68 @@ export class MapStorage {
     }
 
     private static spawnResource(item: MapResourceDto): void {
+        const scale = ObjectScale.clamp(item.scale ?? 1);
         switch (item.type) {
-            case 'tree':
+            case 'tree': {
                 Tree.init();
-                Resources.AddResource(new Tree(item.x, item.y, item.variant ?? 0));
+                const tree = new Tree(item.x, item.y, item.variant ?? 0);
+                tree.scale = scale;
+                Resources.AddResource(tree);
                 break;
+            }
 
-			case 'fruit_tree':
-				FruitTree.init();
-				Resources.AddResource(new FruitTree(item.x, item.y));
-				break;
+            case 'fruit_tree': {
+                FruitTree.init();
+                const fruitTree = new FruitTree(item.x, item.y);
+                fruitTree.scale = scale;
+                Resources.AddResource(fruitTree);
+                break;
+            }
 
-            case 'bush':
+            case 'bush': {
                 Bush.init();
-                Resources.AddResource(new Bush(item.x, item.y, item.variant ?? 0));
+                const bush = new Bush(item.x, item.y, item.variant ?? 0);
+                bush.scale = scale;
+                Resources.AddResource(bush);
                 break;
+            }
 
-            case 'grass':
+            case 'grass': {
                 Grass.init();
-                Floor.addGrass(new Grass(item.x, item.y, item.variant ?? 0, item.id));
+                const grass = new Grass(item.x, item.y, item.variant ?? 0, item.id);
+                grass.scale = scale;
+                Floor.addGrass(grass);
                 break;
+            }
 
-            case 'deer':
+            case 'deer': {
                 Deer.init();
-                Animals.add(new Deer(item.x, item.y, item.radius ?? Deer.DEFAULT_RADIUS));
+                const deer = new Deer(item.x, item.y, item.radius ?? Deer.DEFAULT_RADIUS);
+                deer.scale = scale;
+                Animals.add(deer);
                 break;
+            }
 
-            case 'hare':
-                Hare.init();
-                Animals.add(new Hare(item.x, item.y, item.radius ?? Hare.DEFAULT_RADIUS));
+            case 'wolf': {
+                Wolf.init();
+                const wolf = new Wolf(item.x, item.y, item.radius ?? Wolf.DEFAULT_RADIUS);
+                wolf.scale = scale;
+                Animals.add(wolf);
                 break;
+            }
+
+            case 'hare': {
+                Hare.init();
+                const hare = new Hare(item.x, item.y, item.radius ?? Hare.DEFAULT_RADIUS);
+                hare.scale = scale;
+                Animals.add(hare);
+                break;
+            }
         }
+    }
+
+    private static scaleOrUndefined(scale: number): number | undefined {
+        return scale >= ObjectScale.MAX ? undefined : Math.round(scale * 1000) / 1000;
     }
 
     private static normalize(raw: any): MapResourceDto | null {
@@ -187,7 +229,7 @@ export class MapStorage {
             return null;
         }
 
-		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'bush' && raw.type !== 'grass' && raw.type !== 'deer' && raw.type !== 'hare') {
+		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'bush' && raw.type !== 'grass' && raw.type !== 'deer' && raw.type !== 'hare' && raw.type !== 'wolf') {
             return null;
         }
 
@@ -200,6 +242,7 @@ export class MapStorage {
 
         const variant = Number(raw.variant);
         const radius = Number(raw.radius);
+        const scale = Number(raw.scale);
         const id = typeof raw.id === 'string' ? raw.id : undefined;
 
         return {
@@ -209,6 +252,7 @@ export class MapStorage {
             y,
             variant: Number.isFinite(variant) ? variant : 0,
             radius: Number.isFinite(radius) ? radius : undefined,
+            scale: Number.isFinite(scale) ? ObjectScale.clamp(scale) : undefined,
         };
     }
 

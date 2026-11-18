@@ -1,3 +1,4 @@
+import { ObjectScale } from '../../models/objects/ObjectScale';
 import { ImageHandler } from '../ImageHandler';
 import { Helper } from '../helpers/Helper';
 
@@ -29,6 +30,15 @@ export class Grass {
     y: number;
     readonly variant: number;
 
+    /** масштаб относительно оригинального размера */
+    get scale(): number {
+        return this._scale;
+    }
+    set scale(value: number) {
+        this._scale = ObjectScale.clamp(value);
+    }
+    private _scale: number = 1;
+
     constructor(x: number, y: number, variant: number = 0, id?: string) {
         Grass.init();
         this.id = id || Helper.generateUid();
@@ -46,11 +56,11 @@ export class Grass {
     }
 
     get width(): number {
-        return this.image?.width || 64;
+        return (this.image?.width || 64) * this.scale;
     }
 
     get height(): number {
-        return this.image?.height || 64;
+        return (this.image?.height || 64) * this.scale;
     }
 
     containsPoint(worldX: number, worldY: number): boolean {

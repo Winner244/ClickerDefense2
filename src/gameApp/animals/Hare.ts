@@ -44,7 +44,7 @@ export class Hare extends Animal {
     private static readonly imageCollection: IAnimalImages[] = [];
 
     get width(): number {
-        return Hare.DISPLAY_WIDTH_PX;
+        return Hare.DISPLAY_WIDTH_PX * this.scale;
     }
 
     get height(): number {
@@ -52,9 +52,9 @@ export class Hare extends Animal {
         const imgW = img?.width || 0;
         const imgH = img?.height || 0;
         if (imgW <= 0 || imgH <= 0) {
-            return Hare.DISPLAY_WIDTH_PX;
+            return Hare.DISPLAY_WIDTH_PX * this.scale;
         }
-        return Hare.DISPLAY_WIDTH_PX / imgW * imgH;
+        return Hare.DISPLAY_WIDTH_PX * this.scale / imgW * imgH;
     }
 
     private static pickRandomCollections(): [IAnimalImages, IAnimalAnimations] {
@@ -65,7 +65,9 @@ export class Hare extends Animal {
     }
 
     constructor(x: number, y: number, radius: number = Hare.DEFAULT_RADIUS) {
-        super(x, y, Hare.name, ...Hare.pickRandomCollections(), 2, Hare.HOP_SPEED, Hare.imageHandler);
+        super(x, y, Hare.name, ...Hare.pickRandomCollections(), Animal.HUNT_HITS, Hare.HOP_SPEED, Hare.imageHandler);
+        this.meatAmount = 5;
+        this.fleeSpeed = Hare.FLEE_SPEED;
 
         this._spawnX = x;
         this._spawnY = y;
@@ -110,11 +112,13 @@ export class Hare extends Animal {
         }
     }
 
-    onClicked(damage: number, x: number | null = null, y: number | null = null): void {
-        super.onClicked(damage, x, y);
-        if (!this.isDead) {
-            this.startFleeing(x ?? this.centerX, y ?? this.centerY);
-        }
+    protected getHome(): { x: number; y: number; radius: number } {
+        return { x: this._spawnX + this.width / 2, y: this._spawnY + this.height / 2, radius: this.radius };
+    }
+
+    protected onFleeEnd(): void {
+        this._targetX = this._targetY = null;
+        this.toIdle(2000, 4000); //отдышаться
     }
 
     /** Строения непроходимы: проверяем по лапам (низ спрайта) */
@@ -167,24 +171,6 @@ export class Hare extends Animal {
         return false;
     }
 
-    private startFleeing(fromX: number, fromY: number): void {
-        let dx = this.centerX - fromX;
-        let dy = this.centerY - fromY;
-        const len = Math.hypot(dx, dy);
-        if (len < 1) {
-            dx = Helper.getRandom(0, 1) ? 1 : -1;
-            dy = 0;
-        }
-        else {
-            dx /= len;
-            dy /= len;
-        }
-        const dist = Helper.getRandom(220, 380);
-        this.setTarget(this.centerX + dx * dist, this.centerY + dy * dist * 0.6);
-        this.speed = Hare.FLEE_SPEED;
-        this._stage = 'fleeing';
-    }
-
     /** true — ещё в пути */
     private move(drawsDiffMs: number, resourcesMined: ResourceMined[], ignoreObstacles: boolean): boolean {
         if (this._targetX === null || this._targetY === null) {
@@ -224,6 +210,9 @@ export class Hare extends Animal {
         }
 
         super.logicBase(drawsDiffMs);
+        if (this.huntLogic(drawsDiffMs)) {
+            return;
+        }
         const eatingStartMs = this.animationsCollection.animationEatingStart.durationMs;
 
         switch (this._stage) {

@@ -10,7 +10,6 @@ import { Animal } from '../animals/Animal';
 import { Gamer, ResourceCost } from '../gamer/Gamer';
 import { BuildingSettings } from './BuildingSettings';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
-import { Villager } from '../units/Villager';
 
 type SavedBuilding = { type: string; col: number; row: number };
 
@@ -45,7 +44,6 @@ export class Buildings {
         Buildings.selected = null;
         Buildings._pointer = null;
         initShalash();
-        Villager.init();
     }
 
     /** Восстановить сохранённые строения (после загрузки карты): убираем деревья/животных под ними */

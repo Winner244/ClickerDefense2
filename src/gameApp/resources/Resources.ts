@@ -37,6 +37,18 @@ export class Resources
         Resources.allCollected.forEach(resource => resource.logic(drawsDiffMs));
     }
 
+	/** Добываемый ресурс под курсором (по непрозрачным пикселям), ближний к камере — первым */
+	static getMinedAt(mouseX: number, mouseY: number): ResourceMined | null {
+		for(let i = Resources.allMined.length - 1; i >= 0; i--){
+			const r = Resources.allMined[i];
+			if(mouseX > r.x && mouseX < r.x + r.width && mouseY > r.y && mouseY < r.y + r.height
+				&& r.containsPoint(mouseX - r.x, mouseY - r.y)){
+				return r;
+			}
+		}
+		return null;
+	}
+
 	static mouseLogic(mouseX: number, mouseY: number, isClick: boolean, isHoverFound: boolean): boolean{
 		if(!isHoverFound){
 			return false; 

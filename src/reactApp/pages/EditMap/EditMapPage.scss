@@ -52,6 +52,24 @@
         margin-bottom: 6px;
         cursor: pointer;
         user-select: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    /* шеврон: вниз — свёрнуто, вверх — развёрнуто */
+    &__chevron{
+        width: 8px;
+        height: 8px;
+        margin-right: 4px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateY(-2px) rotate(45deg);
+        transition: transform 0.15s ease;
+
+        &--open{
+            transform: translateY(2px) rotate(-135deg);
+        }
     }
 
     &__sectionSubtitle{

@@ -1,8 +1,6 @@
 import { Draw } from '../gameSystems/Draw';
 import { Helper } from '../helpers/Helper';
 import { ResourceCost } from '../gamer/Gamer';
-import { Villager } from '../units/Villager';
-import { BuildingSettings } from './BuildingSettings';
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 
@@ -29,8 +27,6 @@ export class Building {
     row: number;
     isMoving: boolean = false; //строение сейчас переносят (рисуется призраком на старом месте)
 
-    private _residents: Villager[] = [];
-
     private static _alphaCache: Map<HTMLImageElement, ImageData> = new Map();
 
     constructor(type: BuildingType, col: number, row: number) {
@@ -42,26 +38,6 @@ export class Building {
     /** Основание (занятые клетки) в координатах мира */
     get footprint(): Rect {
         return Building.getFootprint(this.type, this.col, this.row);
-    }
-
-    /** Жители строения — стоят перед входом (по одному на каждого жителя, которого даёт строение) */
-    get residents(): Villager[] {
-        if (this.isMoving) {
-            return [];
-        }
-        const count = BuildingSettings.get(this.type).gives.population ?? 0;
-        while (this._residents.length < count) {
-            this._residents.push(new Villager(0, 0, this._residents.length % 2 ? 'frontRight' : 'frontLeft'));
-        }
-        this._residents.length = count;
-        const f = this.footprint;
-        const centerX = (f.left + f.right) / 2;
-        const step = Villager.HEIGHT * 0.45;
-        this._residents.forEach((v, i) => {
-            v.footX = centerX + Building.CELL_SIZE * 2 + (i - (count - 1) / 2) * step;
-            v.footY = f.bottom + Building.CELL_SIZE * 0.5;
-        });
-        return this._residents;
     }
 
     get width(): number {

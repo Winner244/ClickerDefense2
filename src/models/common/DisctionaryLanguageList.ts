@@ -60,7 +60,6 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         HeaderLabel: string;
         SubtitleLabel: string;
 
-        SectionResourcesLabel: string;
         SectionResourcesTreesLabel: string;
         TreeLabel: string;
         FruitTreeLabel: string;
@@ -77,6 +76,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SectionAnimalsLabel: string;
         SectionAnimalsDeerLabel: string;
         SectionAnimalsHareLabel: string;
+        SectionAnimalsWolfLabel: string;
 
         AnimalCreatingRadiusLabel: string;
 
@@ -85,6 +85,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         HintLine1: string;
         HintLine2: string;
         HintLine3: string;
+        HintLine4: string;
         SaveButtonLabel: string;
         SavedStatusLabel: string;
     }

@@ -11,6 +11,7 @@ import { Bush } from '../../../gameApp/resources/mined/Bush';
 import { Grass } from '../../../gameApp/floor/Grass';
 import { Deer } from '../../../gameApp/animals/Deer';
 import { Hare } from '../../../gameApp/animals/Hare';
+import { Wolf } from '../../../gameApp/animals/Wolf';
 
 import { ApplicationState } from '../../store';
 import * as SettingsStore from '../../store/SettingsStore';
@@ -60,6 +61,7 @@ export class EditMapPage extends React.Component<Props, State> {
         Grass.init();
         Deer.init();
         Hare.init();
+        Wolf.init();
         MapStorage.loadWorkingToResources();
         MapStorage.persistTempFromResources();
         MapEditor.enter();
@@ -121,6 +123,11 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setPalette(nextPalette);
     }
 
+    onSelectWolf(): void {
+        const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'wolf' ? null : { type: 'wolf' };
+        MapEditor.setPalette(nextPalette);
+    }
+
     onSelectFruitTree(): void {
         const nextPalette: PaletteSelection | null = this.state.ui.palette?.type === 'fruit_tree' ? null : { type: 'fruit_tree' };
         MapEditor.setPalette(nextPalette);
@@ -146,6 +153,18 @@ export class EditMapPage extends React.Component<Props, State> {
         }
     }
 
+    renderSectionTitle(section: 'resources' | 'bushes' | 'grass' | 'animals' | 'controls', label: string, isOpen: boolean): React.ReactNode {
+        return <div
+            className='edit-map__sectionTitle'
+            onClick={() => this.toggleSection(section)}
+            role='button'
+            aria-expanded={isOpen}
+        >
+            <span>{label}</span>
+            <span className={'edit-map__chevron' + (isOpen ? ' edit-map__chevron--open' : '')} aria-hidden='true'></span>
+        </div>;
+    }
+
     onSave(): void {
         MapStorage.commitTempToSaved();
         this.setState({ saveStatus: this.props.language.EditMap.SavedStatusLabel });
@@ -161,6 +180,8 @@ export class EditMapPage extends React.Component<Props, State> {
         const isDeerSelected = this.state.ui.selectedKind === 'deer';
         const isHarePaletteSelected = this.state.ui.palette?.type === 'hare';
         const isHareSelected = this.state.ui.selectedKind === 'hare';
+        const isWolfPaletteSelected = this.state.ui.palette?.type === 'wolf';
+        const isWolfSelected = this.state.ui.selectedKind === 'wolf';
         const deerRadius = this.state.ui.deerRadius;
 
         return <div className='edit-map'>
@@ -171,8 +192,7 @@ export class EditMapPage extends React.Component<Props, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('resources')}>{lang.SectionResourcesLabel}</div>
-                    <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('resources')}>{lang.SectionResourcesTreesLabel}</div>
+                    {this.renderSectionTitle('resources', lang.SectionResourcesTreesLabel, this.state.isResourcesOpen)}
                     {this.state.isResourcesOpen ? (
                         <div className='edit-map__items'>
                             {treeVariants.map((src, i) => {
@@ -205,7 +225,7 @@ export class EditMapPage extends React.Component<Props, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('bushes')}>{lang.SectionBushesLabel}</div>
+                    {this.renderSectionTitle('bushes', lang.SectionBushesLabel, this.state.isBushesOpen)}
                     {this.state.isBushesOpen ? (
                         <div className='edit-map__items'>
                             {bushVariants.map((src, i) => {
@@ -220,7 +240,7 @@ export class EditMapPage extends React.Component<Props, State> {
                                     title={label}
                                 >
                                     <img src={src} alt={label} />
-                                    <span className='edit-map__itemLabel'>{isBerry ? lang.BerryBushShortLabel : lang.BushLabel}</span>
+                                    <span className='edit-map__itemLabel'>{isBerry ? lang.BerryBushShortLabel : '#' + (i + 1)}</span>
                                 </button>;
                             })}
                         </div>
@@ -228,7 +248,7 @@ export class EditMapPage extends React.Component<Props, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('grass')}>{lang.SectionFloorLabel}</div>
+                    {this.renderSectionTitle('grass', lang.SectionFloorLabel, this.state.isGrassOpen)}
                     <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('grass')}>{lang.SectionFloorGrassLabel}</div>
                     {this.state.isGrassOpen ? (
                         <div className='edit-map__items'>
@@ -249,7 +269,7 @@ export class EditMapPage extends React.Component<Props, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('animals')}>{lang.SectionAnimalsLabel}</div>
+                    {this.renderSectionTitle('animals', lang.SectionAnimalsLabel, this.state.isAnimalsOpen)}
                     <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('animals')}>{lang.SectionAnimalsDeerLabel}</div>
                     {this.state.isAnimalsOpen ? (
                         <>
@@ -270,9 +290,17 @@ export class EditMapPage extends React.Component<Props, State> {
                                     <img src={Hare.EDITOR_IMAGE_URL} alt={lang.SectionAnimalsHareLabel} />
                                     <span className='edit-map__itemLabel'>{lang.SectionAnimalsHareLabel}</span>
                                 </button>
+                                <button
+                                    className={'edit-map__itemButton' + (isWolfPaletteSelected ? ' edit-map__itemButton--selected' : '')}
+                                    onClick={() => this.onSelectWolf()}
+                                    aria-pressed={isWolfPaletteSelected}
+                                >
+                                    <img src={Wolf.EDITOR_IMAGE_URL} alt={lang.SectionAnimalsWolfLabel} />
+                                    <span className='edit-map__itemLabel'>{lang.SectionAnimalsWolfLabel}</span>
+                                </button>
                             </div>
 
-                            {(isDeerPaletteSelected || isDeerSelected || isHarePaletteSelected || isHareSelected) && deerRadius != null ? (
+                            {(isDeerPaletteSelected || isDeerSelected || isHarePaletteSelected || isHareSelected || isWolfPaletteSelected || isWolfSelected) && deerRadius != null ? (
                                 <div className='edit-map__slider'>
                                     <div className='edit-map__sliderLabel'>
                                         {lang.AnimalCreatingRadiusLabel}: <b>{deerRadius}</b>
@@ -292,7 +320,7 @@ export class EditMapPage extends React.Component<Props, State> {
                 </div>
 
                 <div className='edit-map__section'>
-                    <div className='edit-map__sectionTitle' onClick={() => this.toggleSection('controls')}>{lang.SectionControlsLabel}</div>
+                    {this.renderSectionTitle('controls', lang.SectionControlsLabel, this.state.isControlsOpen)}
                     <div className='edit-map__sectionSubtitle' onClick={() => this.toggleSection('controls')}>{lang.SectionControlsHintsLabel}</div>
                     {this.state.isControlsOpen ? (
                         <>
@@ -302,6 +330,8 @@ export class EditMapPage extends React.Component<Props, State> {
                                 {lang.HintLine2}
                                 <br></br>
                                 {lang.HintLine3}
+                                <br></br>
+                                {lang.HintLine4}
                             </div>
                             <button className='edit-map__saveButton' onClick={() => this.onSave()}>{lang.SaveButtonLabel}</button>
                             {this.state.saveStatus

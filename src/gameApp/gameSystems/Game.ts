@@ -17,8 +17,11 @@ import {MapEditor} from './MapEditor';
 import {Menu} from '../../reactApp/components/Menu/Menu';
 import { Animals } from '../animals/Animals';
 import { Hare } from '../animals/Hare';
+import { Wolf } from '../animals/Wolf';
 import { Floor } from '../floor/Floor';
 import { Buildings } from '../buildings/Buildings';
+import { Units } from '../units/Units';
+import { Arrows } from '../units/Arrows';
 
 
 
@@ -53,10 +56,13 @@ export class Game {
 		Gamer.init();
 		Labels.init();
 		Buildings.init();
+		Units.init();
+		Animals.init();
 
 		if(isLoadResources){
 			MapStorage.loadSavedToResources();
 			Game.spawnDemoHares();
+			Game.spawnDemoWolf();
 			Buildings.loadSaved();
 			Menu.loadSelectSound();
 			
@@ -83,6 +89,18 @@ export class Game {
 		const baseX = anchor ? anchor.x + 150 : 500;
 		const baseY = anchor ? anchor.y + 100 : 350;
 		[[0, 0], [160, -60], [-120, 90], [80, 150]].forEach(([dx, dy]) => Animals.add(new Hare(baseX + dx, baseY + dy)));
+	}
+
+	/** Временно: подселяем волка неподалёку от зайцев, если на карте волков нет */
+	private static spawnDemoWolf(): void {
+		if (Animals.all.some(a => a instanceof Wolf)) {
+			return;
+		}
+		Wolf.init();
+		const hare = Animals.all.find(a => a instanceof Hare);
+		const baseX = hare ? hare.x + 550 : 1000;
+		const baseY = hare ? hare.y - 50 : 300;
+		Animals.add(new Wolf(baseX, baseY));
 	}
 
 	private static go(millisecondsFromStart: number) : void{
@@ -118,6 +136,7 @@ export class Game {
 		if (!MapEditor.isActive) {
 			Resources.logic(drawsDiffMs);
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
+			Units.logic(drawsDiffMs);
 		}
 
         Cursor.logic(drawsDiffMs);
@@ -167,6 +186,13 @@ export class Game {
 			return;
 		}
 
+		// жители: выделение и приказы
+		if(Units.handleMouse(worldX, worldY, Mouse.isClick, Mouse.isRightClick)){
+			Mouse.isClick = false;
+			Mouse.isRightClick = false;
+			return;
+		}
+
 		// клик по строению открывает его окно (если поверх него не дерево, стоящее ближе к камере)
 		const building = Buildings.getBuildingAt(worldX, worldY);
 		if(building && !Resources.allMined.some(r =>
@@ -183,6 +209,10 @@ export class Game {
 		}
 
         let isCursorChanged = false;
+
+		if(!isCursorChanged){
+			isCursorChanged = Animals.mouseLogic(worldX, worldY, Mouse.isClick, isHoverFound);
+		}
 
 		if(!isCursorChanged){
 			isCursorChanged = Resources.mouseLogic(worldX, worldY, Mouse.isClick, isHoverFound);
@@ -213,11 +243,23 @@ export class Game {
 					MapEditor.handleDelete();
 					Keypad.isEnter = false;
 					return;
+				// code, а не key — чтобы работало и в русской раскладке
+				case (event.ctrlKey || event.metaKey) && !event.shiftKey && code === 'KeyZ':
+					event.preventDefault();
+					MapEditor.undo();
+					Keypad.isEnter = false;
+					return;
 			}
 		}
 
 		if(Buildings.selected && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
 			Buildings.select(null);
+			Keypad.isEnter = false;
+			return;
+		}
+
+		if(Units.selected && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
+			Units.select(null);
 			Keypad.isEnter = false;
 			return;
 		}
@@ -259,12 +301,15 @@ export class Game {
 			...Resources.allMined,
 			...Animals.all,
 			...(MapEditor.isActive ? [] : Buildings.all), // в редакторе карты строения не показываем
-			...(MapEditor.isActive ? [] : Buildings.all.flatMap(b => b.residents)), // жители перед своими строениями
+			...(MapEditor.isActive ? [] : Units.villagers),
 		];
 		worldObjects
 			.sort((a, b) => (a.y + a.height) - (b.y + b.height))
 			.forEach(obj => obj.draw(drawsDiffMs));
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
+		if(!MapEditor.isActive){
+			Arrows.draw();
+		}
 		AnimationsSystem.draw(drawsDiffMs);
 		if (!MapEditor.isActive) {
 			Buildings.drawPlacement();

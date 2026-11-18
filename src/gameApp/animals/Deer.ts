@@ -38,7 +38,7 @@ export class Deer extends Animal {
     private _eatingAction: 'none' | 'idle' | 'walking' = 'none';
 
     get width(): number {
-        return Deer.DISPLAY_WIDTH_PX;
+        return Deer.DISPLAY_WIDTH_PX * this.scale;
     }
 
     get height(): number {
@@ -46,9 +46,9 @@ export class Deer extends Animal {
         const imgW = img?.width || 0;
         const imgH = img?.height || 0;
         if (imgW <= 0 || imgH <= 0) {
-            return Deer.DISPLAY_WIDTH_PX;
+            return Deer.DISPLAY_WIDTH_PX * this.scale;
         }
-        return Deer.DISPLAY_WIDTH_PX / imgW * imgH;
+        return Deer.DISPLAY_WIDTH_PX * this.scale / imgW * imgH;
     }
 
     private static readonly imageCollection: IAnimalImages[] = []; //коллекция изображений для разных вариаций оленёнка
@@ -72,10 +72,12 @@ export class Deer extends Animal {
             y,
             Deer.name,
             ...Deer.pickRandomCollections(),
-            3, //здоровье
+            Animal.HUNT_HITS, //здоровье = попаданий стрелой до падения
             70, //скорость (пикселей в секунду)
             Deer.imageHandler
         );
+        this.meatAmount = 15;
+        this.fleeSpeed = 260;
 
         this._spawnX = x;
         this._spawnY = y;
@@ -168,6 +170,17 @@ export class Deer extends Animal {
                 //TODO: other
             });
         }
+    }
+
+    protected getHome(): { x: number; y: number; radius: number } {
+        return { x: this._spawnX + this.width / 2, y: this._spawnY + this.height / 2, radius: this.radius };
+    }
+
+    protected onFleeEnd(): void {
+        this.speed = 70;
+        this.stopWalking();
+        this._eatingLoopStage = 'wait';
+        this._eatingLoopWaitMs = Helper.getRandom(2000, 4000);
     }
 
     private isBlockedByMinedResource(targetX: number, targetY: number, resourcesMined: ResourceMined[]): boolean {
@@ -287,6 +300,9 @@ export class Deer extends Animal {
         }
 
         super.logicBase(drawsDiffMs);
+        if (this.huntLogic(drawsDiffMs)) {
+            return;
+        }
 
         // Simple loop:
         // wait (1..5s) -> eatingStart (plays once) -> eating (hold 1..3s) -> eatingEnd (reverse of eatingStart) -> wait

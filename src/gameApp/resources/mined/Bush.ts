@@ -7,6 +7,16 @@ import { AudioSystem } from "../../gameSystems/AudioSystem";
 
 import Bush1Image from '../../../assets/img/resources/bush/bush1.png';
 import BerryBush1Image from '../../../assets/img/resources/bush/berry_bush1.png';
+import WildBush01Image from '../../../assets/img/resources/bush/wild_bush_01.png';
+import WildBush02Image from '../../../assets/img/resources/bush/wild_bush_02.png';
+import WildBush03Image from '../../../assets/img/resources/bush/wild_bush_03.png';
+import WildBush04Image from '../../../assets/img/resources/bush/wild_bush_04.png';
+import WildBush05Image from '../../../assets/img/resources/bush/wild_bush_05.png';
+import WildBush06Image from '../../../assets/img/resources/bush/wild_bush_06.png';
+import WildBush07Image from '../../../assets/img/resources/bush/wild_bush_07.png';
+import WildBush08Image from '../../../assets/img/resources/bush/wild_bush_08.png';
+import WildBush09Image from '../../../assets/img/resources/bush/wild_bush_09.png';
+import WildBush10Image from '../../../assets/img/resources/bush/wild_bush_10.png';
 import AppleImage from '../../../assets/img/apple.png';
 import takeSound from '../../../assets/sounds/take.mp3';
 
@@ -18,6 +28,16 @@ export class Bush extends ResourceMined {
 	static readonly EDITOR_VARIANT_IMAGE_URLS: string[] = [
 		Bush1Image,
 		BerryBush1Image,
+		WildBush01Image,
+		WildBush02Image,
+		WildBush03Image,
+		WildBush04Image,
+		WildBush05Image,
+		WildBush06Image,
+		WildBush07Image,
+		WildBush08Image,
+		WildBush09Image,
+		WildBush10Image,
 	];
 
 	/** Варианты, по которым можно собирать еду */
@@ -56,6 +76,11 @@ export class Bush extends ResourceMined {
 
 	static isBerryVariant(variant: number): boolean {
 		return Bush.BERRY_VARIANTS.includes(Bush.normalizeVariant(variant));
+	}
+
+	/** Иконка собранной еды (для надписей и того, что несёт житель) */
+	static get foodIconImage(): HTMLImageElement {
+		return Bush.foodIcon;
 	}
 
 	get isBerry(): boolean {

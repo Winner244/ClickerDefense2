@@ -66,7 +66,6 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         HeaderLabel: 'Редактор карты',
         SubtitleLabel: 'Все действия сохраняются автоматически',
 
-        SectionResourcesLabel: 'Ресурсы',
         SectionResourcesTreesLabel: 'Деревья',
         TreeLabel: 'Дерево',
         FruitTreeLabel: 'Фруктовое дерево',
@@ -83,6 +82,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         SectionAnimalsLabel: 'Животные',
         SectionAnimalsDeerLabel: 'Олень',
         SectionAnimalsHareLabel: 'Заяц',
+        SectionAnimalsWolfLabel: 'Волк',
 
         AnimalCreatingRadiusLabel: 'Радиус спавна',
 
@@ -91,6 +91,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         HintLine1: 'ЛКМ — поставить объект или выделить существующее. Перетаскивайте выделенный объект.',
         HintLine2: 'ПКМ или Esc — сбросить выбор.',
         HintLine3: 'Delete или кнопка корзины — удалить объект.',
+        HintLine4: 'Ctrl + Z — отменить последнее действие.',
         SaveButtonLabel: 'Сохранить',
         SavedStatusLabel: 'Сохранено',
     }
