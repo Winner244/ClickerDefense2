@@ -51,8 +51,10 @@ export class Ground {
     static readonly CHUNK: number = 1024;
     /** Стартовый мир: ±16 клеток от (0,0) — 1024×1024 px с центром в начале координат */
     static readonly INITIAL_HALF_CELLS: number = 16;
-    /** На сколько клеток (минимум) расширяется мир, когда камера подходит к краю */
+    /** Запас при расширении: мир растёт на столько клеток дальше, чем нужно (1024 px) */
     static readonly EXPAND_CELLS: number = 32;
+    /** «Близко к границе»: поверхность или объект ближе этого к краю — мир расширяется, px */
+    static readonly EDGE_MARGIN_PX: number = 128;
     /** Максимальный размер бесшовной текстуры, px (мелкие структуры — камни, доски — 256) */
     static readonly TEXTURE_SIZE: number = 512;
 
@@ -96,7 +98,6 @@ export class Ground {
         grassTallUrl,
         stonesMossyUrl,
     ];
-    static readonly DEFAULT_SEED: number = 1337;
 
     /** Порядок наложения слоёв */
     private static readonly LAYER_ORDER: number[] = [
@@ -125,13 +126,8 @@ export class Ground {
     static cols: number = 0;
     static rows: number = 0;
 
-    /** В редакторе карты мир расширяется, когда камеру ведут к краю */
-    static isExpandable: boolean = false;
     /** Вызывается после расширения мира (редактор сохраняет карту) */
     static onBoundsChanged: (() => void) | null = null;
-    private static lastCameraX: number | null = null;
-    private static lastCameraY: number | null = null;
-    private static lastZoom: number | null = null;
 
     /** Картинки грузятся лениво — только типы, которые есть на карте или выбраны в редакторе */
     private static images: Array<HTMLImageElement | undefined> = [];
@@ -221,10 +217,10 @@ export class Ground {
         return Ground.cellAt(Math.floor(worldX / Ground.CELL), Math.floor(worldY / Ground.CELL));
     }
 
-    /** Новая карта: стартовый мир 1024×1024 с центром в (0,0) */
+    /** Новая карта: чистый (без поверхности) мир 1024×1024 с центром в (0,0) */
     static reset(): void {
         const half = Ground.INITIAL_HALF_CELLS;
-        Ground.setGrid(-half, -half, half * 2, half * 2, Ground.generateCells(-half, -half, half * 2, half * 2));
+        Ground.setGrid(-half, -half, half * 2, half * 2, new Uint8Array(half * 2 * half * 2).fill(Ground.TYPE_EMPTY));
     }
 
     private static setGrid(originX: number, originY: number, cols: number, rows: number, cells: Uint8Array): void {
@@ -238,36 +234,7 @@ export class Ground {
         Ground.invalidateAll();
     }
 
-    /** Процедурная поверхность клетки — зависит только от её координат, поэтому новые края стыкуются с картой */
-    private static generateCell(gx: number, gy: number): number {
-        const seed = Ground.DEFAULT_SEED;
-        const wx = (gx + 0.5) * Ground.CELL;
-        const wy = (gy + 0.5) * Ground.CELL;
-        const moisture = Ground.fbm(wx / 2600, wy / 2600, seed, 4);
-        const dirt = Ground.fbm(wx / 800, wy / 800, seed + 17, 4);
-        if (dirt > 0.67) {
-            return Ground.TYPE_DIRT;
-        }
-        if (moisture > 0.6) {
-            return Ground.TYPE_GRASS_DARK;
-        }
-        if (moisture < 0.4) {
-            return Ground.TYPE_GRASS_DRY;
-        }
-        return Ground.TYPE_GRASS;
-    }
-
-    private static generateCells(originX: number, originY: number, cols: number, rows: number): Uint8Array {
-        const cells = new Uint8Array(cols * rows);
-        for (let y = 0; y < rows; y++) {
-            for (let x = 0; x < cols; x++) {
-                cells[y * cols + x] = Ground.generateCell(originX + x, originY + y);
-            }
-        }
-        return cells;
-    }
-
-    /** Расширить мир на заданное число клеток с каждой стороны; новые клетки — процедурные */
+    /** Расширить мир на заданное число клеток с каждой стороны; новые клетки — чистые (без поверхности) */
     static expand(addLeft: number, addTop: number, addRight: number, addBottom: number): void {
         if (addLeft <= 0 && addTop <= 0 && addRight <= 0 && addBottom <= 0) {
             return;
@@ -285,11 +252,26 @@ export class Ground {
                 const oldY = y - shiftY;
                 cells[y * cols + x] = oldX >= 0 && oldY >= 0 && oldX < Ground.cols && oldY < Ground.rows
                     ? Ground.cells[oldY * Ground.cols + oldX]
-                    : Ground.generateCell(originX + x, originY + y);
+                    : Ground.TYPE_EMPTY;
             }
         }
         Ground.setGrid(originX, originY, cols, rows, cells);
         Ground.onBoundsChanged?.();
+    }
+
+    /**
+     * Расширить мир, если прямоугольник (поверхность кисти, объект) подходит к границе ближе EDGE_MARGIN_PX
+     * или выходит за неё — только с тех сторон, где это происходит.
+     */
+    static ensureContains(left: number, top: number, right: number, bottom: number): void {
+        const margin = Ground.EDGE_MARGIN_PX;
+        const grow = (overshoot: number) => overshoot > 0 ? Math.ceil(overshoot / Ground.CELL) + Ground.EXPAND_CELLS : 0;
+        Ground.expand(
+            grow(Ground.left - (left - margin)),
+            grow(Ground.top - (top - margin)),
+            grow(right + margin - Ground.right),
+            grow(bottom + margin - Ground.bottom),
+        );
     }
 
     /** Снимок для отмены (Ctrl+Z) */
@@ -318,6 +300,9 @@ export class Ground {
     /** Закрасить круг типом поверхности */
     static paintCircle(worldX: number, worldY: number, radius: number, type: number): void {
         Ground.ensureTexture(type);
+        if (type !== Ground.TYPE_EMPTY) {
+            Ground.ensureContains(worldX - radius, worldY - radius, worldX + radius, worldY + radius);
+        }
         const cell = Ground.CELL;
         const gx0 = Math.max(Ground.originX, Math.floor((worldX - radius) / cell));
         const gx1 = Math.min(Ground.originX + Ground.cols - 1, Math.floor((worldX + radius) / cell));
@@ -441,7 +426,6 @@ export class Ground {
         const width = ctx.canvas.width;
         const height = ctx.canvas.height;
         const zoom = Camera.zoom;
-        Ground.expandToView(width / zoom, height / zoom);
         const toScreenX = Ground.toScreenX;
         const toScreenY = Ground.toScreenY;
 
@@ -495,33 +479,6 @@ export class Ground {
 
         ctx.restore();
         Ground.evictCache();
-    }
-
-    /**
-     * Редактор: если камеру ведут к краю и край мира уже на экране — мир растёт только с этой стороны.
-     * Зум расширения не вызывает (иначе отдаление раздувало бы карту во все стороны).
-     */
-    private static expandToView(viewWidth: number, viewHeight: number): void {
-        const isZoomChanged = Ground.lastZoom !== null && Ground.lastZoom !== Camera.zoom;
-        const moveX = Ground.lastCameraX === null ? 0 : Camera.x - Ground.lastCameraX;
-        const moveY = Ground.lastCameraY === null ? 0 : Camera.y - Ground.lastCameraY;
-        Ground.lastCameraX = Camera.x;
-        Ground.lastCameraY = Camera.y;
-        Ground.lastZoom = Camera.zoom;
-        if (!Ground.isExpandable || isZoomChanged || !Ground.cols) {
-            return;
-        }
-
-        const cell = Ground.CELL;
-        const grow = (overshoot: number) => Math.ceil(Math.max(0, overshoot) / cell) + Ground.EXPAND_CELLS;
-        const viewRight = Camera.x + viewWidth;
-        const viewBottom = Camera.y + viewHeight;
-        Ground.expand(
-            moveX < 0 && Camera.x <= Ground.left ? grow(Ground.left - Camera.x) : 0,
-            moveY < 0 && Camera.y <= Ground.top ? grow(Ground.top - Camera.y) : 0,
-            moveX > 0 && viewRight >= Ground.right ? grow(viewRight - Ground.right) : 0,
-            moveY > 0 && viewBottom >= Ground.bottom ? grow(viewBottom - Ground.bottom) : 0,
-        );
     }
 
     private static chooseLevel(zoom: number): number {

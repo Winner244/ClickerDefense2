@@ -137,7 +137,6 @@ export class MapEditor {
 
     static enter(): void {
         MapEditor.isActive = true;
-        Ground.isExpandable = true;
         Ground.onBoundsChanged = () => MapStorage.saveTempGround();
         Buildings.cancelPlacing();
         Buildings.select(null);
@@ -155,7 +154,6 @@ export class MapEditor {
     }
 
     static exit(): void {
-        Ground.isExpandable = false;
         Ground.onBoundsChanged = null;
         MapEditor.resizing = null;
         MapEditor.radiusDraggingId = null;
@@ -263,6 +261,15 @@ export class MapEditor {
         if (MapEditor.history.length > MapEditor.HISTORY_LIMIT) {
             MapEditor.history.shift();
         }
+    }
+
+    /** Объект у границы мира или за ней — мир расширяется с этой стороны */
+    private static ensureGroundAround(target: EditorSelectable | null): void {
+        if (!target) {
+            return;
+        }
+        const bounds = MapEditor.getBounds(target);
+        Ground.ensureContains(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
     }
 
     /** Изменить размер объекта, центр остаётся на месте */
@@ -394,6 +401,7 @@ export class MapEditor {
             const target = MapEditor.getObjectById(MapEditor.resizing.resourceId);
             if (!target || !Mouse.isLeftDown) {
                 MapEditor.resizing = null;
+                MapEditor.ensureGroundAround(target);
                 MapEditor.saveTempMap();
                 MapEditor.notify();
             }
@@ -455,6 +463,7 @@ export class MapEditor {
         }
 
         if (MapEditor.draggingResourceId && !Mouse.isLeftDown) {
+            MapEditor.ensureGroundAround(MapEditor.getObjectById(MapEditor.draggingResourceId));
             MapEditor.draggingResourceId = null;
             MapEditor.dragOffset = null;
             MapEditor.saveTempMap();
@@ -955,6 +964,8 @@ export class MapEditor {
                 break;
             }
         }
+
+        MapEditor.ensureGroundAround(newResource ?? newGrass ?? newAnimal);
 
         if (newResource) {
             Resources.AddResource(newResource);
