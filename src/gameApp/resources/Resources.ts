@@ -49,24 +49,36 @@ export class Resources
 		return null;
 	}
 
+	/** Собираемый ресурс под курсором (бревно, брошенная ноша) */
+	static getCollectedAt(mouseX: number, mouseY: number): ResourceCollected | null {
+		for(let i = Resources.allCollected.length - 1; i >= 0; i--){
+			const r = Resources.allCollected[i];
+			if(Resources.isPointInBounds(r, mouseX, mouseY) && r.containsPoint(mouseX - r.x, mouseY - r.y)){
+				return r;
+			}
+		}
+		return null;
+	}
+
+	private static isPointInBounds(resource: ResourceCollected|ResourceMined, mouseX: number, mouseY: number): boolean {
+		if(resource.currentCanvas){
+			const left = resource.centerX - resource.currentCanvas.width / 2;
+			const right = resource.centerX + resource.currentCanvas.width / 2;
+			const top = resource.centerY - resource.currentCanvas.height / 2;
+			const bottom = resource.centerY + resource.currentCanvas.height / 2;
+			return mouseX > left && mouseX < right && mouseY > top && mouseY < bottom;
+		}
+		return mouseX > resource.x && mouseX < resource.x + resource.width &&
+			mouseY > resource.y && mouseY < resource.y + resource.height;
+	}
+
 	static mouseLogic(mouseX: number, mouseY: number, isClick: boolean, isHoverFound: boolean): boolean{
 		if(!isHoverFound){
 			return false; 
 		}
 
-		const isPointInResourceBounds = (resource: ResourceCollected|ResourceMined): boolean => {
-			if(resource.currentCanvas){
-				const left = resource.centerX - resource.currentCanvas.width / 2;
-				const right = resource.centerX + resource.currentCanvas.width / 2;
-				const top = resource.centerY - resource.currentCanvas.height / 2;
-				const bottom = resource.centerY + resource.currentCanvas.height / 2;
-
-				return mouseX > left && mouseX < right && mouseY > top && mouseY < bottom;
-			}
-
-			return mouseX > resource.x && mouseX < resource.x + resource.width &&
-				mouseY > resource.y && mouseY < resource.y + resource.height;
-		};
+		const isPointInResourceBounds = (resource: ResourceCollected|ResourceMined): boolean =>
+			Resources.isPointInBounds(resource, mouseX, mouseY);
 
 		for(let i = 0; i < Resources.allCollected.length; i++)
         {

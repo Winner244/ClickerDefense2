@@ -67,10 +67,10 @@ export class Tree extends ResourceMined{
         5: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
         6: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
         7: { xMin: 0.4, xMax: 0.6, yMin: 0.5, yMax: 0.95 },
-        8: { xMin: 0.42, xMax: 0.58, yMin: 0.55, yMax: 0.92 },
-        9: { xMin: 0.4, xMax: 0.54, yMin: 0.55, yMax: 0.9 },
+        8: { xMin: 0.42, xMax: 0.58, yMin: 0.55, yMax: 0.95 },
+        9: { xMin: 0.4, xMax: 0.54, yMin: 0.55, yMax: 0.95 },
         10: { xMin: 0.43, xMax: 0.56, yMin: 0.7, yMax: 0.95 },
-        11: { xMin: 0.4, xMax: 0.54, yMin: 0.6, yMax: 0.92 },
+        11: { xMin: 0.4, xMax: 0.54, yMin: 0.6, yMax: 0.95 },
         12: { xMin: 0.43, xMax: 0.56, yMin: 0.65, yMax: 0.95 },
     };
 

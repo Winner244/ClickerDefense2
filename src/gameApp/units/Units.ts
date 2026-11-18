@@ -351,6 +351,11 @@ export class Units {
             return false;
         }
 
+        // бревно / брошенную ношу игрок забирает кликом сам, а не посылает к ним жителей
+        if (Resources.getCollectedAt(worldX, worldY)) {
+            return false;
+        }
+
         const animal = Animals.getAt(worldX, worldY);
         if (animal) {
             Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : Cursor.bow);

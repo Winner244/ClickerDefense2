@@ -339,8 +339,7 @@ export class Villager {
     // ---------- приказы ----------
 
     commandWalk(x: number, y: number): void {
-        this.dropCarry();
-        this.releaseAnimal();
+        this.releaseAnimal(); //ношу не бросает — идёт с ней
         this._task = { kind: 'walk', x, y };
     }
 
