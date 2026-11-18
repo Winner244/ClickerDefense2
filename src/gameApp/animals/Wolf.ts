@@ -537,7 +537,7 @@ export class Wolf extends Animal {
                 this._stageMs -= drawsDiffMs;
                 if (this._stageMs <= 0) {
                     if (prey && !prey.isRemoved) {
-                        Animals.removeById(prey.id); //съел без остатка
+                        Animals.kill(prey); //съел без остатка
                     }
                     this.startRelocate(resourcesMined);
                 }

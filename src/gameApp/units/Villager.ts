@@ -890,7 +890,7 @@ export class Villager {
                 this._actionMs += drawsDiffMs;
                 if (this._actionMs >= Villager.BUTCHER_MS) {
                     task.meat = animal.meatAmount;
-                    Animals.removeById(animal.id);
+                    Animals.kill(animal);
                     this._carry = { kind: 'food', amount: task.meat, icon: Cursor.meat, count: 1 };
                     task.phase = 'deliver';
                 }
@@ -1010,7 +1010,7 @@ export class Villager {
             this.drawGatherFruit(task.source);
         }
         if (task.kind === 'hunt' && (task.phase === 'aim' || task.phase === 'chase')) {
-            this.drawBow(task.phase === 'aim');
+            this.drawBow(task.animal, task.phase === 'aim');
         }
         this.drawHealth();
     }
@@ -1057,12 +1057,13 @@ export class Villager {
         ctx.translate(this.footX + dir * this.width * 0.18, this.footY - this.height * 0.5);
         ctx.scale(dir, 1);
         ctx.rotate(angle * Math.PI / 180);
-        ctx.drawImage(img, -size * 0.15, -size * 0.85, size, size / img.width * img.height);
+        ctx.scale(-1, 1); //у картинки лезвие смотрит влево, а рукоять уходит вправо-вниз — зеркалим, чтобы лезвие било вперёд
+        ctx.drawImage(img, -size * 0.85, -size * 0.85, size, size / img.width * img.height);
         ctx.restore();
     }
 
     /** Лук в руках; при прицеливании на тетиве лежит стрела */
-    private drawBow(isAiming: boolean): void {
+    private drawBow(target: Animal, isAiming: boolean): void {
         const img = Cursor.bow;
         if (!img.complete || img.width <= 0) {
             return;
@@ -1070,16 +1071,24 @@ export class Villager {
         const ctx = Draw.ctx;
         const p = this.bowPoint;
         const dir = this.isFacingRight ? 1 : -1;
+        // направление на цель; если цель с другой стороны (ещё не развернулись) — держим лук горизонтально
+        let angle = Math.atan2(target.centerY - p.y, target.centerX - p.x);
+        if (Math.cos(angle) * dir <= 0) {
+            angle = dir > 0 ? 0 : Math.PI;
+        }
         const size = this.height * 0.4;
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.scale(-dir, 1); //у картинки лука стрела смотрит влево
-        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        ctx.rotate(angle); //у картинки лука дуга выгнута вправо (стреляет вправо)
+        if (dir < 0) {
+            ctx.scale(1, -1); //при стрельбе влево не переворачиваем лук вверх ногами
+        }
+        ctx.drawImage(img, -size / 2, -size, size, size * 2); //лук вытянут по высоте в 2 раза
         ctx.restore();
         if (isAiming && this._isAiming) {
             const pull = Math.min(1, this._actionMs / Villager.AIM_MS);
-            const angle = dir > 0 ? 0 : Math.PI;
-            Arrows.drawArrow(p.x + dir * (Arrows.LENGTH * 0.6 - pull * 15), p.y, angle);
+            const offset = Arrows.LENGTH * 0.6 - pull * 15;
+            Arrows.drawArrow(p.x + Math.cos(angle) * offset, p.y + Math.sin(angle) * offset, angle);
         }
     }
 

@@ -17,6 +17,7 @@ import takeSound from '../../assets/sounds/take.mp3';
 /** Система управления всеми животными - единичный статичный класс */
 export class Animals{
 	static all: Animal[] = []; //все животные
+	static onKilled: ((animal: Animal) => void) | null = null; //зверь погиб (убит/съеден/разделан) — для респавна; редактор и стройка не считаются
 
 	static init(){
 		Animals.all = [];
@@ -88,7 +89,14 @@ export class Animals{
 		Gamer.addFood(animal.meatAmount);
 		AudioSystem.play(labelX, takeSound, 100, 1, true);
 		Labels.createResourceLabel(labelX, labelY, 200, 50, 0, 50, 0, 0, `+ ${animal.meatAmount}`, Cursor.meat);
-		Animals.removeById(animal.id);
+		Animals.kill(animal);
+	}
+
+	/** Зверь погиб и убирается с карты (в отличие от removeById — потом появится снова) */
+	static kill(animal: Animal): void{
+		if(Animals.removeById(animal.id)){
+			Animals.onKilled?.(animal);
+		}
 	}
 
 	static logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[], resourcesMined: ResourceMined[]): void{
@@ -100,6 +108,7 @@ export class Animals{
 					animal.destroy();
 					Animals.all.splice(i, 1);
 					i--;
+					Animals.onKilled?.(animal);
 				}
 			}
 
