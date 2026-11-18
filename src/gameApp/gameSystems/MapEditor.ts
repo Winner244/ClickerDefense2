@@ -60,6 +60,8 @@ export class MapEditor {
     }
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
+    /** Кнопка декали пола: убрать под поверхность земли / вернуть над ней */
+    private static layerButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
 
     private static deerRadius: number = Deer.DEFAULT_RADIUS;
     private static deerGhostImage: HTMLImageElement | null = null;
@@ -151,6 +153,7 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
+        MapEditor.layerButtonRect = null;
         MapEditor.lastPointerWorld = null;
         MapEditor.brushStroke = null;
         MapEditor.resetHistory();
@@ -167,6 +170,7 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
+        MapEditor.layerButtonRect = null;
         MapEditor.lastPointerWorld = null;
         MapEditor.notify();
     }
@@ -321,6 +325,7 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
+        MapEditor.layerButtonRect = null;
         MapEditor.notify();
     }
 
@@ -433,6 +438,11 @@ export class MapEditor {
         }
 
         if (Mouse.isClick) {
+            if (MapEditor.tryClickLayerButton(worldX, worldY)) {
+                Mouse.isClick = false;
+                return;
+            }
+
             if (MapEditor.tryClickDeleteButton(worldX, worldY)) {
                 Mouse.isClick = false;
                 return;
@@ -469,6 +479,7 @@ export class MapEditor {
             || (!MapEditor.palette ? MapEditor.getObjectById(MapEditor.hoveredResourceId) : null);
 
         MapEditor.deleteButtonRect = null;
+        MapEditor.layerButtonRect = null;
         if (!resource) {
             return;
         }
@@ -489,6 +500,9 @@ export class MapEditor {
             bounds.height + padding * 2);
 
         MapEditor.drawDeleteButton(resource, bounds);
+        if (resource instanceof Grass) {
+            MapEditor.drawLayerButton(resource);
+        }
         if (MapEditor.selectedResourceId === resource.id) {
             MapEditor.drawResizeHandles(bounds);
         }
@@ -739,6 +753,62 @@ export class MapEditor {
         Draw.ctx.stroke();
 
         MapEditor.deleteButtonRect = { resourceId: resource.id, x, y, size };
+    }
+
+    /** Кнопка слева от корзины: стрелка вниз — убрать декаль под поверхность, вверх — вернуть над ней */
+    private static drawLayerButton(grass: Grass): void {
+        const deleteRect = MapEditor.deleteButtonRect;
+        if (!deleteRect) {
+            return;
+        }
+
+        const size = deleteRect.size;
+        const gap = 4 / Camera.zoom;
+        const x = deleteRect.x - size - gap;
+        const y = deleteRect.y;
+
+        Draw.ctx.lineWidth = 2 / Camera.zoom;
+        Draw.ctx.fillStyle = '#fff7e0';
+        Draw.ctx.strokeStyle = '#111111';
+        Draw.ctx.fillRect(x, y, size, size);
+        Draw.ctx.strokeRect(x, y, size, size);
+
+        // стрелка: вниз — если сейчас над поверхностью, вверх — если под ней
+        const isDown = !grass.isBelowGround;
+        const centerX = x + size / 2;
+        const tipY = y + size * (isDown ? 0.78 : 0.22);
+        const tailY = y + size * (isDown ? 0.22 : 0.78);
+        const headY = tipY + size * (isDown ? -0.22 : 0.22);
+        Draw.ctx.strokeStyle = '#2c6e1f';
+        Draw.ctx.lineWidth = 3 / Camera.zoom;
+        Draw.ctx.lineCap = 'round';
+        Draw.ctx.lineJoin = 'round';
+        Draw.ctx.beginPath();
+        Draw.ctx.moveTo(centerX, tailY);
+        Draw.ctx.lineTo(centerX, tipY);
+        Draw.ctx.moveTo(centerX - size * 0.2, headY);
+        Draw.ctx.lineTo(centerX, tipY);
+        Draw.ctx.lineTo(centerX + size * 0.2, headY);
+        Draw.ctx.stroke();
+
+        MapEditor.layerButtonRect = { resourceId: grass.id, x, y, size };
+    }
+
+    private static tryClickLayerButton(worldX: number, worldY: number): boolean {
+        const rect = MapEditor.layerButtonRect;
+        if (!rect || worldX < rect.x || worldX > rect.x + rect.size || worldY < rect.y || worldY > rect.y + rect.size) {
+            return false;
+        }
+
+        const grass = Floor.getGrassById(rect.resourceId);
+        if (!grass) {
+            return false;
+        }
+        grass.isBelowGround = !grass.isBelowGround;
+        MapEditor.selectedResourceId = grass.id;
+        MapEditor.saveTempMap();
+        MapEditor.notify();
+        return true;
     }
 
     private static tryClickDeleteButton(worldX: number, worldY: number): boolean {

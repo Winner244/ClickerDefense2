@@ -225,6 +225,20 @@ export class EditMapPage extends React.Component<Props, State> {
                                         <span className='edit-map__itemLabel'>{label}</span>
                                     </button>;
                                 })}
+                                {(() => {
+                                    const isSelected = this.state.ui.palette?.type === 'ground' && this.state.ui.palette.variant === Ground.TYPE_EMPTY;
+                                    return <button
+                                        key='erase'
+                                        className={'edit-map__itemButton' + (isSelected ? ' edit-map__itemButton--selected' : '')}
+                                        onClick={() => this.onSelectGround(Ground.TYPE_EMPTY)}
+                                        aria-pressed={isSelected}
+                                        title={lang.GroundEraseLabel}
+                                        aria-label={lang.GroundEraseLabel}
+                                    >
+                                        <span className='edit-map__eraseIcon' aria-hidden='true'></span>
+                                        <span className='edit-map__itemLabel'>{lang.GroundEraseLabel}</span>
+                                    </button>;
+                                })()}
                             </div>
                             {this.state.ui.palette?.type === 'ground' ? (
                                 <div className='edit-map__slider'>

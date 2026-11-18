@@ -58,6 +58,8 @@ export class Ground {
     static readonly TYPE_GRASS_DARK: number = 1;
     static readonly TYPE_GRASS_DRY: number = 2;
     static readonly TYPE_DIRT: number = 3;
+    /** «Очистка»: клетка без поверхности — прозрачна, под ней видно то, что лежит под поверхностью */
+    static readonly TYPE_EMPTY: number = 255;
     /** Текстуры по типам поверхности (индекс = тип, порядок не менять — он хранится в сохранённых картах) */
     static readonly TEXTURE_URLS: string[] = [
         grassUrl, grassDarkUrl, grassDryUrl, dirtUrl,
@@ -94,9 +96,9 @@ export class Ground {
     ];
     static readonly DEFAULT_SEED: number = 1337;
 
-    /** Порядок наложения слоёв поверх базовой травы */
+    /** Порядок наложения слоёв */
     private static readonly LAYER_ORDER: number[] = [
-        Ground.TYPE_GRASS_DRY, Ground.TYPE_GRASS_DARK, Ground.TYPE_DIRT,
+        Ground.TYPE_GRASS, Ground.TYPE_GRASS_DRY, Ground.TYPE_GRASS_DARK, Ground.TYPE_DIRT,
         ...Ground.TEXTURE_URLS.map((_, type) => type).slice(Ground.TYPE_DIRT + 1),
     ];
     /** Уровни детализации: кусок рисуется в CHUNK >> level пикселей */
@@ -108,6 +110,8 @@ export class Ground {
     private static readonly CACHE_BUDGET_PX: number = 40 * 1024 * 1024;
     private static readonly FRAME_BUDGET_MS: number = 6;
     private static readonly OUTSIDE_COLOR: string = '#1f2716';
+    /** Цвет мира там, где поверхность очищена */
+    private static readonly EMPTY_COLOR: string = '#2c2a22';
 
     static cells: Uint8Array = new Uint8Array(Ground.GRID * Ground.GRID);
 
@@ -290,7 +294,8 @@ export class Ground {
             for (let i = 0; i + 1 < binary.length; i += 2) {
                 const value = binary.charCodeAt(i);
                 const count = binary.charCodeAt(i + 1);
-                if (value >= Ground.TEXTURE_URLS.length || index + count > cells.length) {
+                const isKnownType = value < Ground.TEXTURE_URLS.length || value === Ground.TYPE_EMPTY;
+                if (!isKnownType || index + count > cells.length) {
                     return null;
                 }
                 cells.fill(value, index, index + count);
@@ -306,40 +311,53 @@ export class Ground {
 
     // ---------- отрисовка ----------
 
-    /** Рисует видимую часть поверхности (в экранных координатах, без трансформации камеры) */
-    static draw(ctx: CanvasRenderingContext2D): void {
-        Ground.init();
-        const width = ctx.canvas.width;
-        const height = ctx.canvas.height;
-        const zoom = Camera.zoom;
+    private static toScreenX(worldX: number): number {
+        return Math.round((worldX - Camera.x) * Camera.zoom);
+    }
 
+    private static toScreenY(worldY: number): number {
+        return Math.round((worldY - Camera.y) * Camera.zoom);
+    }
+
+    /** Фон под поверхностью: за краем мира и на очищенных клетках (рисуется до декалей «под поверхностью») */
+    static drawBackground(ctx: CanvasRenderingContext2D): void {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = Ground.OUTSIDE_COLOR;
-        ctx.fillRect(0, 0, width, height);
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        const left = Ground.toScreenX(0);
+        const top = Ground.toScreenY(0);
+        ctx.fillStyle = Ground.EMPTY_COLOR;
+        ctx.fillRect(left, top, Ground.toScreenX(Ground.WORLD_SIZE) - left, Ground.toScreenY(Ground.WORLD_SIZE) - top);
+        ctx.restore();
+    }
 
+    /** Рисует видимую часть поверхности (в экранных координатах, без трансформации камеры) */
+    static draw(ctx: CanvasRenderingContext2D): void {
+        Ground.init();
         if (!Ground.isReady) {
-            ctx.restore();
             return;
         }
 
+        const width = ctx.canvas.width;
+        const height = ctx.canvas.height;
+        const zoom = Camera.zoom;
+        const toScreenX = Ground.toScreenX;
+        const toScreenY = Ground.toScreenY;
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         Ground.frame++;
-        const toScreenX = (wx: number) => Math.round((wx - Camera.x) * zoom);
-        const toScreenY = (wy: number) => Math.round((wy - Camera.y) * zoom);
 
         // мир ограничен WORLD_SIZE — за краем ничего не рисуем
         const worldLeft = toScreenX(0);
         const worldTop = toScreenY(0);
-        const worldRight = toScreenX(Ground.WORLD_SIZE);
-        const worldBottom = toScreenY(Ground.WORLD_SIZE);
         ctx.beginPath();
-        ctx.rect(worldLeft, worldTop, worldRight - worldLeft, worldBottom - worldTop);
+        ctx.rect(worldLeft, worldTop, toScreenX(Ground.WORLD_SIZE) - worldLeft, toScreenY(Ground.WORLD_SIZE) - worldTop);
         ctx.clip();
-
-        // подложка: вся карта по 1 px на клетку — видна, пока куски не дорисовались
-        const overview = Ground.getOverview();
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(overview, worldLeft, worldTop, worldRight - worldLeft, worldBottom - worldTop);
+        const overview = Ground.getOverview();
+        const cellsPerChunk = Ground.CHUNK / Ground.CELL;
 
         const level = Ground.chooseLevel(zoom);
         const cx0 = Math.max(0, Math.floor(Camera.x / Ground.CHUNK));
@@ -362,14 +380,16 @@ export class Ground {
 
         visible.forEach(([cx, cy]) => {
             const canvas = Ground.getChunk(cx, cy, level, deadline);
-            if (!canvas) {
-                return;
-            }
             const sx = toScreenX(cx * Ground.CHUNK);
             const sy = toScreenY(cy * Ground.CHUNK);
             const ex = toScreenX((cx + 1) * Ground.CHUNK);
             const ey = toScreenY((cy + 1) * Ground.CHUNK);
-            ctx.drawImage(canvas, sx, sy, ex - sx, ey - sy);
+            if (canvas) {
+                ctx.drawImage(canvas, sx, sy, ex - sx, ey - sy);
+                return;
+            }
+            // кусок ещё не готов — временно рисуем его по обзорной карте (1 px на клетку)
+            ctx.drawImage(overview, cx * cellsPerChunk, cy * cellsPerChunk, cellsPerChunk, cellsPerChunk, sx, sy, ex - sx, ey - sy);
         });
 
         ctx.restore();
@@ -422,8 +442,12 @@ export class Ground {
     /** null — ещё не загружены текстуры типов этого куска (загрузка запущена) */
     private static renderChunk(cx: number, cy: number, level: number): ChunkCanvas | null {
         const presentTypes = Ground.getTypesNear(cx, cy);
-        let isAllLoaded = Ground.ensureTexture(Ground.TYPE_GRASS);
-        presentTypes.forEach(type => isAllLoaded = Ground.ensureTexture(type) && isAllLoaded);
+        let isAllLoaded = true;
+        presentTypes.forEach(type => {
+            if (type !== Ground.TYPE_EMPTY) {
+                isAllLoaded = Ground.ensureTexture(type) && isAllLoaded;
+            }
+        });
         if (!isAllLoaded) {
             return null;
         }
@@ -433,15 +457,18 @@ export class Ground {
         const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
         const texture = (type: number) => (Ground.textures[type] as ChunkCanvas[])[level];
 
-        ctx.fillStyle = ctx.createPattern(texture(Ground.TYPE_GRASS), 'repeat') as CanvasPattern;
-        ctx.fillRect(0, 0, res, res);
-
         const layers = Ground.LAYER_ORDER.filter(type => presentTypes.has(type));
         if (!layers.length) {
+            return canvas; // кусок целиком очищен
+        }
+        if (layers.length === 1 && !presentTypes.has(Ground.TYPE_EMPTY)) {
+            // один тип без переходов — просто заливка
+            ctx.fillStyle = ctx.createPattern(texture(layers[0]), 'repeat') as CanvasPattern;
+            ctx.fillRect(0, 0, res, res);
             return canvas;
         }
 
-        const masks = Ground.buildMasks(cx, cy, layers);
+        const masks = Ground.buildMasks(cx, cy, layers, Array.from(presentTypes));
         const maskSize = Ground.MASK_RES + 2;
         const maskCanvas = new OffscreenCanvas(maskSize, maskSize);
         const maskCtx = maskCanvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
@@ -497,7 +524,7 @@ export class Ground {
      * Маски слоёв для куска: доля клетки нужного типа (билинейно), координаты искажены шумом —
      * края получаются неровными, а не по сетке клеток. Для земли — ещё тёмная кромка.
      */
-    private static buildMasks(cx: number, cy: number, layers: number[]): { alpha: Map<number, ImageData>; rim: Map<number, ImageData> } {
+    private static buildMasks(cx: number, cy: number, layers: number[], presentTypes: number[]): { alpha: Map<number, ImageData>; rim: Map<number, ImageData> } {
         const size = Ground.MASK_RES + 2;
         const step = Ground.CHUNK / Ground.MASK_RES;
         const alpha = new Map<number, ImageData>();
@@ -511,8 +538,11 @@ export class Ground {
 
         const grid = Ground.GRID;
         const cell = Ground.CELL;
-        const coverage = new Float32Array(Ground.TEXTURE_URLS.length);
-        const sharp = new Float32Array(Ground.TEXTURE_URLS.length);
+        // индекс = значение клетки (включая TYPE_EMPTY = 255)
+        const coverage = new Float32Array(256);
+        const sharp = new Float32Array(256);
+        const empty = Ground.TYPE_EMPTY;
+        const hasEmpty = presentTypes.includes(empty);
 
         for (let py = 0; py < size; py++) {
             for (let px = 0; px < size; px++) {
@@ -530,7 +560,9 @@ export class Ground {
                 const gy = Math.floor(fy);
                 const tx = fx - gx;
                 const ty = fy - gy;
-                coverage.fill(0);
+                for (let i = 0; i < presentTypes.length; i++) {
+                    coverage[presentTypes[i]] = 0;
+                }
                 Ground.addCoverage(coverage, gx, gy, (1 - tx) * (1 - ty), grid);
                 Ground.addCoverage(coverage, gx + 1, gy, tx * (1 - ty), grid);
                 Ground.addCoverage(coverage, gx, gy + 1, (1 - tx) * ty, grid);
@@ -539,24 +571,29 @@ export class Ground {
                 const offset = (py * size + px) * 4;
 
                 // Резкость краёв: доля каждого типа через smoothstep, затем нормировка в сумму 1 —
-                // иначе на стыке двух слоёв (напр. земля и грязь) оба полупрозрачны и сквозь них видна трава.
-                let total = Ground.smoothstep(0.32, 0.68, coverage[Ground.TYPE_GRASS] + fine);
+                // иначе на стыке двух слоёв (напр. земля и грязь) оба полупрозрачны и между ними просвечивает фон.
+                // «Пусто» тоже участвует: его вес = прозрачность итога.
+                if (hasEmpty) {
+                    sharp[empty] = Ground.smoothstep(0.32, 0.68, coverage[empty] + fine);
+                }
+                let total = hasEmpty ? sharp[empty] : 0;
                 layers.forEach(type => {
                     sharp[type] = Ground.smoothstep(0.32, 0.68, coverage[type] + fine);
                     total += sharp[type];
                 });
                 const useCoverage = total < 1e-4; // стык трёх типов, где все доли малы — берём долю как есть
+                const weights = useCoverage ? coverage : sharp;
                 if (useCoverage) {
-                    total = coverage[Ground.TYPE_GRASS];
+                    total = hasEmpty ? coverage[empty] : 0;
                     layers.forEach(type => total += coverage[type]);
                 }
                 total = Math.max(total, 1e-6);
 
-                // Слои кладутся по очереди поверх травы; чтобы итог был ровно смесью весов,
-                // прозрачность слоя = его вес / накопленный вес (трава + все слои до него включительно).
-                let accumulated = (useCoverage ? coverage[Ground.TYPE_GRASS] : total - layers.reduce((sum, type) => sum + sharp[type], 0)) / total;
+                // Слои кладутся по очереди на прозрачный кусок; чтобы итог был ровно смесью весов,
+                // прозрачность слоя = его вес / накопленный вес («пусто» + все слои до него включительно).
+                let accumulated = hasEmpty ? weights[empty] / total : 0;
                 layers.forEach(type => {
-                    const weight = (useCoverage ? coverage[type] : sharp[type]) / total;
+                    const weight = weights[type] / total;
                     accumulated += weight;
                     const a = accumulated > 1e-6 ? weight / accumulated : 0;
                     const data = (alpha.get(type) as ImageData).data;
@@ -618,6 +655,10 @@ export class Ground {
     }
 
     private static writeOverviewColor(data: Uint8ClampedArray, index: number, type: number): void {
+        if (type === Ground.TYPE_EMPTY) {
+            data[index * 4 + 3] = 0;
+            return;
+        }
         const color = Ground.averageColors[type] ?? [60, 90, 30];
         data[index * 4] = color[0];
         data[index * 4 + 1] = color[1];

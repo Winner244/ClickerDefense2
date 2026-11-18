@@ -120,6 +120,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             'Tall grass',
             'Mossy stones',
         ],
+        GroundEraseLabel: 'Erase',
         BrushSizeLabel: 'Brush size',
         GenerateGroundButtonLabel: 'Regenerate',
 

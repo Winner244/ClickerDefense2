@@ -79,6 +79,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SectionGroundLabel: string;
         /** Подписи типов поверхности в порядке Ground.TEXTURE_URLS */
         GroundTypeLabels: string[];
+        GroundEraseLabel: string;
         BrushSizeLabel: string;
         GenerateGroundButtonLabel: string;
 

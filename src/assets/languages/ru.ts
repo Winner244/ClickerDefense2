@@ -120,6 +120,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             'Высокая трава',
             'Замшелые камни',
         ],
+        GroundEraseLabel: 'Очистка',
         BrushSizeLabel: 'Размер кисти',
         GenerateGroundButtonLabel: 'Сгенерировать заново',
 

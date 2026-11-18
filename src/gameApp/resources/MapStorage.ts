@@ -22,6 +22,8 @@ export interface MapResourceDto {
     variant?: number;
     radius?: number;
     scale?: number;
+    /** Декаль пола под поверхностью земли */
+    below?: boolean;
 }
 
 export class MapStorage {
@@ -147,6 +149,7 @@ export class MapStorage {
                 y: item.y,
                 variant: item.variant,
                 scale: MapStorage.scaleOrUndefined(item.scale),
+                below: item.isBelowGround || undefined,
             });
         });
 
@@ -224,6 +227,7 @@ export class MapStorage {
                 Grass.init();
                 const grass = new Grass(item.x, item.y, item.variant ?? 0, item.id);
                 grass.scale = scale;
+                grass.isBelowGround = item.below === true;
                 Floor.addGrass(grass);
                 break;
             }
@@ -287,6 +291,7 @@ export class MapStorage {
             variant: Number.isFinite(variant) ? variant : 0,
             radius: Number.isFinite(radius) ? radius : undefined,
             scale: Number.isFinite(scale) ? ObjectScale.clamp(scale) : undefined,
+            below: raw.below === true ? true : undefined,
         };
     }
 

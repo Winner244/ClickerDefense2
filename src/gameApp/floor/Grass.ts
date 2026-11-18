@@ -29,6 +29,8 @@ export class Grass {
     x: number;
     y: number;
     readonly variant: number;
+    /** Декаль лежит под поверхностью земли (видна только там, где поверхность очищена) */
+    isBelowGround: boolean = false;
 
     /** масштаб относительно оригинального размера */
     get scale(): number {

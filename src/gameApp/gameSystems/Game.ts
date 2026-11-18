@@ -309,9 +309,14 @@ export class Game {
 		// Background layer (floor/grass)
 		Draw.clearBackground();
 		if (Draw.backgroundCtx) {
-			Ground.draw(Draw.backgroundCtx); // поверхность земли (в экранных координатах)
+			// фон → декали под поверхностью → поверхность земли → декали над поверхностью
+			Ground.drawBackground(Draw.backgroundCtx);
 			Camera.beginWorldFor(Draw.backgroundCtx);
-			Floor.draw(Draw.backgroundCtx);
+			Floor.draw(Draw.backgroundCtx, true);
+			Camera.endWorldFor(Draw.backgroundCtx);
+			Ground.draw(Draw.backgroundCtx); // в экранных координатах
+			Camera.beginWorldFor(Draw.backgroundCtx);
+			Floor.draw(Draw.backgroundCtx, false);
 			Camera.endWorldFor(Draw.backgroundCtx);
 		}
 
