@@ -55,6 +55,7 @@ export class Game {
 
 		Draw.init(canvas, backgroundCanvas);
 		Camera.reset();
+		Camera.loadSavedView(); // вернуться туда, где смотрели перед закрытием/обновлением вкладки
 		Camera.init(Draw.canvas);
 		Camera.setInputState(Game.isPaused, Game.isBlockMouseLogic);
 		Mouse.init();

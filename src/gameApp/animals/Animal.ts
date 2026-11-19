@@ -28,6 +28,20 @@ type StuckArrow = {
     snapY: number;
 };
 
+/**
+ * Анимация движения по 5 ракурсам (камера сверху 45°), спрайты смотрят влево.
+ * Правая сторона — зеркало: вправо = left, вниз-вправо = frontLeft, вверх-вправо = backLeft.
+ */
+export type DirectionalAnimations = {
+    left: AnimationInfinite;
+    frontLeft: AnimationInfinite;
+    front: AnimationInfinite;
+    backLeft: AnimationInfinite;
+    back: AnimationInfinite;
+};
+
+/** Картинки (спрайт-листы) ракурсов — общие для всех экземпляров */
+export type DirectionalImages = Record<keyof DirectionalAnimations, HTMLImageElement>;
 
 /** Базовый класс для всех животных */
 export class Animal extends AttackedObject {
@@ -35,6 +49,13 @@ export class Animal extends AttackedObject {
     speed: number; //скорость передвижения (пикселей в секунду)
     isDead: boolean = false; //мертв?
     isLeft: boolean = true; //последняя сторона взгляда/движения
+
+    /** Ходьба/бег по ракурсам (если есть — вместо боковых animationWalking/animationRunning) */
+    directional: { walking?: DirectionalAnimations; running?: DirectionalAnimations } = {};
+    private _moveDirX: number = -1; //куда двигалось животное в последний раз (вектор)
+    private _moveDirY: number = 0;
+    private _prevCenterX: number | null = null;
+    private _prevCenterY: number | null = null;
 
     imageCollection: IAnimalImages; //коллекция изображений животного для анимаций разного состояния
     animationsCollection: IAnimalAnimations; //коллекция анимаций для разных вариаций оленёнка
@@ -272,7 +293,7 @@ export class Animal extends AttackedObject {
         if (this._fleeX === null || this._fleeY === null) {
             return false;
         }
-        this.currentState = this.states['walking'] ?? null;
+        this.currentState = this.states['running'] ?? this.states['walking'] ?? null; //убегает бегом, если есть
         const step = this.speed * drawsDiffMs / 1000;
         const dx = this._fleeX - this.centerX;
         const dy = this._fleeY - this.centerY;
@@ -291,7 +312,7 @@ export class Animal extends AttackedObject {
 
     /** Бегство от хищника: прочь от него, огибая строения (деревья не мешают) */
     private fleeFromPredator(predator: Animal, drawsDiffMs: number): void {
-        this.currentState = this.states['walking'] ?? null;
+        this.currentState = this.states['running'] ?? this.states['walking'] ?? null; //убегает бегом, если есть
         this.speed = this.fleeSpeed;
         let dx = this.centerX - predator.centerX;
         let dy = this.centerY - predator.centerY;
@@ -424,10 +445,10 @@ export class Animal extends AttackedObject {
                 this.drawObject(drawsDiffMs, this.animationsCollection.animationHearing, invertSign);
                 break;
             case 'walking':
-                this.drawObject(drawsDiffMs, this.animationsCollection.animationWalking, invertSign);
+                this.drawMoving(drawsDiffMs, 'walking');
                 break;
             case 'running':
-                this.drawObject(drawsDiffMs, this.animationsCollection.animationRunning, invertSign);
+                this.drawMoving(drawsDiffMs, 'running');
                 break;
             default:
                 this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
@@ -448,7 +469,65 @@ export class Animal extends AttackedObject {
         filter: string | null = null,
         isInvertAnimation: boolean = false,
     ) {
+        this.trackMoveDirection();
         super.drawObject(drawsDiffMs, imageOrAnimation, invertSign, x, y, filter, isInvertAnimation);
+    }
+
+    /** Отдельные экземпляры анимаций (у анимаций своё время) по общим картинкам ракурсов */
+    static makeDirectional(images: DirectionalImages, frames: number, frameMs: number): DirectionalAnimations {
+        const make = (img: HTMLImageElement) => new AnimationInfinite(frames, frames * frameMs, img);
+        return {
+            left: make(images.left),
+            frontLeft: make(images.frontLeft),
+            front: make(images.front),
+            backLeft: make(images.backLeft),
+            back: make(images.back),
+        };
+    }
+
+    /** Запоминает направление движения по смещению центра между кадрами */
+    private trackMoveDirection(): void {
+        const cx = this.centerX;
+        const cy = this.centerY;
+        if (this._prevCenterX !== null && this._prevCenterY !== null) {
+            const dx = cx - this._prevCenterX;
+            const dy = cy - this._prevCenterY;
+            const len = Math.hypot(dx, dy);
+            if (len > 0.2) {
+                this._moveDirX = dx / len;
+                this._moveDirY = dy / len;
+            }
+        }
+        this._prevCenterX = cx;
+        this._prevCenterY = cy;
+    }
+
+    /** Анимация ракурса по направлению движения; invertSign < 0 — зеркалить */
+    private pickDirectional(set: DirectionalAnimations): { animation: AnimationInfinite; invertSign: number } {
+        const sector = (Math.round(Math.atan2(this._moveDirY, this._moveDirX) / (Math.PI / 4)) + 8) % 8;
+        switch (sector) {
+            case 0: return { animation: set.left, invertSign: -1 }; //вправо
+            case 1: return { animation: set.frontLeft, invertSign: -1 }; //вниз-вправо
+            case 2: return { animation: set.front, invertSign: 1 }; //к нам
+            case 3: return { animation: set.frontLeft, invertSign: 1 }; //вниз-влево
+            case 4: return { animation: set.left, invertSign: 1 }; //влево
+            case 5: return { animation: set.backLeft, invertSign: 1 }; //вверх-влево
+            case 6: return { animation: set.back, invertSign: 1 }; //от нас
+            default: return { animation: set.backLeft, invertSign: -1 }; //вверх-вправо
+        }
+    }
+
+    /** Рисует ходьбу/бег: по ракурсам, если они есть, иначе боковую анимацию */
+    protected drawMoving(drawsDiffMs: number, kind: 'walking' | 'running'): void {
+        const set = this.directional[kind];
+        if (set) {
+            const { animation, invertSign } = this.pickDirectional(set);
+            this.isLeft = invertSign > 0; //для отражения стрел и поз после остановки
+            this.drawObject(drawsDiffMs, animation, invertSign);
+            return;
+        }
+        const animation = kind === 'walking' ? this.animationsCollection.animationWalking : this.animationsCollection.animationRunning;
+        this.drawObject(drawsDiffMs, animation, this.isLeft ? 1 : -1);
     }
 
     drawHealth() {

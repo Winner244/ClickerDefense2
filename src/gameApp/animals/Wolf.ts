@@ -1,5 +1,5 @@
 import { ImageHandler } from "../ImageHandler";
-import { Animal } from "./Animal";
+import { Animal, DirectionalImages } from "./Animal";
 import { Animals } from "./Animals";
 import { Helper } from "../helpers/Helper";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
@@ -16,6 +16,11 @@ import ImageSnarl from '../../assets/img/animals/wolf/snarl.png';
 import ImageBite from '../../assets/img/animals/wolf/bite.png';
 import ImageEating from '../../assets/img/animals/wolf/eating.png';
 import ImageSleeping from '../../assets/img/animals/wolf/sleeping.png';
+import ImageWalkLeft from '../../assets/img/animals/wolf/walk_left.png';
+import ImageWalkFrontLeft from '../../assets/img/animals/wolf/walk_front_left.png';
+import ImageWalkFront from '../../assets/img/animals/wolf/walk_front.png';
+import ImageWalkBackLeft from '../../assets/img/animals/wolf/walk_back_left.png';
+import ImageWalkBack from '../../assets/img/animals/wolf/walk_back.png';
 
 import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
@@ -33,6 +38,11 @@ type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eatin
  */
 export class Wolf extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
+    /** Ходьба по ракурсам: листы [шаг, стоит, шаг, стоит], правая сторона зеркалится */
+    private static readonly DIRECTIONAL_URLS = { walking: { left: ImageWalkLeft, frontLeft: ImageWalkFrontLeft, front: ImageWalkFront, backLeft: ImageWalkBackLeft, back: ImageWalkBack } };
+    private static readonly directionalImages: { walking: DirectionalImages } = { walking: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() } };
+    private static readonly WALK_FRAMES: number = 4;
+    private static readonly WALK_FRAME_MS: number = 160;
     static readonly EDITOR_IMAGE_URL: string = ImageInitial;
 
     static readonly DEFAULT_RADIUS: number = 160;
@@ -119,6 +129,7 @@ export class Wolf extends Animal {
 
         this.states['walking'] = new State('walking', this.animationsCollection.animationWalking);
         this.states['running'] = new State('running', this.animationsCollection.animationRunning);
+        this.directional.walking = Animal.makeDirectional(Wolf.directionalImages.walking, Wolf.WALK_FRAMES, Wolf.WALK_FRAME_MS);
         this.states['eating'] = new State('eating', this.animationsCollection.animationEating);
     }
 
@@ -150,6 +161,12 @@ export class Wolf extends Animal {
             Wolf.imageHandler.new(Wolf.extraImages.snarl).src = ImageSnarl;
             Wolf.imageHandler.new(Wolf.extraImages.bite).src = ImageBite;
             Wolf.imageHandler.new(Wolf.extraImages.sleeping).src = ImageSleeping;
+            Object.entries(Wolf.DIRECTIONAL_URLS).forEach(([gait, urls]) => {
+                const images = Wolf.directionalImages[gait as keyof typeof Wolf.directionalImages];
+                (Object.keys(urls) as (keyof DirectionalImages)[]).forEach(side => {
+                    Wolf.imageHandler.new(images[side]).src = urls[side];
+                });
+            });
         }
     }
 
@@ -671,7 +688,7 @@ export class Wolf extends Animal {
         }
 
         if (this.isFleeing) {
-            this.drawObject(drawsDiffMs, this.animationsCollection.animationRunning, invertSign);
+            this.drawMoving(drawsDiffMs, 'running');
             this.drawStuckArrows();
             this.drawHealth();
             return;
@@ -680,10 +697,10 @@ export class Wolf extends Animal {
         switch (this._stage) {
             case 'walking':
             case 'relocating':
-                this.drawObject(drawsDiffMs, this.animationsCollection.animationWalking, invertSign);
+                this.drawMoving(drawsDiffMs, 'walking');
                 break;
             case 'chasing':
-                this.drawObject(drawsDiffMs, this.animationsCollection.animationRunning, invertSign);
+                this.drawMoving(drawsDiffMs, 'running');
                 break;
             case 'snarling':
                 this.drawObject(drawsDiffMs, this._animSnarl, invertSign);
@@ -702,7 +719,7 @@ export class Wolf extends Animal {
                     this.drawObject(drawsDiffMs, this._animBite, invertSign);
                 }
                 else if (this._isFightMoving) {
-                    this.drawObject(drawsDiffMs, this.animationsCollection.animationRunning, invertSign);
+                    this.drawMoving(drawsDiffMs, 'running');
                 }
                 else {
                     this.drawObject(drawsDiffMs, this._animSnarl, invertSign);

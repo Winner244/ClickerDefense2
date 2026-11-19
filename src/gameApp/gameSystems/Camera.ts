@@ -44,6 +44,65 @@ export class Camera {
         Camera._moveListeners.forEach(l => l());
     }
 
+    /** Ключ localStorage: центр экрана (мировые координаты) и зум на момент закрытия/обновления вкладки */
+    private static readonly SAVED_VIEW_KEY: string = 'camera_view';
+    private static _isSaveOnUnloadBound: boolean = false;
+
+    /**
+     * Сохранить центр экрана и зум, чтобы после перезагрузки вернуться туда же.
+     * Пишется только при закрытии/обновлении вкладки — между вкладками не синхронизируется.
+     */
+    static saveView(): void {
+        if (!Draw.canvas) {
+            return;
+        }
+        const z = Camera._clampZoom(Camera.zoom);
+        const centerX = Camera.x + Draw.canvas.width / 2 / z;
+        const centerY = Camera.y + Draw.canvas.height / 2 / z;
+        if (!Number.isFinite(centerX) || !Number.isFinite(centerY)) {
+            return;
+        }
+        try {
+            localStorage.setItem(Camera.SAVED_VIEW_KEY, JSON.stringify({ centerX, centerY, zoom: z }));
+        }
+        catch (e) {
+            console.warn('Camera.saveView failed', e);
+        }
+    }
+
+    /** Восстановить центр экрана и зум из прошлой сессии (canvas уже должен иметь итоговый размер) */
+    static loadSavedView(): void {
+        try {
+            const raw = localStorage.getItem(Camera.SAVED_VIEW_KEY);
+            if (!raw) {
+                return;
+            }
+            const view = JSON.parse(raw);
+            const z = Camera._clampZoom(Number(view?.zoom));
+            const centerX = Number(view?.centerX);
+            const centerY = Number(view?.centerY);
+            if (!Number.isFinite(centerX) || !Number.isFinite(centerY)) {
+                return;
+            }
+            Camera.zoom = z;
+            Camera.x = centerX - Draw.canvas.width / 2 / z;
+            Camera.y = centerY - Draw.canvas.height / 2 / z;
+        }
+        catch (e) {
+            console.warn('Camera.loadSavedView failed', e);
+        }
+    }
+
+    /** Подписка на закрытие/обновление вкладки (pagehide — для мобильных, где beforeunload может не прийти) */
+    private static bindSaveOnUnload(): void {
+        if (Camera._isSaveOnUnloadBound) {
+            return;
+        }
+        Camera._isSaveOnUnloadBound = true;
+        window.addEventListener('beforeunload', Camera.saveView);
+        window.addEventListener('pagehide', Camera.saveView);
+    }
+
     static reset(): void {
         Camera.x = 0;
         Camera.y = 0;
@@ -73,6 +132,8 @@ export class Camera {
         document.removeEventListener('keyup', Camera._boundOnKeyUp);
         document.addEventListener('keydown', Camera._boundOnKeyDown);
         document.addEventListener('keyup', Camera._boundOnKeyUp);
+
+        Camera.bindSaveOnUnload();
     }
 
     static setInputState(isPaused: boolean, isBlockMouseLogic: boolean): void {

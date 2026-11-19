@@ -34,8 +34,8 @@ VIEWS = {
 }
 
 STEP_HUMAN = {
-    "a": "Make the character {gait} mid-stride: left leg stepping forward, right leg behind, arms swinging naturally opposite to the legs.",
-    "b": "Make the character {gait} mid-stride: right leg stepping forward, left leg behind, arms swinging naturally opposite to the legs.",
+    "a": "Make the character {gait} mid-stride: left leg stepping forward, right leg behind, arms relaxed close to the body with a slight natural swing opposite to the legs, hands not spread out. Legs move straight forward and back in line with the body, feet pointing in the walking direction, knees not turned outward.",
+    "b": "Make the character {gait} mid-stride: right leg stepping forward, left leg behind, arms relaxed close to the body with a slight natural swing opposite to the legs, hands not spread out. Legs move straight forward and back in line with the body, feet pointing in the walking direction, knees not turned outward.",
 }
 STEP_ANIMAL = {
     "a": "Make the animal {gait} mid-stride: front left leg and back right leg reaching forward, the other two legs pushing back.",

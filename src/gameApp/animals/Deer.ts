@@ -1,5 +1,5 @@
 import { ImageHandler } from "../ImageHandler";
-import { Animal } from "./Animal";
+import { Animal, DirectionalImages } from "./Animal";
 import { Helper } from "../helpers/Helper";
 import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
@@ -12,6 +12,16 @@ import ImageWalking from '../../assets/img/animals/deer/walking/walking.png';
 import ImageEating from '../../assets/img/animals/deer/eating/eating.png';
 
 import ImageEatingStart from '../../assets/img/animals/deer/eatingStart/eatingStart.png';
+import ImageWalkLeft from '../../assets/img/animals/deer/walk_left.png';
+import ImageWalkFrontLeft from '../../assets/img/animals/deer/walk_front_left.png';
+import ImageWalkFront from '../../assets/img/animals/deer/walk_front.png';
+import ImageWalkBackLeft from '../../assets/img/animals/deer/walk_back_left.png';
+import ImageWalkBack from '../../assets/img/animals/deer/walk_back.png';
+import ImageRunLeft from '../../assets/img/animals/deer/run_left.png';
+import ImageRunFrontLeft from '../../assets/img/animals/deer/run_front_left.png';
+import ImageRunFront from '../../assets/img/animals/deer/run_front.png';
+import ImageRunBackLeft from '../../assets/img/animals/deer/run_back_left.png';
+import ImageRunBack from '../../assets/img/animals/deer/run_back.png';
 import { IAnimalImages, IAnimalAnimations, AnimalAnimationsHelper } from "../../models/CollectionImages";
 import { State } from "../../models/State";
 
@@ -19,6 +29,9 @@ import { State } from "../../models/State";
 /** Мирное животное: Оленёнок */
 export class Deer extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
+    /** Ходьба [шаг, стоит, шаг, стоит] и бег [галоп вытянут, собран] по ракурсам, правая сторона зеркалится */
+    private static readonly DIRECTIONAL_URLS = { walking: { left: ImageWalkLeft, frontLeft: ImageWalkFrontLeft, front: ImageWalkFront, backLeft: ImageWalkBackLeft, back: ImageWalkBack }, running: { left: ImageRunLeft, frontLeft: ImageRunFrontLeft, front: ImageRunFront, backLeft: ImageRunBackLeft, back: ImageRunBack } };
+    private static readonly directionalImages: { walking: DirectionalImages; running: DirectionalImages } = { walking: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() }, running: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() } };
     static readonly EDITOR_IMAGE_URL: string = ImageInitial1;
 
     static readonly DEFAULT_RADIUS: number = 220;
@@ -90,6 +103,9 @@ export class Deer extends Animal {
         // eatingEnd reuses eatingStart animation but is drawn inverted (see Animal.draw()).
         this.states['eatingEnd'] = new State('eatingEnd', this.animationsCollection.animationEatingStart);
         this.states['walking'] = new State('walking', this.animationsCollection.animationWalking);
+        this.states['running'] = new State('running', this.animationsCollection.animationRunning);
+        this.directional.walking = Animal.makeDirectional(Deer.directionalImages.walking, 4, 220);
+        this.directional.running = Animal.makeDirectional(Deer.directionalImages.running, 2, 130);
     }
 
     static init(): void {
@@ -169,6 +185,12 @@ export class Deer extends Animal {
                 Deer.imageHandler.new(images.imageWalking.imageLeftTop.image).src = ImageWalking;
                 Deer.imageHandler.new(images.imageWalking.imageLeftBottom.image).src = ImageWalking;
                 //TODO: other
+            });
+            Object.entries(Deer.DIRECTIONAL_URLS).forEach(([gait, urls]) => {
+                const images = Deer.directionalImages[gait as keyof typeof Deer.directionalImages];
+                (Object.keys(urls) as (keyof DirectionalImages)[]).forEach(side => {
+                    Deer.imageHandler.new(images[side]).src = urls[side];
+                });
             });
         }
     }
