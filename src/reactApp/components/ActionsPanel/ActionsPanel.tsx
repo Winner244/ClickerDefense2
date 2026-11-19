@@ -15,6 +15,7 @@ import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
 import { Gamer } from '../../../gameApp/gamer/Gamer';
 import { Units } from '../../../gameApp/units/Units';
 import { Villager } from '../../../gameApp/units/Villager';
+import { Wolf } from '../../../gameApp/animals/Wolf';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
@@ -28,6 +29,7 @@ type State = {
     active: ActionKey | null;
     isPlacing: boolean;
     selectedUnits: Villager[];
+    selectedPets: Wolf[];
 };
 
 /** Иконка молотка (строительство) */
@@ -49,7 +51,7 @@ class ActionsPanel extends React.Component<Props, State> {
     /** Сколько портретов выделенных жителей показывать, остальные — числом */
     private static readonly MAX_PORTRAITS: number = 6;
 
-    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected };
+    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected, selectedPets: Units.selectedPets };
 
     private unsubscribe?: () => void;
 
@@ -63,7 +65,7 @@ class ActionsPanel extends React.Component<Props, State> {
             Gamer.woodCount.subscribe(refresh, false),
             Gamer.foodCount.subscribe(refresh, false),
             BuildingSettings.subscribe(refresh),
-            Units.subscribe(() => this.setState({ selectedUnits: Units.selected })),
+            Units.subscribe(() => this.setState({ selectedUnits: Units.selected, selectedPets: Units.selectedPets })),
         ];
     }
 
@@ -156,14 +158,19 @@ class ActionsPanel extends React.Component<Props, State> {
     }
 
     /** Выбранные жители: портреты справа от кнопок и крестик для снятия выделения */
-    private renderSelectedUnits(units: Villager[]) {
+    private renderSelectedUnits(units: Villager[], pets: Wolf[]) {
         const lang = this.props.language.ActionsPanel;
-        const shown = units.slice(0, ActionsPanel.MAX_PORTRAITS);
-        const rest = units.length - shown.length;
+        const wolfName = this.props.language.CreatureInfo.Names.Wolf;
+        const all = [
+            ...units.map(() => ({ img: villagerImg, name: lang.VillagerName })),
+            ...pets.map(() => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName })),
+        ];
+        const shown = all.slice(0, ActionsPanel.MAX_PORTRAITS);
+        const rest = all.length - shown.length;
         return (
             <div className={s.unitPanel}>
                 {shown.map((unit, i) => (
-                    <img key={i} className={clsx(s.unitPanel__image, 'nodrag')} src={villagerImg} alt={lang.VillagerName} title={lang.VillagerName} />
+                    <img key={i} className={clsx(s.unitPanel__image, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
                 ))}
                 {rest > 0 && <span className={s.unitPanel__more}>+{rest}</span>}
                 <button
@@ -184,7 +191,7 @@ class ActionsPanel extends React.Component<Props, State> {
             <div className={clsx(s.actionsPanel, 'noselect')}>
                 {this.renderButton('build', lang.BuildButtonLabel, <HammerIcon />)}
                 {this.renderButton('science', lang.ScienceButtonLabel, <FlaskIcon />)}
-                {this.state.selectedUnits.length > 0 && this.renderSelectedUnits(this.state.selectedUnits)}
+                {(this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0) && this.renderSelectedUnits(this.state.selectedUnits, this.state.selectedPets)}
                 {this.state.active === 'build' && this.renderBuildMenu()}
                 {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}</div>}
             </div>

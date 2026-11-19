@@ -93,6 +93,12 @@ export class Villager {
     private static readonly HUNT_SCAN_MS: number = 1000; //как часто ожидающий охотник ищет добычу
 
     private static readonly SWING_MS: number = 700; //удар топором
+    static readonly MELEE_DAMAGE: number = 1; //урон топором по хищнику
+
+    /** Урон в секунду в ближнем бою (для окна информации) */
+    static get attackPerSecond(): number {
+        return Villager.MELEE_DAMAGE / (Villager.SWING_MS / 1000);
+    }
     private static readonly PICK_MS: number = 650; //одно движение сбора
     private static readonly AIM_MS: number = 650; //натяжение тетивы
     private static readonly SHOT_PAUSE_MS: number = 350; //пауза после выстрела
@@ -387,7 +393,7 @@ export class Villager {
         let bestAlive: Animal | null = null;
         let bestAliveDist = Villager.HUNT_SEARCH_RADIUS;
         for (const a of Animals.all) {
-            if (a.isRemoved || (a.isPredator && !a.isDowned && !canFightPredators) || this.isTakenByOther(a)) {
+            if (a.isRemoved || a.isAutoHuntExcluded || (a.isPredator && !a.isDowned && !canFightPredators) || this.isTakenByOther(a)) {
                 continue;
             }
             const dist = this.distanceTo(a);
@@ -416,7 +422,7 @@ export class Villager {
         let best: Animal | null = null;
         let bestDist = Math.min(maxDist, Villager.HUNT_SEARCH_RADIUS);
         for (const a of Animals.all) {
-            if (a.isRemoved || a.isDowned || a.isPredator !== isPredator || this.isTakenByOther(a)) {
+            if (a.isRemoved || a.isDowned || a.isAutoHuntExcluded || a.isPredator !== isPredator || this.isTakenByOther(a)) {
                 continue;
             }
             const dist = this.distanceTo(a);
@@ -471,14 +477,16 @@ export class Villager {
     }
 
     /** Бросить ношу на землю (задание сменилось) — игрок может забрать её кликом */
-    private dropCarry(): void {
+    private dropCarry(): DroppedLoad | null {
         const carry = this._carry;
         if (!carry) {
-            return;
+            return null;
         }
         this._carry = null;
-        Resources.AddResource(new DroppedLoad(carry.kind, carry.amount, carry.icon, carry.count, this.carrySize(carry),
-            this.footX, this.footY - this.height * 0.5, this.footY));
+        const load = new DroppedLoad(carry.kind, carry.amount, carry.icon, carry.count, this.carrySize(carry),
+            this.footX, this.footY - this.height * 0.5, this.footY);
+        Resources.AddResource(load);
+        return load;
     }
 
     private releaseAnimal(): void {
@@ -488,7 +496,10 @@ export class Villager {
         this._isAiming = false;
     }
 
-    /** Укус хищника. Житель бросает дела и отбивается топором */
+    /**
+     * Укус хищника. Житель роняет ношу и отбивается топором.
+     * Выронил мясо — волк занимается мясом, а житель не дерётся (его можно увести — так приручают волка).
+     */
     onPredatorBite(damage: number, predator: Animal): void {
         if (this.isDead) {
             return;
@@ -499,6 +510,17 @@ export class Villager {
         if (this.health <= 0) {
             this.isDead = true;
             this.stop();
+            return;
+        }
+        const isMeat = this._carry?.icon === Cursor.meat;
+        const load = this.dropCarry();
+        if (isMeat && load && predator.onMeatDropped(load, this)) {
+            this.releaseAnimal();
+            if (this._task.kind === 'hunt' && this._task.animal === predator) {
+                predator.huntedBy = null;
+            }
+            this._task = { kind: 'idle' };
+            this._actionMs = 0;
             return;
         }
         this.engageMelee(predator);
@@ -517,9 +539,6 @@ export class Villager {
                 this._isAiming = false;
             }
             return;
-        }
-        if ((task.kind === 'hunt' && task.phase === 'deliver') || (task.kind === 'deliver' && task.thenHunt)) {
-            return; //несёт мясо — не отвлекается
         }
         // охотник (в т.ч. ждущий добычу) после боя продолжит охоту; остальные — просто отбиваются
         const auto = (task.kind === 'hunt' && task.auto) || task.kind === 'huntWait';
@@ -1122,7 +1141,7 @@ export class Villager {
                 if (this._actionMs >= Villager.SWING_MS) {
                     this._actionMs = 0;
                     AudioSystem.playAt(this.footX, this.footY, swordAttackSound, 100, 1, true);
-                    animal.onMeleeHit(1, animal.centerX, animal.centerY, this);
+                    animal.onMeleeHit(Villager.MELEE_DAMAGE, animal.centerX, animal.centerY, this);
                 }
                 break;
             }

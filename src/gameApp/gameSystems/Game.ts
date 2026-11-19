@@ -26,6 +26,7 @@ import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
+import { CreatureInfo } from '../gamer/CreatureInfo';
 import { TabSync } from './TabSync';
 
 
@@ -188,6 +189,7 @@ export class Game {
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			AnimalsStorage.logic(drawsDiffMs);
 			Units.logic(drawsDiffMs);
+			CreatureInfo.logic();
 		}
 
         Cursor.logic(drawsDiffMs);
@@ -227,8 +229,8 @@ export class Game {
 		// в игре ЛКМ-клик засчитывается при отпускании без сдвига (зажатая ЛКМ двигает карту)
 		const isClick = Mouse.isLeftClick;
 
-		// открыто окно строения — игра не реагирует на мышь, курсор обычный
-		if(Buildings.selected){
+		// открыто окно строения или существа — игра не реагирует на мышь, курсор обычный
+		if(Buildings.selected || CreatureInfo.target){
 			Cursor.setCursor(Cursor.default);
 			Game.resetMouseClicks();
 			return;
@@ -240,7 +242,17 @@ export class Game {
 			return;
 		}
 
-		// ПКМ-клик снимает выделение жителей
+		// ПКМ-клик по жителю или животному — окно информации о нём
+		if(Mouse.isRightClick){
+			const creature = Units.getAt(worldX, worldY) ?? Animals.getAt(worldX, worldY);
+			if(creature){
+				CreatureInfo.open(creature);
+				Game.resetMouseClicks();
+				return;
+			}
+		}
+
+		// ПКМ-клик по пустому месту снимает выделение жителей
 		if(Mouse.isRightClick && Units.hasSelection){
 			Units.select(null);
 			Game.resetMouseClicks();
@@ -325,6 +337,12 @@ export class Game {
 					Keypad.isEnter = false;
 					return;
 			}
+		}
+
+		if(CreatureInfo.target && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
+			CreatureInfo.close();
+			Keypad.isEnter = false;
+			return;
 		}
 
 		if(Buildings.selected && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){

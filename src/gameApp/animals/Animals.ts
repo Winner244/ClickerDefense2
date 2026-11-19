@@ -71,6 +71,12 @@ export class Animals{
 			return true;
 		}
 
+		// домашнего волка не трогаем (выделяется в Units)
+		if(animal.isTamed){
+			Cursor.setPointer();
+			return true;
+		}
+
 		// хищника игрок рубит мечом
 		if(animal.isPredator){
 			Cursor.setCustomCursor(Cursor.sword);

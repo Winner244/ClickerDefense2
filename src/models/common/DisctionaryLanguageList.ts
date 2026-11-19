@@ -19,7 +19,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
             TextMoveCamera: string,
             TextInteract: string,
             TextSelectUnits: string,
-            TextUnitOrders: string
+            TextUnitOrders: string,
+            TextCreatureInfo: string
         }
     },
     TopHeader: {
@@ -38,6 +39,19 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         VillagerName: string,
         DeselectUnitLabel: string,
         Buildings: { [key: string]: string }
+    },
+    CreatureInfo: {
+        CloseLabel: string,
+        HealthLabel: string,
+        SpeedLabel: string,
+        RunLabel: string,
+        AttackLabel: string,
+        TameHint: string,
+        TameProgressLabel: string,
+        TamedText: string,
+        FollowLabel: string,
+        Names: { [key: string]: string },
+        Descriptions: { [key: string]: string }
     },
     BuildingDialog: {
         MoveLabel: string,

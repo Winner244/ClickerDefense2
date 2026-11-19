@@ -88,6 +88,8 @@ export class Animal extends AttackedObject {
     // ---------- хищники ----------
     isPredator: boolean = false; //хищник (волк): игрок бьёт его мечом, а не стреляет из лука
     predator: Animal | null = null; //хищник, который сейчас гонится за этим животным
+    isTamed: boolean = false; //приручён (домашний волк): не охотится на жителей, игрок и жители его не трогают
+    readonly walkSpeed: number; //обычная скорость передвижения (для окна информации)
 
     // ---------- восстановление здоровья ----------
     static readonly REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
@@ -99,6 +101,7 @@ export class Animal extends AttackedObject {
     private _fleeY: number | null = null;
     private _lastFleeAngle: number | null = null; //направление прошлого бегства (радианы)
     private _fallMs: number = 0;
+    private _deadCanvas: { [key: string]: OffscreenCanvas } = {}; //туша: ключ — отражение|масштаб
 
     constructor(
         x: number,
@@ -114,6 +117,7 @@ export class Animal extends AttackedObject {
         this.spawnY = y;
 
         this.speed = speed; //скорость (пикселей в секунду)
+        this.walkSpeed = speed;
         this.imageCollection = imageCollection;
         this.animationsCollection = animationsCollection;
         this.currentState = null;
@@ -141,7 +145,7 @@ export class Animal extends AttackedObject {
         if (isDowned || this._health <= 0) {
             this.fallDown();
             this._fallMs = 0;
-            this.angle = 180 * (this.isLeft ? -1 : 1);
+            this.angle = this.imageCollection.deadImage ? 0 : 180 * (this.isLeft ? -1 : 1);
             this.butcherClicks = Math.min(Animal.BUTCHER_CLICKS - 1, Math.max(0, butcherClicks));
         }
     }
@@ -160,6 +164,21 @@ export class Animal extends AttackedObject {
 
     /** Хищник гонится/дерётся не с этим охотником, а с кем-то другим (переопределяется у хищников) */
     isChasingOther(hunter: object): boolean {
+        return false;
+    }
+
+    /** Урон в секунду в ближнем бою (для окна информации; у мирных — 0) */
+    get attackPerSecond(): number {
+        return 0;
+    }
+
+    /** Жители не выбирают его целью сами (домашнее/приручаемое животное) — только по приказу игрока */
+    get isAutoHuntExcluded(): boolean {
+        return this.isTamed && !this.isDowned;
+    }
+
+    /** Житель выронил мясо от укуса этого хищника. true — хищник занялся мясом (житель не отбивается) */
+    onMeatDropped(load: object, villager: object): boolean {
         return false;
     }
 
@@ -276,7 +295,13 @@ export class Animal extends AttackedObject {
                 this._fallMs = Math.max(0, this._fallMs - drawsDiffMs);
             }
             const t = 1 - this._fallMs / Animal.FALL_DURATION_MS;
-            this.angle = Math.round(t * 180 / 15) * 15 * (this.isLeft ? -1 : 1); //заваливается на спину
+            if (this.imageCollection.deadImage) {
+                //заваливается на бок, затем рисуется картинка туши (без поворота)
+                this.angle = this._fallMs > 0 ? Math.round(t * 90 / 15) * 15 * (this.isLeft ? -1 : 1) : 0;
+            }
+            else {
+                this.angle = Math.round(t * 180 / 15) * 15 * (this.isLeft ? -1 : 1); //заваливается на спину
+            }
             return true;
         }
         if (this.predator) {
@@ -421,6 +446,38 @@ export class Animal extends AttackedObject {
 
     playSound(): void { }
 
+    /**
+     * Туша после падения — картинка убитого животного в собственном размере, по центру животного.
+     * false — картинки нет или ещё идёт падение (рисовать обычным способом)
+     */
+    protected drawDeadBody(): boolean {
+        const img = this.imageCollection.deadImage;
+        if (!this.isDowned || !img || this._fallMs > 0 || !img.width) {
+            return false;
+        }
+        const isInverted = !this.isLeft; //картинки нарисованы мордой влево
+        const key = (isInverted ? '1' : '0') + '|' + this.scale;
+        let canvas = this._deadCanvas[key];
+        if (!canvas) {
+            const w = Math.max(1, Math.round(img.width * this.scale));
+            const h = Math.max(1, Math.round(img.height * this.scale));
+            canvas = new OffscreenCanvas(w, h);
+            // canvas нужен и для проверки наведения/кликов (getImageData)
+            const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | null;
+            if (!ctx) {
+                return false;
+            }
+            if (isInverted) {
+                ctx.translate(w, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+            this._deadCanvas[key] = canvas;
+        }
+        this.drawObject(0, canvas);
+        return true;
+    }
+
     draw(drawsDiffMs: number): void {
         if (!this.imageHandler.isImagesCompleted) {
             return;
@@ -451,7 +508,9 @@ export class Animal extends AttackedObject {
                 this.drawMoving(drawsDiffMs, 'running');
                 break;
             default:
-                this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
+                if (!this.drawDeadBody()) {
+                    this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
+                }
         }
 
         this.drawStuckArrows();
@@ -462,7 +521,7 @@ export class Animal extends AttackedObject {
 
     drawObject(
         drawsDiffMs: number,
-        imageOrAnimation: AnimationInfinite | Animation | HTMLImageElement,
+        imageOrAnimation: AnimationInfinite | Animation | HTMLImageElement | OffscreenCanvas,
         invertSign: number = 1,
         x: number | null = null,
         y: number | null = null,

@@ -6,6 +6,7 @@ import { Building } from '../buildings/Building';
 import { BuildingSettings } from '../buildings/BuildingSettings';
 import { Cursor } from '../gamer/Cursor';
 import { Animals } from '../animals/Animals';
+import { Wolf } from '../animals/Wolf';
 import { Gamer } from '../gamer/Gamer';
 import { Resources } from '../resources/Resources';
 import { Tree } from '../resources/mined/Tree';
@@ -26,6 +27,8 @@ export class Units {
     static villagers: Villager[] = [];
     /** Выделенные жители */
     static selected: Villager[] = [];
+    /** Выделенные домашние волки (слушаются приказов «идти» и «атаковать») */
+    static selectedPets: Wolf[] = [];
 
     /** Начало рамки выделения (px canvas) — ЛКМ зажата на пустом месте */
     private static boxStart: ScreenPoint | null = null;
@@ -58,6 +61,7 @@ export class Units {
     static init(): void {
         Units.villagers = [];
         Units.selected = [];
+        Units.selectedPets = [];
         Units.boxStart = null;
         Units.isBoxDragging = false;
         Units.notify();
@@ -203,6 +207,9 @@ export class Units {
         Villager.crowd = Units.villagers;
         Units.villagers.forEach(v => v.logic(drawsDiffMs));
         Arrows.logic(drawsDiffMs);
+        if (Units.selectedPets.some(p => !Units.isPetAlive(p))) {
+            Units.selectMany(Units.selected, Units.selectedPets.filter(p => Units.isPetAlive(p)));
+        }
 
         Units.saveMs += drawsDiffMs;
         if (Units.saveMs >= Units.SAVE_INTERVAL_MS) {
@@ -218,7 +225,17 @@ export class Units {
     }
 
     static get hasSelection(): boolean {
-        return Units.selected.length > 0;
+        return Units.selected.length > 0 || Units.selectedPets.length > 0;
+    }
+
+    private static isPetAlive(p: Wolf): boolean {
+        return p.isTamed && !p.isDowned && !p.isRemoved;
+    }
+
+    /** Домашний волк под курсором */
+    static getPetAt(worldX: number, worldY: number): Wolf | null {
+        const animal = Animals.getAt(worldX, worldY);
+        return animal instanceof Wolf && Units.isPetAlive(animal) ? animal : null;
     }
 
     /** Выделить одного жителя (null — снять выделение) */
@@ -226,10 +243,13 @@ export class Units {
         Units.selectMany(villager ? [villager] : []);
     }
 
-    static selectMany(villagers: Villager[]): void {
+    static selectMany(villagers: Villager[], pets: Wolf[] = []): void {
         Units.selected.forEach(v => v.isSelected = false);
+        Units.selectedPets.forEach(p => p.isSelected = false);
         Units.selected = [...villagers];
+        Units.selectedPets = [...pets];
         Units.selected.forEach(v => v.isSelected = true);
+        Units.selectedPets.forEach(p => p.isSelected = true);
         Units.notify();
     }
 
@@ -277,16 +297,15 @@ export class Units {
         Units.isBoxDragging = false;
         if (rect) {
             const z = Camera.zoom;
-            Units.selectMany(Units.villagers.filter(v => {
-                if (v.isDead) {
-                    return false;
-                }
-                const sx = (v.footX - Camera.x) * z;
-                const footY = (v.footY - Camera.y) * z;
-                const headY = (v.y - Camera.y) * z;
-                // житель попадает, если рамка задевает его по вертикали от головы до ног
-                return sx >= rect.left && sx <= rect.right && footY >= rect.top && headY <= rect.bottom;
-            }));
+            // существо попадает, если рамка задевает его по вертикали от головы до ног
+            const isInRect = (footX: number, footY: number, topY: number) => {
+                const sx = (footX - Camera.x) * z;
+                return sx >= rect.left && sx <= rect.right && (footY - Camera.y) * z >= rect.top && (topY - Camera.y) * z <= rect.bottom;
+            };
+            Units.selectMany(
+                Units.villagers.filter(v => !v.isDead && isInRect(v.footX, v.footY, v.y)),
+                Animals.all.filter((a): a is Wolf => a instanceof Wolf && Units.isPetAlive(a) && isInRect(a.footX, a.footY, a.y)),
+            );
         }
         else {
             Units.select(null);
@@ -296,7 +315,7 @@ export class Units {
 
     /** Группа идёт в точку: жители встают рядом друг с другом, а не в одну точку */
     private static commandWalkGroup(worldX: number, worldY: number): void {
-        const list = Units.selected;
+        const list: (Villager | Wolf)[] = [...Units.selected, ...Units.selectedPets];
         const cols = Math.ceil(Math.sqrt(list.length));
         list.forEach((v, i) => {
             const col = i % cols - (cols - 1) / 2;
@@ -341,14 +360,24 @@ export class Units {
         if (hovered) {
             Cursor.setPointer();
             if (isClick) {
-                const isOnlyThis = Units.selected.length === 1 && Units.selected[0] === hovered;
+                const isOnlyThis = Units.selected.length === 1 && Units.selected[0] === hovered && Units.selectedPets.length === 0;
                 Units.select(isOnlyThis ? null : hovered);
+            }
+            return true;
+        }
+        const hoveredPet = Units.getPetAt(worldX, worldY);
+        if (hoveredPet) {
+            Cursor.setPointer();
+            if (isClick) {
+                const isOnlyThis = Units.selectedPets.length === 1 && Units.selectedPets[0] === hoveredPet && Units.selected.length === 0;
+                Units.selectMany([], isOnlyThis ? [] : [hoveredPet]);
             }
             return true;
         }
 
         const selected = Units.selected;
-        if (selected.length === 0) {
+        const pets = Units.selectedPets;
+        if (selected.length === 0 && pets.length === 0) {
             return false;
         }
 
@@ -358,10 +387,22 @@ export class Units {
         }
 
         const animal = Animals.getAt(worldX, worldY);
-        if (animal) {
-            Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : Cursor.bow);
+        if (animal && !(animal.isTamed && !animal.isDowned)) {
+            Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (selected.length ? Cursor.bow : Cursor.sword));
             if (isClick) {
                 selected.forEach(v => v.commandHunt(animal));
+                pets.forEach(p => p.commandAttack(animal));
+            }
+            return true;
+        }
+        if (selected.length === 0) {
+            // только волки: деревья и кусты им ни к чему — просто идут в точку
+            if (Buildings.getBuildingAt(worldX, worldY)) {
+                return false;
+            }
+            Cursor.setCursor(Cursor.default);
+            if (isClick) {
+                Units.commandWalkGroup(worldX, worldY);
             }
             return true;
         }

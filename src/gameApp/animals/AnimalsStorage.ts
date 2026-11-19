@@ -24,6 +24,8 @@ export interface SavedAnimal {
     butcherClicks: number;
     carcassMs?: number; //сколько туша уже пролежала без дела
     respawnQueued?: boolean; //туша, для которой таймер респавна уже идёт
+    tameProgress?: number; //волк: сколько раз накормлен мясом
+    isTamed?: boolean; //волк: домашний
 }
 
 /** Погибший зверь, ждущий появления заново в своей точке */
@@ -174,6 +176,7 @@ export class AnimalsStorage {
                 butcherClicks: a.butcherClicks,
                 carcassMs: Math.round(a.carcassMs),
                 respawnQueued: a.isRespawnQueued,
+                ...(a instanceof Wolf && (a.tameProgress > 0 || a.isTamed) ? { tameProgress: a.tameProgress, isTamed: a.isTamed } : {}),
             });
         });
         AnimalsStorage._saved.value = saved;
@@ -257,6 +260,9 @@ export class AnimalsStorage {
         animal.restoreSaved(Number.isFinite(item.health) ? item.health : animal.healthMax, !!item.isDowned, Number(item.butcherClicks) || 0);
         animal.carcassMs = Math.max(0, Number(item.carcassMs) || 0);
         animal.isRespawnQueued = !!item.respawnQueued; //старые сохранения: туша без флага получит таймер при первом же тике
+        if (animal instanceof Wolf) {
+            animal.restoreTame(Number(item.tameProgress) || 0, !!item.isTamed);
+        }
         return animal;
     }
 }

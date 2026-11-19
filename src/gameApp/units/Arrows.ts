@@ -89,7 +89,7 @@ export class Arrows {
     /** Живое (не упавшее) животное, в непрозрачные пиксели которого попала точка */
     private static getHitAnimal(x: number, y: number): Animal | null {
         const animal = Arrows.findAnimalAt?.(x, y) ?? null;
-        return animal && !animal.isDowned ? animal : null;
+        return animal && !animal.isDowned && !animal.isTamed ? animal : null;
     }
 
     /** Промах: стрела втыкается в землю в точке прицеливания, остриём по направлению полёта */

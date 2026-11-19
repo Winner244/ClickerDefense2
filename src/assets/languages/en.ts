@@ -21,7 +21,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             TextMoveCamera: 'WASD, arrows, hold left mouse button - move camera',
             TextInteract: 'Left mouse click - interact with objects on map',
             TextSelectUnits: 'Ctrl + hold left mouse button - drag a frame to select several units, right mouse button - clear selection',
-            TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point'
+            TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point',
+            TextCreatureInfo: 'Right-click an animal or unit - window with information about it'
         }
     },
     TopHeader: {
@@ -41,6 +42,29 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         DeselectUnitLabel: 'Deselect',
         Buildings: {
             shalash: 'Hut'
+        }
+    },
+    CreatureInfo: {
+        CloseLabel: 'Close',
+        HealthLabel: 'Health',
+        SpeedLabel: 'Speed',
+        RunLabel: 'run',
+        AttackLabel: 'Damage per second',
+        TameHint: 'A wolf can be tamed if you bring it meat. When a wolf attacks a villager carrying meat, the villager drops it and the wolf snarls for 5 seconds. Lead the villager away and the wolf will eat the meat. Feed it like this 5 times and it becomes a pet.',
+        TameProgressLabel: 'Taming',
+        TamedText: 'Pet wolf: follows villagers and protects them from predators. Select it to give orders.',
+        FollowLabel: 'Follow villagers',
+        Names: {
+            Villager: 'Villager',
+            Wolf: 'Wolf',
+            Hare: 'Hare',
+            Deer: 'Deer'
+        },
+        Descriptions: {
+            Villager: 'Can gather crops, chop trees and hunt.',
+            Wolf: 'Predator. Hunts hares and deer, attacks villagers who come close.',
+            Hare: 'Shy and fast. Gives a little meat.',
+            Deer: 'Peaceful animal. Runs away from danger. Gives a lot of meat.'
         }
     },
     BuildingDialog: {

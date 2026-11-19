@@ -16,6 +16,7 @@ import populationImg from '../../../assets/img/population/villager.png';
 import { Menu } from '../Menu/Menu';
 import ActionsPanel from '../ActionsPanel/ActionsPanel';
 import BuildingDialog from '../BuildingDialog/BuildingDialog';
+import CreatureDialog from '../CreatureDialog/CreatureDialog';
 import MapMoveHint from '../MapMoveHint/MapMoveHint';
 
 type OwnProps = {
@@ -187,6 +188,7 @@ class GameDisplay extends React.Component<Props, State> {
             )}
             {this.props.hideTopHeader ? null : <ActionsPanel />}
             {this.props.hideTopHeader ? null : <BuildingDialog />}
+            {this.props.hideTopHeader ? null : <CreatureDialog />}
             {this.props.hideTopHeader ? null : <MapMoveHint />}
             <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
                 <canvas className={s.gameDisplay__backgroundCanvas} ref={this.backgroundCanvas}></canvas>

@@ -10,6 +10,7 @@ import ImageInitial from '../../assets/img/animals/hare/initial.png';
 import ImageRunning from '../../assets/img/animals/hare/running.png';
 import ImageEating from '../../assets/img/animals/hare/eating.png';
 import ImageEatingStart from '../../assets/img/animals/hare/eatingStart.png';
+import ImageDead from '../../assets/img/animals/hare/dead.png';
 
 import { IAnimalImages, IAnimalAnimations, AnimalAnimationsHelper } from "../../models/CollectionImages";
 import { State } from "../../models/State";
@@ -26,6 +27,7 @@ export class Hare extends Animal {
     static readonly EDITOR_IMAGE_URL: string = ImageInitial;
 
     static readonly DEFAULT_RADIUS: number = 260;
+    static readonly HEALTH: number = 1; //умирает с одной стрелы (урон 1) и одного укуса волка (урон 2)
     static readonly DISPLAY_WIDTH_PX: number = 90;
 
     static readonly HOP_SPEED: number = 110;
@@ -66,7 +68,7 @@ export class Hare extends Animal {
     }
 
     constructor(x: number, y: number, radius: number = Hare.DEFAULT_RADIUS) {
-        super(x, y, Hare.name, ...Hare.pickRandomCollections(), Animal.HUNT_HITS, Hare.HOP_SPEED, Hare.imageHandler);
+        super(x, y, Hare.name, ...Hare.pickRandomCollections(), Hare.HEALTH, Hare.HOP_SPEED, Hare.imageHandler);
         this.meatAmount = 5;
         this.fleeSpeed = Hare.FLEE_SPEED;
 
@@ -88,6 +90,7 @@ export class Hare extends Animal {
             const running = () => ({ image: new Image(), frames: 5 });
             Hare.imageCollection.push({
                 initialImage: new Image(),
+                deadImage: new Image(),
                 imageEatingStart: { image: new Image(), frames: 6 },
                 imageEating: { image: new Image(), frames: 2 },
                 imageLooking: empty(),
@@ -104,6 +107,7 @@ export class Hare extends Animal {
 
             Hare.imageCollection.forEach(images => {
                 Hare.imageHandler.new(images.initialImage).src = ImageInitial;
+                Hare.imageHandler.new(images.deadImage!).src = ImageDead;
                 Hare.imageHandler.new(images.imageEatingStart.image).src = ImageEatingStart;
                 Hare.imageHandler.new(images.imageEating.image).src = ImageEating;
                 const w = images.imageWalking;

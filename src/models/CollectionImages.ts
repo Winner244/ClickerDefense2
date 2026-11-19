@@ -32,6 +32,7 @@ export interface IAnimalImages extends IBaseMovingImages {
     imageEatingStart: IImagesToAnimation;  //приступаем к поеданию пищи (наклон головы вниз)
     imageLooking: IImagesToAnimation;  //осматривание окрестностей
     imageHearing: IImagesToAnimation;  //прислушивание к звукам
+    deadImage?: HTMLImageElement;  //убитое животное (лежит на боку) — туша после падения
 }
 
 /// Интерфейс дляI всех анимаций животного из AnimalImages

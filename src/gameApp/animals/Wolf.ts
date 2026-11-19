@@ -8,6 +8,9 @@ import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
 import { Units } from "../units/Units";
 import { Villager } from "../units/Villager";
+import { Resources } from "../resources/Resources";
+import { DroppedLoad } from "../resources/collected/DroppedLoad";
+import { Draw } from "../gameSystems/Draw";
 
 import ImageInitial from '../../assets/img/animals/wolf/initial.png';
 import ImageWalking from '../../assets/img/animals/wolf/walking.png';
@@ -21,13 +24,23 @@ import ImageWalkFrontLeft from '../../assets/img/animals/wolf/walk_front_left.pn
 import ImageWalkFront from '../../assets/img/animals/wolf/walk_front.png';
 import ImageWalkBackLeft from '../../assets/img/animals/wolf/walk_back_left.png';
 import ImageWalkBack from '../../assets/img/animals/wolf/walk_back.png';
+import ImageDead from '../../assets/img/animals/wolf/dead.png';
 
 import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
 import { IAnimalImages, IAnimalAnimations, AnimalAnimationsHelper } from "../../models/CollectionImages";
 import { State } from "../../models/State";
 
-type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eating' | 'relocating' | 'sleeping' | 'fighting';
+type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eating' | 'relocating' | 'sleeping' | 'fighting'
+    | 'guardMeat' | 'eatMeat';
+
+/** С кем дерётся волк: житель или другой волк (домашний против дикого) */
+type WolfEnemy = Villager | Wolf;
+
+/** Всплывающее сердечко (приручение) — координаты мира */
+type Heart = { x: number; y: number; ms: number; drift: number };
+
+export type PetMode = 'follow' | 'stay';
 
 /**
  * Хищник: Волк.
@@ -35,6 +48,8 @@ type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eatin
  * кусает до смерти, съедает тушу (она пропадает), уходит на новое место и спит, свернувшись клубком.
  * Житель, подошедший близко (или выстреливший в волка), атакуется; житель отбивается топором.
  * Игрок рубит волка мечом: 5 ударов — волк падает, затем его можно разделать на мясо.
+ * Приручение: волк кусает жителя с мясом — тот роняет мясо; волк скалится над ним 5 с. Если за это время увести жителей,
+ * волк съедает мясо (+1 к приручению). После 5 кормлений волк домашний: следует за жителями, охраняет их и слушается приказов.
  */
 export class Wolf extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
@@ -59,6 +74,21 @@ export class Wolf extends Animal {
     static readonly SNARL_MS: number = 700;
     static readonly EAT_MS: number = 6000;
 
+    // ---------- приручение ----------
+    static readonly TAME_FEEDINGS: number = 5; //сколько раз накормить мясом, чтобы приручить
+    static readonly MEAT_GUARD_MS: number = 5000; //сколько скалится над выроненным мясом, прежде чем напасть
+    static readonly MEAT_SAFE_RADIUS: number = 300; //жители ближе — волк не ест мясо, а скалится
+    static readonly MEAT_EAT_MS: number = 3500;
+    private static readonly HEART_LIFE_MS: number = 1400;
+    private static readonly HEART_SPAWN_MS: number = 280;
+
+    // ---------- домашний волк ----------
+    static readonly PET_FOLLOW_START: number = 170; //дальше от жителя — идёт за ним
+    static readonly PET_FOLLOW_STOP: number = 70;
+    static readonly PET_RUN_DISTANCE: number = 450; //дальше — бежит
+    static readonly PET_WALK_SPEED: number = 160; //чуть быстрее жителя
+    static readonly PET_GUARD_RADIUS: number = 900; //на каком расстоянии замечает дикого волка, напавшего на своих
+
     // кадры спрайт-листов
     private static readonly FRAMES = { walking: 4, running: 4, snarl: 3, bite: 4, eating: 4, sleeping: 2 };
     private static readonly BITE_FRAME_MS: number = 90;
@@ -75,10 +105,23 @@ export class Wolf extends Animal {
     private _targetY: number | null = null;
     private _prey: Animal | null = null;
     private _isBiteApplied: boolean = false;
-    private _enemy: Villager | null = null; //житель, с которым дерётся
+    private _enemy: WolfEnemy | null = null; //житель (или волк), с которым дерётся
     private _fightBiteMs: number = 0; //>0 — идёт укус жителя
     private _fightPauseMs: number = 0;
     private _isFightMoving: boolean = false;
+
+    tameProgress: number = 0; //сколько раз накормлен мясом
+    private _meat: DroppedLoad | null = null; //выроненное жителем мясо, над которым стоит волк
+    private _hearts: Heart[] = [];
+    private _heartSpawnMs: number = 0;
+
+    isSelected: boolean = false; //домашний волк выделен игроком
+    private _petMode: PetMode = 'follow';
+    private _stayX: number = 0;
+    private _stayY: number = 0;
+    private _petTarget: Animal | null = null; //кого атаковать по приказу
+    private _followed: Villager | null = null;
+    private _followScanMs: number = 0;
 
     private readonly _animSnarl: AnimationInfinite;
     private readonly _animBite: Animation;
@@ -150,10 +193,12 @@ export class Wolf extends Animal {
                 imageHearing: empty(),
                 imageWalking: sides(f.walking),
                 imageRunning: sides(f.running),
+                deadImage: new Image(),
             });
 
             Wolf.imageCollection.forEach(images => {
                 Wolf.imageHandler.new(images.initialImage).src = ImageInitial;
+                Wolf.imageHandler.new(images.deadImage!).src = ImageDead;
                 Wolf.imageHandler.new(images.imageEating.image).src = ImageEating;
                 Wolf.imageHandler.new(images.imageWalking.imageLeft.image).src = ImageWalking;
                 Wolf.imageHandler.new(images.imageRunning.imageLeft.image).src = ImageRunning;
@@ -178,6 +223,41 @@ export class Wolf extends Animal {
         return this._stage === 'fighting' || this._stage === 'chasing' || this._stage === 'biting';
     }
 
+    get attackPerSecond(): number {
+        return Wolf.VILLAGER_BITE_DAMAGE / ((Wolf.FRAMES.bite * Wolf.BITE_FRAME_MS + Wolf.VILLAGER_BITE_PAUSE_MS) / 1000);
+    }
+
+    get petMode(): PetMode {
+        return this._petMode;
+    }
+
+    /** Приручение начато (кормили или стоит над мясом) — жители сами на такого волка не охотятся */
+    get isAutoHuntExcluded(): boolean {
+        return !this.isDowned && (this.isTamed || this.tameProgress > 0 || this._stage === 'guardMeat' || this._stage === 'eatMeat');
+    }
+
+    /** Ноги (для драки волк против волка) */
+    get footX(): number {
+        return this.centerX;
+    }
+
+    get footY(): number {
+        return this.y + this.height * 0.85;
+    }
+
+    private static isEnemyGone(e: WolfEnemy): boolean {
+        return e instanceof Villager ? e.isDead : (e.isDowned || e.isRemoved);
+    }
+
+    /** Восстановление из сохранения */
+    restoreTame(progress: number, isTamed: boolean): void {
+        this.tameProgress = Math.max(0, Math.min(Wolf.TAME_FEEDINGS, Math.floor(progress) || 0));
+        this.isTamed = isTamed || this.tameProgress >= Wolf.TAME_FEEDINGS;
+        if (this.isTamed) {
+            this.tameProgress = Wolf.TAME_FEEDINGS;
+        }
+    }
+
     /** Гонится за добычей или дерётся с другим жителем (не с hunter) */
     isChasingOther(hunter: object): boolean {
         if (this._stage === 'chasing' || this._stage === 'biting') {
@@ -191,6 +271,9 @@ export class Wolf extends Animal {
 
     /** Волк от стрел не убегает — бросается на стрелка-жителя */
     protected onHuntHit(fromX: number, fromY: number): void {
+        if (this.isTamed) {
+            return;
+        }
         if (this.huntedBy instanceof Villager && !this.huntedBy.isDead) {
             this.engage(this.huntedBy);
             return;
@@ -207,13 +290,21 @@ export class Wolf extends Animal {
         if (this._health <= 0) {
             this.releasePrey();
             this._enemy = null;
+            this._meat = null;
+            this._petTarget = null;
+            this.isSelected = false;
             this.fallDown();
             return;
         }
-        if (attacker instanceof Villager && !attacker.isDead) {
+        if ((attacker instanceof Villager && !attacker.isDead) || (attacker instanceof Wolf && attacker !== this && !Wolf.isEnemyGone(attacker))) {
+            this._meat = null;
             this.engage(attacker);
             return;
         }
+        if (this.isTamed) {
+            return; //домашнего волка игрок не рубит
+        }
+        this._meat = null;
         //удар мечом игрока — волк бросает всё и убегает, как олень
         this.releasePrey();
         this._enemy = null;
@@ -232,12 +323,12 @@ export class Wolf extends Animal {
     }
 
     /** Напасть на жителя (бросив добычу) */
-    private engage(villager: Villager): void {
-        if (this._enemy === villager && this._stage === 'fighting') {
+    private engage(enemy: WolfEnemy): void {
+        if (this._enemy === enemy && this._stage === 'fighting') {
             return;
         }
         this.releasePrey();
-        this._enemy = villager;
+        this._enemy = enemy;
         this._stage = 'fighting';
         this._fightBiteMs = 0;
         this._fightPauseMs = 0;
@@ -430,6 +521,10 @@ export class Wolf extends Animal {
         if (this.huntLogic(drawsDiffMs)) {
             return;
         }
+        if (this.isTamed) {
+            this.petLogic(drawsDiffMs);
+            return;
+        }
 
         const prey = this._prey;
         if (prey && prey.isRemoved && (this._stage === 'chasing' || this._stage === 'biting' || this._stage === 'eating' || this._stage === 'snarling')) {
@@ -605,6 +700,338 @@ export class Wolf extends Animal {
                     this.toIdle(500, 1500);
                 }
                 break;
+
+            case 'guardMeat':
+                this.guardMeatLogic(drawsDiffMs);
+                break;
+
+            case 'eatMeat':
+                this.eatMeatLogic(drawsDiffMs);
+                break;
+        }
+    }
+
+    // ---------- приручение ----------
+
+    /** Житель выронил мясо от укуса: волк перестаёт нападать и скалится над мясом */
+    onMeatDropped(load: object, villager: object): boolean {
+        if (this.isTamed || this.isDowned || this.isRemoved || !(load instanceof DroppedLoad) || !(villager instanceof Villager)) {
+            return false;
+        }
+        this.releasePrey();
+        this._enemy = null;
+        this._fightBiteMs = 0;
+        this._meat = load;
+        this._targetX = this._targetY = null;
+        this._stage = 'guardMeat';
+        this._stageMs = Wolf.MEAT_GUARD_MS;
+        this.speed = Wolf.WALK_SPEED;
+        this.isLeft = villager.footX < this.centerX;
+        this._animSnarl.restart();
+        return true;
+    }
+
+    /** Ближайший живой житель ближе radius */
+    private nearestVillager(radius: number): Villager | null {
+        let best: Villager | null = null;
+        let bestDist = radius;
+        for (const v of Units.villagers) {
+            if (v.isDead) {
+                continue;
+            }
+            const d = Math.hypot(v.footX - this.centerX, (v.footY - v.height * 0.3) - this.centerY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = v;
+            }
+        }
+        return best;
+    }
+
+    private get isMeatOnMap(): boolean {
+        return !!this._meat && Resources.allCollected.includes(this._meat);
+    }
+
+    /** Мясо пропало (игрок забрал) — нападаем на жителя рядом или успокаиваемся */
+    private onMeatLost(): void {
+        this._meat = null;
+        const enemy = this.findEnemy();
+        if (enemy) {
+            this.engage(enemy);
+        }
+        else {
+            this.toIdle(800, 2000);
+        }
+    }
+
+    private guardMeatLogic(drawsDiffMs: number): void {
+        const meat = this._meat;
+        if (!meat || !this.isMeatOnMap) {
+            this.onMeatLost();
+            return;
+        }
+        const near = this.nearestVillager(Wolf.MEAT_SAFE_RADIUS);
+        if (!near) {
+            //жителей увели — идём есть мясо
+            const meatX = meat.x + meat.width / 2;
+            const side = this.centerX < meatX ? -1 : 1;
+            this.setTarget(meatX + side * this.width * 0.3, meat.y + meat.height - this.height * 0.35);
+            this.speed = Wolf.WALK_SPEED;
+            this._stage = 'eatMeat';
+            this._stageMs = Wolf.MEAT_EAT_MS;
+            this.animationsCollection.animationWalking.restart();
+            return;
+        }
+        this.isLeft = near.footX < this.centerX;
+        this._stageMs -= drawsDiffMs;
+        if (this._stageMs <= 0) {
+            this._meat = null; //мясо остаётся лежать
+            this.engage(near);
+        }
+    }
+
+    private eatMeatLogic(drawsDiffMs: number): void {
+        const meat = this._meat;
+        if (!meat || !this.isMeatOnMap) {
+            this.onMeatLost();
+            return;
+        }
+        if (this.nearestVillager(Wolf.MEAT_SAFE_RADIUS)) {
+            //житель вернулся — снова скалится, отсчёт заново
+            this._targetX = this._targetY = null;
+            this._stage = 'guardMeat';
+            this._stageMs = Wolf.MEAT_GUARD_MS;
+            this._animSnarl.restart();
+            return;
+        }
+        if (this._targetX !== null) {
+            if (this.move(drawsDiffMs, null)) {
+                return;
+            }
+            this._targetX = this._targetY = null; //упёрся или дошёл — ест на месте
+            this.isLeft = meat.x + meat.width / 2 < this.centerX;
+            this.animationsCollection.animationEating.restart();
+        }
+        this._stageMs -= drawsDiffMs;
+        this._heartSpawnMs -= drawsDiffMs;
+        if (this._heartSpawnMs <= 0) {
+            this._heartSpawnMs = Wolf.HEART_SPAWN_MS;
+            this.spawnHearts(1);
+        }
+        if (this._stageMs > 0) {
+            return;
+        }
+        Resources.DestroyResource(meat.id);
+        this._meat = null;
+        this.tameProgress = Math.min(Wolf.TAME_FEEDINGS, this.tameProgress + 1);
+        this.spawnHearts(6);
+        if (this.tameProgress >= Wolf.TAME_FEEDINGS) {
+            this.becomeTame();
+            return;
+        }
+        this._homeX = this.centerX;
+        this._homeY = this.centerY;
+        this.toIdle(1500, 3000);
+    }
+
+    private becomeTame(): void {
+        this.isTamed = true;
+        this.tameProgress = Wolf.TAME_FEEDINGS;
+        this.releasePrey();
+        this._enemy = null;
+        this._petMode = 'follow';
+        this._petTarget = null;
+        this.toIdle(500, 500);
+    }
+
+    private spawnHearts(count: number): void {
+        for (let i = 0; i < count; i++) {
+            this._hearts.push({
+                x: this.centerX + (Math.random() - 0.5) * this.width * 0.5,
+                y: this.y + this.height * 0.2,
+                ms: -i * 90, //пачка сердечек вылетает не разом
+                drift: (Math.random() - 0.5) * 30,
+            });
+        }
+    }
+
+    // ---------- домашний волк ----------
+
+    /** Приказ идти в точку (ноги) — волк остаётся там и охраняет место */
+    commandWalk(x: number, y: number): void {
+        if (!this.isTamed || this.isDowned) {
+            return;
+        }
+        this.stopPetFight();
+        this._petMode = 'stay';
+        this._stayX = x;
+        this._stayY = y - this.height * 0.35;
+        this.toIdle(0, 0);
+    }
+
+    /** Приказ атаковать животное */
+    commandAttack(animal: Animal): void {
+        if (!this.isTamed || this.isDowned || animal === this || animal.isDowned || animal.isRemoved || animal.isTamed) {
+            return;
+        }
+        this.stopPetFight();
+        this._petTarget = animal;
+        if (animal instanceof Wolf) {
+            this.engage(animal);
+            return;
+        }
+        this.startChase(animal);
+    }
+
+    /** Снова следовать за жителями */
+    commandFollow(): void {
+        if (!this.isTamed) {
+            return;
+        }
+        this._petMode = 'follow';
+        this._followScanMs = 0;
+    }
+
+    private stopPetFight(): void {
+        this.releasePrey();
+        this._enemy = null;
+        this._petTarget = null;
+        this._fightBiteMs = 0;
+    }
+
+    /** Дикий волк, напавший на жителя или домашнего волка поблизости */
+    private findThreat(): Wolf | null {
+        let best: Wolf | null = null;
+        let bestDist = Wolf.PET_GUARD_RADIUS;
+        for (const a of Animals.all) {
+            if (!(a instanceof Wolf) || a === this || a.isTamed || a.isDowned || a.isRemoved) {
+                continue;
+            }
+            const e = a._enemy;
+            const isHostile = (a._stage === 'fighting' || a._stage === 'snarling') && !!e && (e instanceof Villager || e.isTamed);
+            if (!isHostile) {
+                continue;
+            }
+            const d = Math.hypot(a.centerX - this.centerX, a.centerY - this.centerY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = a;
+            }
+        }
+        return best;
+    }
+
+    private petLogic(drawsDiffMs: number): void {
+        if (this._stage === 'fighting') {
+            this.fightLogic(drawsDiffMs);
+            return;
+        }
+        const target = this._petTarget;
+        if (target && (target.isDowned || target.isRemoved)) {
+            this.stopPetFight();
+            this.toIdle(0, 0);
+        }
+        if (this._petTarget && this._prey) {
+            this.petHuntLogic(drawsDiffMs, this._prey);
+            return;
+        }
+        this._petTarget = null;
+        const threat = this.findThreat();
+        if (threat) {
+            this.engage(threat);
+            return;
+        }
+
+        // куда идти: в режиме «следовать» — к ближайшему жителю, иначе — в точку приказа
+        let ax: number;
+        let ay: number;
+        if (this._petMode === 'stay') {
+            ax = this._stayX;
+            ay = this._stayY;
+        }
+        else {
+            this._followScanMs -= drawsDiffMs;
+            if (!this._followed || this._followed.isDead || this._followScanMs <= 0) {
+                this._followScanMs = 1000;
+                this._followed = this.nearestVillager(Infinity);
+            }
+            const v = this._followed;
+            if (!v) {
+                if (this._stage !== 'idle') {
+                    this.toIdle(0, 0);
+                }
+                return;
+            }
+            const side = this.centerX < v.footX ? -1 : 1;
+            ax = v.footX + side * (v.width * 0.5 + this.width * 0.35);
+            ay = v.footY - this.height * 0.4;
+        }
+        const dist = Math.hypot(ax - this.centerX, ay - this.centerY);
+        const isMoving = this._stage === 'walking' || this._stage === 'chasing';
+        const startDist = this._petMode === 'stay' ? 12 : Wolf.PET_FOLLOW_START;
+        const stopDist = this._petMode === 'stay' ? 6 : Wolf.PET_FOLLOW_STOP;
+        if ((!isMoving && dist <= startDist) || (isMoving && dist <= stopDist)) {
+            if (this._stage !== 'idle') {
+                this.toIdle(0, 0);
+            }
+            return;
+        }
+        const isRun = dist > Wolf.PET_RUN_DISTANCE;
+        const stage: WolfStage = isRun ? 'chasing' : 'walking';
+        if (this._stage !== stage) {
+            this._stage = stage;
+            (isRun ? this.animationsCollection.animationRunning : this.animationsCollection.animationWalking).restart();
+        }
+        this.speed = isRun ? Wolf.RUN_SPEED : Wolf.PET_WALK_SPEED;
+        this.setTarget(ax, ay);
+        if (!this.move(drawsDiffMs, null)) {
+            this.sidestepTo(drawsDiffMs, ax, ay);
+        }
+    }
+
+    /** Охота по приказу на зайца/оленя: догнать и кусать, пока не упадёт (тушу не ест) */
+    private petHuntLogic(drawsDiffMs: number, prey: Animal): void {
+        const dist = Math.hypot(prey.centerX - this.centerX, prey.centerY - this.centerY);
+        if (this._stage === 'biting') {
+            this._stageMs -= drawsDiffMs;
+            this.isLeft = prey.centerX < this.centerX;
+            if (dist > this.biteDistance(prey) * 0.5) {
+                this.speed = Wolf.RUN_SPEED;
+                this.setTarget(prey.centerX, prey.centerY);
+                if (!this.move(drawsDiffMs, null)) {
+                    this.sidestep(drawsDiffMs, prey);
+                }
+            }
+            if (!this._isBiteApplied && this._stageMs <= this._animBite.durationMs / 2) {
+                this._isBiteApplied = true;
+                if (dist <= this.biteDistance(prey) * 1.6) {
+                    prey.onBitten(Wolf.BITE_DAMAGE, prey.centerX, prey.y + prey.height * 0.3);
+                }
+            }
+            if (this._stageMs <= 0) {
+                if (prey.isDowned) {
+                    this.stopPetFight();
+                    this.toIdle(0, 0);
+                }
+                else {
+                    this.startChase(prey);
+                }
+            }
+            return;
+        }
+        if (dist <= this.biteDistance(prey)) {
+            this.isLeft = prey.centerX < this.centerX;
+            this._stage = 'biting';
+            this._isBiteApplied = false;
+            this._animBite.restart();
+            this._stageMs = this._animBite.durationMs;
+            return;
+        }
+        this._stage = 'chasing';
+        this.speed = Wolf.RUN_SPEED;
+        this.setTarget(prey.centerX, prey.centerY);
+        if (!this.move(drawsDiffMs, null)) {
+            this.sidestep(drawsDiffMs, prey);
         }
     }
 
@@ -612,14 +1039,15 @@ export class Wolf extends Animal {
     private fightLogic(drawsDiffMs: number): void {
         const v = this._enemy;
         this._isFightMoving = false;
-        if (!v || v.isDead) {
+        if (!v || Wolf.isEnemyGone(v)) {
             this._enemy = null;
             this.toIdle(1000, 2500);
             return;
         }
         const side = this.centerX < v.footX ? -1 : 1;
-        const tx = v.footX + side * this.width * 0.4;
-        const ty = v.footY - this.height * 0.45;
+        const isWolf = v instanceof Wolf;
+        const tx = v.footX + side * this.width * (isWolf ? 0.55 : 0.4);
+        const ty = v instanceof Wolf ? v.centerY : v.footY - this.height * 0.45;
         const dist = Math.hypot(tx - this.centerX, ty - this.centerY);
 
         if (this._fightBiteMs > 0) {
@@ -627,7 +1055,12 @@ export class Wolf extends Animal {
             if (!this._isBiteApplied && this._fightBiteMs <= this._animBite.durationMs / 2) {
                 this._isBiteApplied = true;
                 if (dist < 70) {
-                    v.onPredatorBite(Wolf.VILLAGER_BITE_DAMAGE, this);
+                    if (v instanceof Villager) {
+                        v.onPredatorBite(Wolf.VILLAGER_BITE_DAMAGE, this);
+                    }
+                    else {
+                        v.onMeleeHit(Wolf.VILLAGER_BITE_DAMAGE, v.centerX, v.y + v.height * 0.4, this);
+                    }
                 }
             }
             if (this._fightBiteMs <= 0) {
@@ -681,8 +1114,13 @@ export class Wolf extends Animal {
         }
 
         const invertSign = this.isLeft ? 1 : -1; //спрайты нарисованы мордой влево
+        if (this.isSelected && this.isTamed && !this.isDowned) {
+            this.drawSelectionRing();
+        }
         if (this.isDowned) {
-            this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
+            if (!this.drawDeadBody()) {
+                this.drawObject(drawsDiffMs, this.imageCollection.initialImage, invertSign);
+            }
             this.drawStuckArrows();
             return;
         }
@@ -703,7 +1141,16 @@ export class Wolf extends Animal {
                 this.drawMoving(drawsDiffMs, 'running');
                 break;
             case 'snarling':
+            case 'guardMeat':
                 this.drawObject(drawsDiffMs, this._animSnarl, invertSign);
+                break;
+            case 'eatMeat':
+                if (this._targetX !== null) {
+                    this.drawMoving(drawsDiffMs, 'walking');
+                }
+                else {
+                    this.drawObject(drawsDiffMs, this.animationsCollection.animationEating, invertSign);
+                }
                 break;
             case 'biting':
                 this.drawObject(drawsDiffMs, this._animBite, invertSign);
@@ -731,6 +1178,84 @@ export class Wolf extends Animal {
 
         this.drawStuckArrows();
         this.drawHealth();
+        this.drawTameBar();
+        this.drawHearts(drawsDiffMs);
+        if (this.isTamed) {
+            Wolf.drawHeart(this.centerX, this.y - 8, 14, 1); //метка домашнего волка
+        }
     }
+
+    /** Розовая шкала приручения под полоской здоровья */
+    private drawTameBar(): void {
+        if (this.isTamed || this.tameProgress <= 0) {
+            return;
+        }
+        const ctx = Draw.ctx;
+        const w = this.width - 20;
+        const x = this.x + 10;
+        const y = this.y + 3;
+        const h = 5;
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+        ctx.fillStyle = '#ff6fae';
+        ctx.fillRect(x, y, w * this.tameProgress / Wolf.TAME_FEEDINGS, h);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        for (let i = 1; i < Wolf.TAME_FEEDINGS; i++) {
+            ctx.fillRect(x + w * i / Wolf.TAME_FEEDINGS - 0.5, y, 1, h); //деления по числу кормлений
+        }
+        ctx.restore();
+    }
+
+    private drawHearts(drawsDiffMs: number): void {
+        if (!this._hearts.length) {
+            return;
+        }
+        this._hearts = this._hearts.filter(h => (h.ms += drawsDiffMs) < Wolf.HEART_LIFE_MS);
+        this._hearts.forEach(h => {
+            if (h.ms < 0) {
+                return;
+            }
+            const t = h.ms / Wolf.HEART_LIFE_MS;
+            const x = h.x + Math.sin(t * Math.PI * 2) * 6 + h.drift * t;
+            const y = h.y - t * 70;
+            Wolf.drawHeart(x, y, 14 + t * 6, Math.min(1, (1 - t) * 2));
+        });
+    }
+
+    private static drawHeart(x: number, y: number, size: number, alpha: number): void {
+        const ctx = Draw.ctx;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x, y);
+        ctx.scale(size / 20, size / 20);
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.bezierCurveTo(-12, -1, -8, -12, 0, -5);
+        ctx.bezierCurveTo(8, -12, 12, -1, 0, 7);
+        ctx.closePath();
+        ctx.fillStyle = '#ff4f93';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#7a1040';
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    /** Кольцо под выделенным домашним волком */
+    private drawSelectionRing(): void {
+        const ctx = Draw.ctx;
+        const rx = this.width * 0.42;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(this.centerX, this.y + this.height * 0.88, rx, rx * 0.35, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 230, 140, 0.18)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255, 230, 140, 0.95)';
+        ctx.stroke();
+        ctx.restore();
+    }
+
 }
 Object.defineProperty(Wolf, "name", { value: 'Wolf', writable: false }); //fix production minification class names

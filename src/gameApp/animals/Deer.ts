@@ -17,6 +17,7 @@ import ImageWalkFrontLeft from '../../assets/img/animals/deer/walk_front_left.pn
 import ImageWalkFront from '../../assets/img/animals/deer/walk_front.png';
 import ImageWalkBackLeft from '../../assets/img/animals/deer/walk_back_left.png';
 import ImageWalkBack from '../../assets/img/animals/deer/walk_back.png';
+import ImageDead from '../../assets/img/animals/deer/dead.png';
 import ImageRunLeft from '../../assets/img/animals/deer/run_left.png';
 import ImageRunFrontLeft from '../../assets/img/animals/deer/run_front_left.png';
 import ImageRunFront from '../../assets/img/animals/deer/run_front.png';
@@ -112,6 +113,7 @@ export class Deer extends Animal {
         if (Deer.imageHandler.isEmpty && !Deer.imageCollection.length) {
             Deer.imageCollection.push({
                 initialImage: new Image(),
+                deadImage: new Image(),
                 imageEatingStart: {
                     image: new Image(),
                     frames: 6
@@ -177,6 +179,7 @@ export class Deer extends Animal {
 
             Deer.imageCollection.forEach((images, index) => {
                 Deer.imageHandler.new(images.initialImage).src = ImageInitial1;
+                Deer.imageHandler.new(images.deadImage!).src = ImageDead;
                 Deer.imageHandler.new(images.imageEatingStart.image).src = ImageEatingStart;
                 Deer.imageHandler.new(images.imageEating.image).src = ImageEating;
                 Deer.imageHandler.new(images.imageWalking.imageTop.image).src = ImageWalking;
