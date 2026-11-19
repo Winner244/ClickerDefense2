@@ -1,0 +1,205 @@
+.sandbox{
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+
+    &__panel{
+        pointer-events: auto;
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 320px;
+        max-height: 100%;
+        overflow-y: auto;
+        background: linear-gradient(180deg, #f4e1b7 0%, #f5d797 100%);
+        border: 2px solid #7a3b00;
+        box-shadow: 0 14px 26px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+        border-top-left-radius: 12px;
+        border-bottom-left-radius: 12px;
+        padding: 14px 16px 18px;
+        color: #2b1b0f;
+        box-sizing: border-box;
+    }
+
+    &__title{
+        font-size: 22px;
+        letter-spacing: 0.5px;
+        color: #2c1200;
+    }
+
+    &__subtitle{
+        font-size: 13px;
+        color: #4b2d14;
+        font-family: Courier, monospace;
+    }
+
+    &__section{
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px dashed rgba(76, 41, 7, 0.4);
+    }
+
+    &__sectionTitle{
+        font-size: 15px;
+        color: #4c1e00;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        margin-bottom: 6px;
+    }
+
+    &__items{
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+    }
+
+    &__itemButton{
+        background: #ffe8c2;
+        border: 2px solid #8b4d08;
+        border-radius: 8px;
+        padding: 4px 2px 3px;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        &:hover{
+            border-color: #a55706;
+        }
+
+        &--selected{
+            border-color: #d8a000;
+            box-shadow: 0 0 0 2px rgba(216,160,0,0.4), 0 4px 10px rgba(0,0,0,0.28);
+            background: #fff0c9;
+        }
+
+        img{
+            width: 52px;
+            height: 52px;
+            object-fit: contain;
+            pointer-events: none;
+        }
+    }
+
+    &__itemLabel{
+        font-size: 11px;
+        color: #5a3410;
+        margin-top: 2px;
+    }
+
+    &__row{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+
+    &__button{
+        flex: 1 1 auto;
+        min-width: 60px;
+        height: 30px;
+        padding: 0 8px;
+        border: 2px solid #8b4d08;
+        border-radius: 8px;
+        background: #ffe8c2;
+        color: #2b1b0f;
+        font-size: 13px;
+        font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+        cursor: pointer;
+
+        &:hover{
+            border-color: #a55706;
+            background: #fff0c9;
+        }
+
+        &:disabled{
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        &--selected{
+            border-color: #d8a000;
+            background: #fff0c9;
+            box-shadow: 0 0 0 2px rgba(216,160,0,0.4);
+        }
+
+        &--danger{
+            border-color: #8b1f08;
+            color: #6b1203;
+        }
+    }
+
+    &__check{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        cursor: pointer;
+        user-select: none;
+        margin: 4px 0;
+    }
+
+    &__info{
+        font-size: 12px;
+        line-height: 17px;
+        font-family: Courier, monospace;
+        background: rgba(255, 248, 233, 0.8);
+        border: 1px dashed #8f5d1e;
+        border-radius: 8px;
+        padding: 6px 8px;
+        margin-bottom: 8px;
+    }
+
+    &__label{
+        font-size: 12px;
+        color: #5a3410;
+        margin: 8px 0 4px;
+    }
+
+    &__directions{
+        display: grid;
+        grid-template-columns: repeat(3, 34px);
+        gap: 4px;
+    }
+
+    &__dirButton{
+        width: 34px;
+        height: 30px;
+        border: 2px solid #8b4d08;
+        border-radius: 6px;
+        background: #ffe8c2;
+        font-size: 16px;
+        cursor: pointer;
+
+        &:hover{
+            background: #fff0c9;
+        }
+    }
+
+    &__slider{
+        font-size: 12px;
+        font-family: Courier, monospace;
+
+        input[type='range']{
+            width: 100%;
+        }
+    }
+
+    &__hint{
+        font-size: 12px;
+        line-height: 16px;
+        color: #3b240f;
+        background: rgba(255, 248, 233, 0.8);
+        border: 1px dashed #8f5d1e;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-family: Courier, monospace;
+
+        div + div{
+            margin-top: 4px;
+        }
+    }
+}

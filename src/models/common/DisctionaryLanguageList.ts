@@ -113,5 +113,54 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         HintLine5: string;
         SaveButtonLabel: string;
         SavedStatusLabel: string;
+    },
+    Sandbox: {
+        HeaderLabel: string;
+        SubtitleLabel: string;
+        SectionPlaceLabel: string;
+        DeerLabel: string;
+        HareLabel: string;
+        WolfLabel: string;
+        VillagerLabel: string;
+        SectionSelectedLabel: string;
+        NothingSelectedLabel: string;
+        HealthLabel: string;
+        StageLabel: string;
+        ManualStageLabel: string;
+        PositionLabel: string;
+        DownedLabel: string;
+        DeadLabel: string;
+        TamedLabel: string;
+        AiLabel: string;
+        PosesLabel: string;
+        /** Подписи поз: ключи из Animal.getPoses() */
+        PoseLabels: { [pose: string]: string };
+        DirectionLabel: string;
+        /** Подписи кнопок направления по сетке 3×3 (центр пустой) */
+        DirectionLabels: string[];
+        ActionsLabel: string;
+        ArrowHitLabel: string;
+        MeleeHitLabel: string;
+        HealLabel: string;
+        KillLabel: string;
+        TameLabel: string;
+        StopLabel: string;
+        RemoveLabel: string;
+        SectionToolLabel: string;
+        ToolControlLabel: string;
+        ToolControlHint: string;
+        ToolPlayerLabel: string;
+        ToolPlayerHint: string;
+        RunLabel: string;
+        SectionTimeLabel: string;
+        SpeedLabel: string;
+        PauseLabel: string;
+        ResumeLabel: string;
+        StepLabel: string;
+        SectionWorldLabel: string;
+        ReloadMapLabel: string;
+        ClearCreaturesLabel: string;
+        SectionHintsLabel: string;
+        HintLines: string[];
     }
 }

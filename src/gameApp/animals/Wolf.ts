@@ -30,6 +30,7 @@ import AnimationInfinite from '../../models/animations/AnimationInfinite';
 import Animation from '../../models/animations/Animation';
 import { IAnimalImages, IAnimalAnimations, AnimalAnimationsHelper } from "../../models/CollectionImages";
 import { State } from "../../models/State";
+import { AnimalPose } from "./Animal";
 
 type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eating' | 'relocating' | 'sleeping' | 'fighting'
     | 'guardMeat' | 'eatMeat';
@@ -90,7 +91,7 @@ export class Wolf extends Animal {
     static readonly PET_GUARD_RADIUS: number = 900; //на каком расстоянии замечает дикого волка, напавшего на своих
 
     // кадры спрайт-листов
-    private static readonly FRAMES = { walking: 4, running: 4, snarl: 3, bite: 4, eating: 4, sleeping: 2 };
+    private static readonly FRAMES = { walking: 4, running: 4, snarl: 3, bite: 4, eating: 3, sleeping: 2 };
     private static readonly BITE_FRAME_MS: number = 90;
 
     radius: number;
@@ -150,8 +151,8 @@ export class Wolf extends Animal {
 
     private static pickCollections(): [IAnimalImages, IAnimalAnimations] {
         const images = Wolf.imageCollection[0];
-        // eating 180мс/кадр, walking 160мс/кадр, running 85мс/кадр
-        const animations = AnimalAnimationsHelper.toAnimals(images, 180, 100, 100, 100, 160, 85);
+        // eating 260мс/кадр (вгрызается → рвёт → жуёт), walking 160мс/кадр, running 85мс/кадр
+        const animations = AnimalAnimationsHelper.toAnimals(images, 260, 100, 100, 100, 160, 85);
         return [images, animations];
     }
 
@@ -834,6 +835,18 @@ export class Wolf extends Animal {
         this.toIdle(1500, 3000);
     }
 
+    getPoses(): { [key: string]: AnimalPose } {
+        return { ...super.getPoses(), snarl: this._animSnarl, bite: this._animBite, sleeping: this._animSleeping };
+    }
+
+    /** Приручить сразу (песочница) */
+    debugTame(): void {
+        if (!this.isDowned && !this.isTamed) {
+            this.spawnHearts(6);
+            this.becomeTame();
+        }
+    }
+
     private becomeTame(): void {
         this.isTamed = true;
         this.tameProgress = Wolf.TAME_FEEDINGS;
@@ -1116,6 +1129,11 @@ export class Wolf extends Animal {
         const invertSign = this.isLeft ? 1 : -1; //спрайты нарисованы мордой влево
         if (this.isSelected && this.isTamed && !this.isDowned) {
             this.drawSelectionRing();
+        }
+        if (this.drawManual(drawsDiffMs)) {
+            this.drawTameBar();
+            this.drawHearts(drawsDiffMs);
+            return;
         }
         if (this.isDowned) {
             if (!this.drawDeadBody()) {

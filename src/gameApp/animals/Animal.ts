@@ -40,6 +40,20 @@ export type DirectionalAnimations = {
     back: AnimationInfinite;
 };
 
+/** Ручное управление животным (страница-песочница /sandbox): своя логика животного не работает */
+export type ManualControl = {
+    pose: string; //поза/анимация, когда стоит на месте (ключ из getPoses())
+    targetX: number | null; //куда идти (центр)
+    targetY: number | null;
+    isRun: boolean;
+    keyDX: number; //направление с клавиатуры (-1..1)
+    keyDY: number;
+    isMoving: boolean;
+};
+
+/** Поза для песочницы: анимация или картинка */
+export type AnimalPose = AnimationInfinite | Animation | HTMLImageElement;
+
 /** Картинки (спрайт-листы) ракурсов — общие для всех экземпляров */
 export type DirectionalImages = Record<keyof DirectionalAnimations, HTMLImageElement>;
 
@@ -96,12 +110,20 @@ export class Animal extends AttackedObject {
     static readonly REGEN_FULL_MS: number = 40000; //за сколько мс восстанавливается от 0 до максимума
 
     private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
+
+    /** Ручное управление (песочница). null — работает своя логика животного */
+    manual: ManualControl | null = null;
     private _stuckArrows: StuckArrow[] = [];
     private _fleeX: number | null = null;
     private _fleeY: number | null = null;
     private _lastFleeAngle: number | null = null; //направление прошлого бегства (радианы)
     private _fallMs: number = 0;
     private _deadCanvas: { [key: string]: OffscreenCanvas } = {}; //туша: ключ — отражение|масштаб
+    protected deadBodyShiftBack: number = 0; //сдвиг туши назад (против взгляда), доля ширины картинки туши
+    protected deadBodyShiftDown: number = 0; //сдвиг туши вниз, доля высоты картинки туши
+    protected deadBodyRotationCcw: number = 0; //поворот туши против часовой (градусы) для картинки мордой влево
+    private _deadShiftX: number = 0; //текущий сдвиг туши в пикселях (для отрисовки и наведения)
+    private _deadShiftY: number = 0;
 
     constructor(
         x: number,
@@ -193,7 +215,7 @@ export class Animal extends AttackedObject {
     }
 
     /** Постепенное восстановление здоровья, пока животное не дерётся и не убегает */
-    private regenLogic(drawsDiffMs: number): void {
+    protected regenLogic(drawsDiffMs: number): void {
         if (this.isDowned || this.isRemoved || this.isDead || this.isFleeing || this.isInCombat) {
             this._noDamageMs = 0;
             return;
@@ -241,6 +263,7 @@ export class Animal extends AttackedObject {
     /** Животное падает замертво (туша, которую можно разделать) */
     protected fallDown(): void {
         this.isDowned = true;
+        this._stuckArrows = []; //у туши стрел не рисуем
         this._fleeX = this._fleeY = null;
         this._fallMs = Animal.FALL_DURATION_MS;
         this.currentState = null;
@@ -459,8 +482,13 @@ export class Animal extends AttackedObject {
         const key = (isInverted ? '1' : '0') + '|' + this.scale;
         let canvas = this._deadCanvas[key];
         if (!canvas) {
-            const w = Math.max(1, Math.round(img.width * this.scale));
-            const h = Math.max(1, Math.round(img.height * this.scale));
+            const iw = Math.max(1, Math.round(img.width * this.scale));
+            const ih = Math.max(1, Math.round(img.height * this.scale));
+            const rad = -this.deadBodyRotationCcw * Math.PI / 180; //в canvas положительный угол — по часовой
+            const cos = Math.abs(Math.cos(rad));
+            const sin = Math.abs(Math.sin(rad));
+            const w = Math.max(1, Math.round(iw * cos + ih * sin));
+            const h = Math.max(1, Math.round(iw * sin + ih * cos));
             canvas = new OffscreenCanvas(w, h);
             // canvas нужен и для проверки наведения/кликов (getImageData)
             const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | null;
@@ -471,15 +499,32 @@ export class Animal extends AttackedObject {
                 ctx.translate(w, 0);
                 ctx.scale(-1, 1);
             }
-            ctx.drawImage(img, 0, 0, w, h);
+            // поворот у картинки мордой влево; у отражённой туши он тоже отражается
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate(rad);
+            ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
             this._deadCanvas[key] = canvas;
         }
-        this.drawObject(0, canvas);
+        // сдвиг туши: вниз и назад (против направления взгляда), в долях её размера
+        this._deadShiftX = Math.round(canvas.width * this.deadBodyShiftBack * (this.isLeft ? 1 : -1));
+        this._deadShiftY = Math.round(canvas.height * this.deadBodyShiftDown);
+        this.drawObject(0, canvas, 1, this.x + this._deadShiftX, this.y + this._deadShiftY);
         return true;
+    }
+
+    containsPoint(x: number, y: number): boolean {
+        if (this.isDowned && this.currentCanvas && this._deadCanvas && Object.values(this._deadCanvas).includes(this.currentCanvas)) {
+            return super.containsPoint(x - this._deadShiftX, y - this._deadShiftY);
+        }
+        return super.containsPoint(x, y);
     }
 
     draw(drawsDiffMs: number): void {
         if (!this.imageHandler.isImagesCompleted) {
+            return;
+        }
+
+        if (this.drawManual(drawsDiffMs)) {
             return;
         }
 
@@ -532,15 +577,27 @@ export class Animal extends AttackedObject {
         super.drawObject(drawsDiffMs, imageOrAnimation, invertSign, x, y, filter, isInvertAnimation);
     }
 
-    /** Отдельные экземпляры анимаций (у анимаций своё время) по общим картинкам ракурсов */
-    static makeDirectional(images: DirectionalImages, frames: number, frameMs: number): DirectionalAnimations {
-        const make = (img: HTMLImageElement) => new AnimationInfinite(frames, frames * frameMs, img);
+    /**
+     * Отдельные экземпляры анимаций (у анимаций своё время) по общим картинкам ракурсов.
+     * overrides — своё число кадров и длительность кадра у отдельных ракурсов (например, лист из частей с 8 кадрами)
+     */
+    static makeDirectional(
+        images: DirectionalImages,
+        frames: number,
+        frameMs: number,
+        overrides: Partial<Record<keyof DirectionalAnimations, { frames: number; frameMs: number }>> = {},
+    ): DirectionalAnimations {
+        const make = (view: keyof DirectionalAnimations) => {
+            const f = overrides[view]?.frames ?? frames;
+            const ms = overrides[view]?.frameMs ?? frameMs;
+            return new AnimationInfinite(f, f * ms, images[view]);
+        };
         return {
-            left: make(images.left),
-            frontLeft: make(images.frontLeft),
-            front: make(images.front),
-            backLeft: make(images.backLeft),
-            back: make(images.back),
+            left: make('left'),
+            frontLeft: make('frontLeft'),
+            front: make('front'),
+            backLeft: make('backLeft'),
+            back: make('back'),
         };
     }
 
@@ -587,6 +644,162 @@ export class Animal extends AttackedObject {
         }
         const animation = kind === 'walking' ? this.animationsCollection.animationWalking : this.animationsCollection.animationRunning;
         this.drawObject(drawsDiffMs, animation, this.isLeft ? 1 : -1);
+    }
+
+    // ---------- ручное управление (песочница) ----------
+
+    /** Позы на месте для песочницы. walking/running — ходьба/бег на месте */
+    getPoses(): { [key: string]: AnimalPose } {
+        const poses: { [key: string]: AnimalPose } = { idle: this.imageCollection.initialImage };
+        const a = this.animationsCollection;
+        const i = this.imageCollection;
+        if (i.imageEatingStart.frames > 0) {
+            poses['eatingStart'] = a.animationEatingStart;
+        }
+        if (i.imageEating.frames > 0) {
+            poses['eating'] = a.animationEating;
+        }
+        if (i.imageLooking.frames > 0) {
+            poses['looking'] = a.animationLooking;
+        }
+        if (i.imageHearing.frames > 0) {
+            poses['hearing'] = a.animationHearing;
+        }
+        poses['walking'] = a.animationWalking;
+        if (this.directional.running || i.imageRunning.imageLeft.frames > 0) {
+            poses['running'] = a.animationRunning;
+        }
+        if (i.deadImage) {
+            poses['dead'] = i.deadImage;
+        }
+        return poses;
+    }
+
+    /** Включить/выключить ручное управление */
+    setManual(isOn: boolean): void {
+        if (!isOn) {
+            this.manual = null;
+            this.speed = this.walkSpeed;
+            return;
+        }
+        if (!this.manual) {
+            this.manual = { pose: 'idle', targetX: null, targetY: null, isRun: false, keyDX: 0, keyDY: 0, isMoving: false };
+        }
+    }
+
+    setPose(pose: string): void {
+        this.setManual(true);
+        const m = this.manual!;
+        m.pose = pose;
+        m.targetX = m.targetY = null;
+        const p = this.getPoses()[pose];
+        if (p instanceof Animation || p instanceof AnimationInfinite) {
+            p.restart();
+        }
+    }
+
+    /** Повернуть (для поз на месте): вектор направления взгляда */
+    setFacing(dx: number, dy: number): void {
+        const len = Math.hypot(dx, dy);
+        if (len < 0.001) {
+            return;
+        }
+        this._moveDirX = dx / len;
+        this._moveDirY = dy / len;
+        if (Math.abs(dx) > 0.001) {
+            this.isLeft = dx < 0;
+        }
+    }
+
+    /** Идти/бежать в точку (центр животного) */
+    manualGoTo(x: number, y: number, isRun: boolean): void {
+        this.setManual(true);
+        const m = this.manual!;
+        m.targetX = x;
+        m.targetY = y;
+        m.isRun = isRun;
+    }
+
+    /** Упасть тушей (песочница) */
+    debugKill(): void {
+        if (this.isDowned || this.isRemoved) {
+            return;
+        }
+        this._health = 0;
+        this.fallDown();
+    }
+
+    debugHeal(): void {
+        if (!this.isDowned) {
+            this._health = this.healthMax;
+        }
+    }
+
+    /** Логика при ручном управлении: движение по клавишам или к точке, без своей логики животного */
+    manualLogic(drawsDiffMs: number): void {
+        const m = this.manual;
+        if (!m || !this.imageHandler.isImagesCompleted) {
+            return;
+        }
+        this.logicBase(drawsDiffMs);
+        this.regenLogic(drawsDiffMs);
+        this.speed = m.isRun && this.getPoses()['running'] ? this.fleeSpeed : this.walkSpeed;
+        const step = this.speed * drawsDiffMs / 1000;
+        let dx = 0;
+        let dy = 0;
+        if (m.keyDX || m.keyDY) {
+            m.targetX = m.targetY = null;
+            const len = Math.hypot(m.keyDX, m.keyDY);
+            dx = m.keyDX / len * step;
+            dy = m.keyDY / len * step;
+        }
+        else if (m.targetX !== null && m.targetY !== null) {
+            const tx = m.targetX - this.centerX;
+            const ty = m.targetY - this.centerY;
+            const dist = Math.hypot(tx, ty);
+            if (dist <= step) {
+                dx = tx;
+                dy = ty;
+                m.targetX = m.targetY = null;
+            }
+            else {
+                dx = tx / dist * step;
+                dy = ty / dist * step;
+            }
+        }
+        m.isMoving = dx !== 0 || dy !== 0;
+        if (m.isMoving) {
+            if (Math.abs(dx) > 0.01) {
+                this.isLeft = dx < 0;
+            }
+            this.x += dx;
+            this.y += dy;
+        }
+    }
+
+    /** Отрисовка при ручном управлении. false — рисовать обычным способом (туша) */
+    protected drawManual(drawsDiffMs: number): boolean {
+        const m = this.manual;
+        if (!m || this.isDowned) {
+            return false;
+        }
+        const poses = this.getPoses();
+        if (m.isMoving) {
+            this.drawMoving(drawsDiffMs, m.isRun && poses['running'] ? 'running' : 'walking');
+        }
+        else if (m.pose === 'walking' || m.pose === 'running') {
+            this.drawMoving(drawsDiffMs, m.pose);
+        }
+        else {
+            const pose = poses[m.pose] ?? this.imageCollection.initialImage;
+            if (pose instanceof Animation && pose.leftTimeMs <= 0) {
+                pose.restart(); //разовую анимацию (укус) в песочнице повторяем
+            }
+            this.drawObject(drawsDiffMs, pose, this.isLeft ? 1 : -1);
+        }
+        this.drawStuckArrows();
+        this.drawHealth();
+        return true;
     }
 
     drawHealth() {

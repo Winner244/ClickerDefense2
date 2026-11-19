@@ -1,0 +1,226 @@
+"""Анимация ходьбы четвероногого из частей (cutout): туловище неподвижно, ноги вращаются в бедре и колене.
+
+Исходник — животное в профиль (мордой влево), стоит, все 4 ноги видны и не перекрывают друг друга.
+Ноги вырезаются многоугольниками из rig-файла; дальние ноги рисуются за туловищем, ближние — поверх.
+Туловище остаётся одной картинкой во всех кадрах, поэтому не «уезжает» вбок, а положения ног задаются углами.
+
+Пример:
+  python scripts/cutout_quadruped.py scripts/rigs/deer_left.json --frames 8 --preview
+  python scripts/cutout_quadruped.py scripts/rigs/deer_left.json --debug    # картинка с контурами частей и шарнирами
+
+Rig-файл (координаты в пикселях исходника):
+{
+  "image": "src/assets/img/temp/deer_stand_left.png",
+  "cut": true,                       # вырезать фон BiRefNet (нужен ComfyUI); false — исходник уже прозрачный
+  "legs": {
+    "front_near": {
+      "poly": [[x, y], ...],         # контур ноги от места крепления (чуть выше брюха) до копыта
+      "hip": [x, y],                 # шарнир плеча/бедра (верх ноги)
+      "knee": [x, y],                # шарнир колена (запястья у передних, скакательного у задних)
+      "near": true,                  # ближняя нога — поверх туловища; дальняя — за ним
+      "phase": 0.0,                  # фаза в цикле (0..1); диагональные пары — одинаковая фаза
+      "knee_dir": 1                  # куда сгибается колено при подъёме: 1 — копыто назад, -1 — вперёд
+    }, ...
+  },
+  "swing": 18,                       # размах ноги в бедре, градусы (вперёд/назад)
+  "knee_bend": 35,                   # сгиб колена при переносе ноги, градусы
+  "bob": 3,                          # покачивание туловища вверх-вниз, px исходника
+  "blend": 24                        # высота мягкого перехода верха ноги в туловище, px
+}
+"""
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_OUT = PROJECT_ROOT / "src" / "assets" / "img" / "temp"
+
+
+def load_source(rig):
+    path = PROJECT_ROOT / rig["image"]
+    if rig.get("cut", True):
+        import make_sheet  # noqa: E402 — BiRefNet через ComfyUI
+        img = make_sheet.cut("http://127.0.0.1:8188", path)
+    else:
+        img = Image.open(path).convert("RGBA")
+    img.putalpha(img.getchannel("A").point(lambda v: 0 if v < 40 else v))
+    return img
+
+
+def poly_mask(size, poly):
+    m = Image.new("L", size, 0)
+    ImageDraw.Draw(m).polygon([tuple(p) for p in poly], fill=255)
+    return m
+
+
+def split(src, rig):
+    """Туловище (без ног) и вырезанные ноги. Верх ноги плавно растворяется, чтобы шов не был виден."""
+    blend = rig.get("blend", 24)
+    body_alpha = src.getchannel("A").copy()
+    legs = {}
+    for name, leg in rig["legs"].items():
+        m = poly_mask(src.size, leg["poly"])
+        hip_y = leg["hip"][1]
+        top = min(p[1] for p in leg["poly"])
+        # прозрачность ноги: сверху (выше бедра) плавно 0 -> 1, чтобы переход в туловище был мягким
+        grad = Image.new("L", src.size, 0)
+        gd = ImageDraw.Draw(grad)
+        for y in range(src.size[1]):
+            if y >= hip_y:
+                v = 255
+            elif y <= top:
+                v = 0
+            else:
+                v = int(255 * min(1, (y - top) / max(1, min(blend, hip_y - top))))
+            gd.line([(0, y), (src.size[0], y)], fill=v)
+        leg_alpha = Image.composite(src.getchannel("A"), Image.new("L", src.size, 0), m)
+        leg_alpha = Image.composite(leg_alpha, Image.new("L", src.size, 0), grad)
+        piece = src.copy()
+        piece.putalpha(leg_alpha)
+        legs[name] = piece
+        # из туловища убираем ногу ниже бедра + stub: обрубок у бедра остаётся в туловище,
+        # чтобы при повороте ноги у брюха не появлялась дыра
+        below = Image.new("L", src.size, 0)
+        ImageDraw.Draw(below).rectangle([0, hip_y + rig.get("stub", 20), src.size[0], src.size[1]], fill=255)
+        erase = Image.composite(m, Image.new("L", src.size, 0), below).filter(ImageFilter.MaxFilter(5))
+        body_alpha = Image.composite(Image.new("L", src.size, 0), body_alpha, erase)
+    body = src.copy()
+    body.putalpha(keep_main_component(body_alpha))
+    return body, legs
+
+
+def keep_main_component(alpha):
+    """Убрать из туловища мелкие оторванные куски (остатки контура ног)."""
+    import numpy as np
+    from scipy import ndimage
+    a = np.array(alpha)
+    labels, n = ndimage.label(a > 20)
+    if n <= 1:
+        return alpha
+    sizes = ndimage.sum(np.ones_like(a), labels, range(1, n + 1))
+    main = 1 + int(np.argmax(sizes))
+    a[labels != main] = 0
+    return Image.fromarray(a)
+
+
+def split_leg(piece, knee):
+    """Нога -> (бедро, голень) по горизонтали через колено, с перекрытием, чтобы не было щели."""
+    w, h = piece.size
+    upper = piece.copy()
+    lower = piece.copy()
+    ky = int(knee[1])
+    ua = upper.getchannel("A")
+    ImageDraw.Draw(ua).rectangle([0, ky + 4, w, h], fill=0)
+    upper.putalpha(ua)
+    la = lower.getchannel("A")
+    ImageDraw.Draw(la).rectangle([0, 0, w, ky - 4], fill=0)
+    lower.putalpha(la)
+    return upper, lower
+
+
+def rotate_about(img, angle, center):
+    # PIL: angle > 0 — против часовой; у нас «вперёд» = влево (животное смотрит влево) = по часовой
+    return img.rotate(-angle, resample=Image.BICUBIC, center=tuple(center))
+
+
+def leg_frame(piece, leg, t, rig):
+    """Нога в фазе t: бедро качается синусом, колено сгибается, пока нога переносится вперёд."""
+    a = 2 * math.pi * (t + leg.get("phase", 0))
+    swing = rig.get("swing", 18) * math.sin(a)  # >0 — нога вынесена вперёд (влево)
+    # перенос вперёд — когда угол растёт (cos > 0): нога в воздухе, колено согнуто
+    lift = max(0.0, math.cos(a))
+    knee = leg.get("knee_bend", rig.get("knee_bend", 35)) * lift * leg.get("knee_dir", 1)
+    upper, lower = split_leg(piece, leg["knee"])
+    out = Image.new("RGBA", piece.size, (0, 0, 0, 0))
+    # копыто назад при сгибе = поворот голени против часовой (вправо) => «вперёд»-угол отрицательный
+    out.alpha_composite(rotate_about(lower, -knee, leg["knee"]))
+    out.alpha_composite(upper)
+    return rotate_about(out, swing, leg["hip"])
+
+
+def render(body, legs, rig, t):
+    w, h = body.size
+    frame = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    bob = rig.get("bob", 3) * abs(math.sin(2 * math.pi * t))  # туловище чуть ниже, когда ноги расставлены
+    far = [n for n, l in rig["legs"].items() if not l.get("near")]
+    near = [n for n, l in rig["legs"].items() if l.get("near")]
+    for n in far:
+        frame.alpha_composite(leg_frame(legs[n], rig["legs"][n], t, rig))
+    shifted = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shifted.alpha_composite(body, (0, int(round(bob))))
+    frame.alpha_composite(shifted)
+    for n in near:
+        frame.alpha_composite(leg_frame(legs[n], rig["legs"][n], t, rig))
+    return frame
+
+
+def debug_image(src, rig, out):
+    img = Image.new("RGBA", src.size, (255, 255, 255, 255))
+    img.alpha_composite(src)
+    d = ImageDraw.Draw(img)
+    colors = {"front_near": (255, 0, 0), "front_far": (255, 160, 0), "back_near": (0, 90, 255), "back_far": (0, 200, 200)}
+    for n, leg in rig["legs"].items():
+        c = colors.get(n, (255, 0, 255))
+        d.line([tuple(p) for p in leg["poly"]] + [tuple(leg["poly"][0])], fill=c, width=3)
+        for key in ("hip", "knee"):
+            x, y = leg[key]
+            d.ellipse([x - 7, y - 7, x + 7, y + 7], outline=c, width=3)
+    img.convert("RGB").save(out)
+    print("debug:", out)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Ходьба четвероногого из частей")
+    p.add_argument("rig", type=Path)
+    p.add_argument("--frames", type=int, default=8)
+    p.add_argument("--name", help="префикс выходных файлов (по умолчанию — имя rig-файла)")
+    p.add_argument("--preview", action="store_true", help="GIF и лист кадров на белом фоне для просмотра")
+    p.add_argument("--preview-width", type=int, default=360)
+    p.add_argument("--frame-ms", type=int, default=140)
+    p.add_argument("--debug", action="store_true", help="только картинка с контурами ног и шарнирами")
+    a = p.parse_args()
+
+    rig = json.loads(a.rig.read_text(encoding="utf-8"))
+    name = a.name or a.rig.stem
+    src = load_source(rig)
+    if a.debug:
+        debug_image(src, rig, DEFAULT_OUT / f"{name}_rig_debug.png")
+        return
+
+    body, legs = split(src, rig)
+    frames = [render(body, legs, rig, i / a.frames) for i in range(a.frames)]
+    # общая рамка по всем кадрам
+    box = None
+    for f in frames:
+        b = f.getbbox()
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    frames = [f.crop(box) for f in frames]
+    for i, f in enumerate(frames):
+        f.save(DEFAULT_OUT / f"{name}_f{i}.png", optimize=True)
+    print("frames:", len(frames), "size:", frames[0].size, "->", DEFAULT_OUT / f"{name}_f*.png")
+
+    if a.preview:
+        k = a.preview_width / frames[0].width
+        size = (a.preview_width, int(frames[0].height * k))
+        flat = []
+        for f in frames:
+            bg = Image.new("RGBA", f.size, (255, 255, 255, 255))
+            bg.alpha_composite(f)
+            flat.append(bg.convert("RGB").resize(size, Image.LANCZOS))
+        gif = DEFAULT_OUT / f"{name}_preview.gif"
+        flat[0].save(gif, save_all=True, append_images=flat[1:], duration=a.frame_ms, loop=0)
+        strip = Image.new("RGB", (size[0] * len(flat), size[1]), (255, 255, 255))
+        for i, f in enumerate(flat):
+            strip.paste(f, (i * size[0], 0))
+        strip.save(DEFAULT_OUT / f"{name}_preview_strip.png")
+        print("preview:", gif)
+
+
+if __name__ == "__main__":
+    main()

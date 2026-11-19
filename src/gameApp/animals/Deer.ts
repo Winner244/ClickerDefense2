@@ -39,6 +39,9 @@ export class Deer extends Animal {
     static readonly DISPLAY_WIDTH_PX: number = 150;
 
     radius: number;
+    protected deadBodyShiftBack: number = 0.5; //туша: на 50% назад
+    protected deadBodyShiftDown: number = 0.5; //туша: на 50% вниз
+    protected deadBodyRotationCcw: number = 90; //туша: повёрнута на 90° против часовой
 
     private readonly _spawnX: number;
     private readonly _spawnY: number;
@@ -105,7 +108,8 @@ export class Deer extends Animal {
         this.states['eatingEnd'] = new State('eatingEnd', this.animationsCollection.animationEatingStart);
         this.states['walking'] = new State('walking', this.animationsCollection.animationWalking);
         this.states['running'] = new State('running', this.animationsCollection.animationRunning);
-        this.directional.walking = Animal.makeDirectional(Deer.directionalImages.walking, 4, 220);
+        // ходьба вбок собрана из частей (scripts/cutout_quadruped.py): 8 кадров за тот же цикл
+        this.directional.walking = Animal.makeDirectional(Deer.directionalImages.walking, 4, 220, { left: { frames: 8, frameMs: 110 } });
         this.directional.running = Animal.makeDirectional(Deer.directionalImages.running, 2, 130);
     }
 

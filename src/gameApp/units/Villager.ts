@@ -476,6 +476,60 @@ export class Villager {
         this._task = { kind: 'idle' };
     }
 
+    // ---------- песочница (/sandbox) ----------
+
+    /** Шаг под ручным управлением (клавиши): задание сбрасывается, препятствия не учитываются. Вызывать после logic() */
+    manualMove(dirX: number, dirY: number, drawsDiffMs: number, isRun: boolean): void {
+        const len = Math.hypot(dirX, dirY);
+        if (len < 0.001 || this.isDead) {
+            return;
+        }
+        if (this._task.kind !== 'idle') {
+            this.releaseAnimal();
+            this._task = { kind: 'idle' };
+        }
+        const step = Villager.SPEED * (isRun ? 2 : 1) * drawsDiffMs / 1000;
+        this.footX += dirX / len * step;
+        this.footY += dirY / len * step;
+        this._faceX = dirX;
+        this._faceY = dirY;
+        this._isMoving = true;
+        this._walkMs += drawsDiffMs * (isRun ? 2 : 1);
+    }
+
+    /** Повернуть лицом по вектору */
+    setFacing(dx: number, dy: number): void {
+        if (Math.hypot(dx, dy) > 0.001) {
+            this._faceX = dx;
+            this._faceY = dy;
+        }
+    }
+
+    /** Текущее задание (для отладочной панели) */
+    get taskName(): string {
+        const t = this._task;
+        return 'phase' in t ? t.kind + ':' + t.phase : t.kind;
+    }
+
+    debugDamage(damage: number): void {
+        if (this.isDead) {
+            return;
+        }
+        this.health = Math.max(0, this.health - damage);
+        this._noDamageMs = 0;
+        Labels.createDamageLabel(this.footX, this.y + this.height * 0.3, '-' + damage.toFixed(1), 3000);
+        if (this.health <= 0) {
+            this.isDead = true;
+            this.stop();
+        }
+    }
+
+    debugHeal(): void {
+        if (!this.isDead) {
+            this.health = Villager.HEALTH_MAX;
+        }
+    }
+
     /** Бросить ношу на землю (задание сменилось) — игрок может забрать её кликом */
     private dropCarry(): DroppedLoad | null {
         const carry = this._carry;

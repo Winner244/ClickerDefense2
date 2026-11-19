@@ -11,7 +11,7 @@ export interface Props extends RouteComponentProps {
 
 class Layout extends React.Component<Props, {}> {
     public render() {
-        const hideTopHeader = this.props.location.pathname === '/editMap';
+        const hideTopHeader = this.props.location.pathname === '/editMap' || this.props.location.pathname === '/sandbox';
         // страницы-настройки без игры на фоне
         if (this.props.location.pathname === '/buildings') {
             return <div>{this.props.children}</div>;

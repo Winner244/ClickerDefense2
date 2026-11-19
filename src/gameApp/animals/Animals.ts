@@ -148,7 +148,10 @@ export class Animals{
 			}
 
             //логика передвижения
-			Animals.all.forEach(animal => animal.logic(drawsDiffMs, resourcesCollected, resourcesMined));
+			// под ручным управлением (песочница) своя логика не работает; туша — обычная логика (падение)
+			Animals.all.forEach(animal => animal.manual && !animal.isDowned
+				? animal.manualLogic(drawsDiffMs)
+				: animal.logic(drawsDiffMs, resourcesCollected, resourcesMined));
 		}
 	}
 

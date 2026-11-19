@@ -14,8 +14,10 @@ import {Resources} from '../resources/Resources';
 import {MapStorage} from '../resources/MapStorage';
 import {MapEditor} from './MapEditor';
 import {Occlusion} from './Occlusion';
+import {Sandbox} from './Sandbox';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
+import { Animal } from '../animals/Animal';
 import { Animals } from '../animals/Animals';
 import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Hare } from '../animals/Hare';
@@ -98,9 +100,9 @@ export class Game {
 	}
 
 	/** Перечитать состояние игры из localStorage (пока вкладка спала, играли в другой) */
-	private static reloadState(): void {
-		if (MapEditor.isActive) {
-			return; // редактор работает со своей рабочей картой
+	static reloadState(): void {
+		if (MapEditor.isActive || Sandbox.isActive) {
+			return; // редактор и песочница работают со своим миром
 		}
 		Buildings.select(null);
 		Buildings.init();
@@ -170,7 +172,10 @@ export class Game {
 
 		///** logics **//
 		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive);
-		if (TabSync.isActive || MapEditor.isActive) {
+		if (Sandbox.isActive) {
+			drawsDiffMs = Sandbox.scaleTime(drawsDiffMs); //скорость/пауза времени песочницы (камера — по реальному)
+		}
+		if (TabSync.isActive || MapEditor.isActive || Sandbox.isActive) {
 			Game.mouseLogic(drawsDiffMs); //логика обработки мыши
 		}
 		else {
@@ -184,7 +189,13 @@ export class Game {
 
 		// In Map Editor we keep rendering, but avoid applying gameplay logic.
 		// Спящая вкладка (игра открыта и в другой) логику не считает — ждёт переключения на себя.
-		if (!MapEditor.isActive && TabSync.isActive) {
+		if (Sandbox.isActive) {
+			Resources.logic(drawsDiffMs);
+			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
+			Units.logic(drawsDiffMs);
+			Sandbox.logic(drawsDiffMs);
+		}
+		else if (!MapEditor.isActive && TabSync.isActive) {
 			Resources.logic(drawsDiffMs);
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			AnimalsStorage.logic(drawsDiffMs);
@@ -222,6 +233,12 @@ export class Game {
 
 		if(MapEditor.isActive){
 			MapEditor.handleMouse(worldX, worldY);
+			Game.resetMouseClicks();
+			return;
+		}
+
+		if(Sandbox.isActive){
+			Sandbox.handleMouse(worldX, worldY, Mouse.isLeftClick, Mouse.isRightClick);
 			Game.resetMouseClicks();
 			return;
 		}
@@ -314,6 +331,9 @@ export class Game {
 	}
 
 	private static onKeyDown(event: KeyboardEvent) : void{
+		if(Sandbox.isActive){
+			return; // клавиши песочницы обрабатывает Sandbox (меню по Esc не открываем)
+		}
 		Keypad.isEnter = true;
 		const key = event.key;
 		const code = event.code;
@@ -410,11 +430,21 @@ export class Game {
 		const occluders = [...Resources.allMined, ...(MapEditor.isActive ? [] : Buildings.all)];
 		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers)];
 		Occlusion.update(occluders, movers, drawsDiffMs);
+		if (Sandbox.isActive) {
+			Sandbox.drawGround();
+		}
 		if (!MapEditor.isActive) {
 			Units.drawOrdersGround(millisecondsFromStart);
 			Arrows.drawGround(); //стрелы-промахи торчат из земли под объектами
 		}
+		// туши лежат на земле — рисуем их до всех остальных объектов, чтобы живые (и тот, кто ест) были поверх
+		const isCarcass = (obj: object) => obj instanceof Animal && obj.isDowned;
 		worldObjects
+			.filter(isCarcass)
+			.sort((a, b) => Game.depthY(a) - Game.depthY(b))
+			.forEach(obj => Occlusion.drawWithAlpha(obj, () => obj.draw(drawsDiffMs)));
+		worldObjects
+			.filter(obj => !isCarcass(obj))
 			.sort((a, b) => Game.depthY(a) - Game.depthY(b))
 			.forEach(obj => Occlusion.drawWithAlpha(obj, () => obj.draw(drawsDiffMs)));
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
@@ -428,6 +458,9 @@ export class Game {
 		}
 		Labels.draw();
 		MapEditor.draw();
+		if (Sandbox.isActive) {
+			Sandbox.drawOverlay();
+		}
 		Camera.endWorld();
 
         if (!MapEditor.isActive) {

@@ -201,7 +201,7 @@ export class Units {
             Units.remove(v);
         });
         Units.sync();
-        if (Gamer.populationCount.value !== Units.villagers.length) {
+        if (!Gamer.isFrozen && Gamer.populationCount.value !== Units.villagers.length) {
             Gamer.populationCount.value = Units.villagers.length; //население = живые жители, включая бездомных
         }
         Villager.crowd = Units.villagers;

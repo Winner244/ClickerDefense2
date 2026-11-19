@@ -11,6 +11,8 @@ export class Camera {
     private static readonly MAX_ZOOM: number = 1;
 
     private static _keysDown: Set<string> = new Set<string>();
+    /** Клавиши, которыми камеру не двигаем (в песочнице WASD управляют существом) */
+    static ignoredKeys: Set<string> = new Set<string>();
     private static _lastPanMouseX: number | null = null;
     private static _lastPanMouseY: number | null = null;
     private static _panStartMouseX: number | null = null;
@@ -176,16 +178,17 @@ export class Camera {
         const prevX = Camera.x;
         const prevY = Camera.y;
 
-        if (Camera._keysDown.has('ArrowLeft') || Camera._keysDown.has('a')) {
+        const isKey = (k: string) => Camera._keysDown.has(k) && !Camera.ignoredKeys.has(k);
+        if (isKey('ArrowLeft') || isKey('a')) {
             Camera.move(-worldStep, 0);
         }
-        if (Camera._keysDown.has('ArrowRight') || Camera._keysDown.has('d')) {
+        if (isKey('ArrowRight') || isKey('d')) {
             Camera.move(worldStep, 0);
         }
-        if (Camera._keysDown.has('ArrowUp') || Camera._keysDown.has('w')) {
+        if (isKey('ArrowUp') || isKey('w')) {
             Camera.move(0, -worldStep);
         }
-        if (Camera._keysDown.has('ArrowDown') || Camera._keysDown.has('s')) {
+        if (isKey('ArrowDown') || isKey('s')) {
             Camera.move(0, worldStep);
         }
 

@@ -16,13 +16,16 @@ export class Gamer{
     static wooodClicksRequired: number = 5; //количество кликов по дереву для получения древесины
     static fruiteClicksRequired: number = 5; //количество кликов по фруктовому дереву для получения еды
 
+	/** Ресурсы и население не меняются (песочница: ничего не сохраняем) */
+	static isFrozen: boolean = false;
+
 	static init(): void{
 		Gamer.cursorDamage = 1;
 	}
 
 	private static apply(resource: 'wood' | 'food', amount: number): void{
 		const safeAmount = Math.max(0, Math.floor(amount));
-		if(!safeAmount){
+		if(!safeAmount || Gamer.isFrozen){
 			return;
 		}
 
@@ -57,7 +60,7 @@ export class Gamer{
 	}
 
 	static addPopulation(amount: number): void{
-		if(amount){
+		if(amount && !Gamer.isFrozen){
 			Gamer.populationCount.value = Math.max(0, Gamer.populationCount.value + amount);
 		}
 	}
