@@ -62,6 +62,7 @@ def poly_mask(size, poly):
 def split(src, rig):
     """Туловище (без ног) и вырезанные ноги. Верх ноги плавно растворяется, чтобы шов не был виден."""
     blend = rig.get("blend", 24)
+    src = recolor_legs(src, rig)
     body_alpha = src.getchannel("A").copy()
     legs = {}
     for name, leg in rig["legs"].items():
@@ -93,6 +94,66 @@ def split(src, rig):
     body = src.copy()
     body.putalpha(keep_main_component(body_alpha))
     return body, legs
+
+
+def recolor_legs(src, rig):
+    """
+    Подгонка цвета ног прямо в исходнике (до нарезки, чтобы обрубок в туловище и нога совпадали):
+    нога, которую модель перекрасила (например, в чёрный), берёт цвет ноги из color_like.
+    Выше бедра + color_from цвет исходный, к бедру + color_fade плавно переходит в новый.
+    """
+    out = src.copy()
+    for name, leg in rig["legs"].items():
+        like = leg.get("color_like")
+        if not like:
+            continue
+        m = poly_mask(src.size, leg["poly"])
+        piece = src.copy()
+        piece.putalpha(Image.composite(src.getchannel("A"), Image.new("L", src.size, 0), m))
+        ref = src.copy()
+        ref.putalpha(Image.composite(src.getchannel("A"), Image.new("L", src.size, 0),
+                                     poly_mask(src.size, rig["legs"][like]["poly"])))
+        hip_y = leg["hip"][1]
+        colored = match_color(piece, ref, leg.get("tone", 1.0),
+                              from_y=hip_y + leg.get("color_from", 0), full_y=hip_y + leg.get("color_fade", 80),
+                              rig_dark_from=leg.get("keep_dark", 12),
+                              hoof_y=max(p[1] for p in leg["poly"]) - leg.get("hoof", 45))
+        colored.putalpha(src.getchannel("A"))
+        out = Image.composite(colored, out, m)
+    return out
+
+
+def match_color(piece, ref, tone=1.0, from_y=0, full_y=0, rig_dark_from=12, hoof_y=None):
+    """
+    Перенос цвета: среднее и разброс каналов RGB ноги подгоняются под ногу-образец; tone < 1 — темнее.
+    Сверху (до from_y) цвет исходный — как у туловища, к full_y плавно переходит в новый.
+    """
+    import numpy as np
+    src = np.array(piece.convert("RGB"), dtype=np.float32)
+    a = np.array(piece.getchannel("A"))
+    r = np.array(ref.convert("RGB"), dtype=np.float32)
+    ra = np.array(ref.getchannel("A"))
+    rows = np.arange(a.shape[0])[:, None]
+    # статистика — только по шерсти ноги (без копыт и контура)
+    sm = (a > 200) & (rows >= full_y) & (src.mean(axis=2) > rig_dark_from + 10)
+    rm = (ra > 200) & (rows >= full_y) & (r.mean(axis=2) > rig_dark_from + 30)
+    out = src.copy()
+    for c in range(3):
+        # умножение канала: средний цвет шерсти ноги -> средний цвет образца (тени и блики сохраняются)
+        gain = min(3.0, r[..., c][rm].mean() / max(1.0, src[..., c][sm].mean()))
+        out[..., c] = src[..., c] * gain * tone
+    w = np.clip((rows - from_y) / max(1, full_y - from_y), 0, 1)[..., None].astype(np.float32)
+    # контур (почти чёрное) не перекрашиваем
+    lum = src.mean(axis=2, keepdims=True)
+    w = w * np.clip((lum - rig_dark_from) / 8, 0, 1)
+    # копыта (низ ноги) не перекрашиваем
+    if hoof_y is not None:
+        w = w * np.clip((hoof_y - rows) / 12, 0, 1)[..., None]
+    out = src * (1 - w) + out * w
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    res = Image.fromarray(out, "RGB").convert("RGBA")
+    res.putalpha(piece.getchannel("A"))
+    return res
 
 
 def keep_main_component(alpha):

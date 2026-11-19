@@ -72,7 +72,9 @@
       "near": false,
       "phase": 0.5,
       "knee_dir": -1,
-      "knee_bend": 22
+      "knee_bend": 22,
+      "color_like": "front_far",
+      "tone": 0.93
     },
     "back_near": {
       "poly": [
@@ -140,7 +142,9 @@
       "near": true,
       "phase": 0.0,
       "knee_dir": -1,
-      "knee_bend": 22
+      "knee_bend": 22,
+      "color_like": "front_near",
+      "tone": 1.0
     },
     "front_far": {
       "poly": [
