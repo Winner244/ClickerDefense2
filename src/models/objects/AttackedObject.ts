@@ -296,7 +296,12 @@ export class AttackedObject {
             this.setCanvas(imageOrAnimation, 0, invertSign);
         }
         else {
-            var frame = imageOrAnimation.draw(drawsDiffMs, drawX, drawY, this.width, this.height, filter, isInvertAnimation);
+            // кадр шире рамки объекта (например, галоп вбок) рисуется своей шириной, без сжатия:
+            // высота кадра = высота объекта, ширина — пропорционально кадру
+            const img = imageOrAnimation.image;
+            const frameW = img.width && img.height && imageOrAnimation.frames ? img.width / imageOrAnimation.frames * this.height / img.height : this.width;
+            const drawW = frameW > this.width ? frameW : this.width;
+            var frame = imageOrAnimation.draw(drawsDiffMs, -drawW / 2, drawY, drawW, this.height, filter, isInvertAnimation);
             this.setCanvas(imageOrAnimation, frame, invertSign);
         }
 
