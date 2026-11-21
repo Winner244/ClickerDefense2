@@ -262,11 +262,17 @@ export class Game {
 			return;
 		}
 
-		// ПКМ-клик по жителю или животному — окно информации о нём
+		// ПКМ-клик по жителю или животному — окно информации о нём, по строению — окно строения
 		if(Mouse.isRightClick){
 			const creature = Units.getAt(worldX, worldY) ?? Animals.getAt(worldX, worldY);
 			if(creature){
 				CreatureInfo.open(creature);
+				Game.resetMouseClicks();
+				return;
+			}
+			const rightClicked = Game.getBuildingUnderCursor(worldX, worldY);
+			if(rightClicked){
+				Buildings.select(rightClicked);
 				Game.resetMouseClicks();
 				return;
 			}
@@ -295,11 +301,8 @@ export class Game {
 		}
 
 		// клик по строению открывает его окно (если поверх него не дерево, стоящее ближе к камере)
-		const building = Buildings.getBuildingAt(worldX, worldY);
-		if(building && !Resources.allMined.some(r =>
-			r.y + r.height > building.footprint.bottom
-			&& worldX > r.x && worldX < r.x + r.width && worldY > r.y && worldY < r.y + r.height
-			&& r.containsPoint(worldX - r.x, worldY - r.y))){
+		const building = Game.getBuildingUnderCursor(worldX, worldY);
+		if(building){
 			Cursor.setPointer();
 			if(isClick){
 				Buildings.select(building);
@@ -326,6 +329,18 @@ export class Game {
 	}
 
 	/** Сброс одноразовых событий мыши после обработки кадра */
+	/** Строение под курсором, если поверх него не дерево, стоящее ближе к камере */
+	private static getBuildingUnderCursor(worldX: number, worldY: number){
+		const building = Buildings.getBuildingAt(worldX, worldY);
+		if(!building || Resources.allMined.some(r =>
+			r.y + r.height > building.footprint.bottom
+			&& worldX > r.x && worldX < r.x + r.width && worldY > r.y && worldY < r.y + r.height
+			&& r.containsPoint(worldX - r.x, worldY - r.y))){
+			return null;
+		}
+		return building;
+	}
+
 	private static resetMouseClicks(): void {
 		Mouse.isClick = false;
 		Mouse.isRightClick = false;
