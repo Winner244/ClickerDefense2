@@ -14,7 +14,23 @@ export interface BuildingType {
     displayWidth: number; //ширина картинки на карте (px мира)
     cost: ResourceCost; //стоимость постройки
     population: number; //сколько жителей добавляет
+    acceptsResources?: boolean; //жители сдают сюда ресурсы (по умолчанию да)
+    lights?: BuildingLight[]; //источники света ночью (по умолчанию — огонь у входа)
+    /** Дорисовка поверх картинки (анимация), координаты мира; seed — сдвиг фазы для разных строений */
+    drawOverlay?(left: number, top: number, width: number, height: number, seed: number): void;
     create(col: number, row: number): Building;
+}
+
+/** Источник света строения: dx, dy — смещение от центра низа основания (px мира) */
+export interface BuildingLight {
+    dx: number;
+    dy: number;
+    height: number;
+    radius: number;
+    color: [number, number, number];
+    intensity: number;
+    flicker: number;
+    glow: number;
 }
 
 /** Базовый класс строения: стоит на клетках сетки, основание непроходимо */
@@ -84,7 +100,10 @@ export class Building {
         const h = w / img.width * img.height;
         Draw.ctx.save();
         Draw.ctx.globalAlpha *= alpha;
-        Draw.ctx.drawImage(img, (f.left + f.right) / 2 - w / 2, f.bottom + Building.CELL_SIZE * 0.25 - h, w, h);
+        const left = (f.left + f.right) / 2 - w / 2;
+        const top = f.bottom + Building.CELL_SIZE * 0.25 - h;
+        Draw.ctx.drawImage(img, left, top, w, h);
+        type.drawOverlay?.(left, top, w, h, col * 31 + row * 17);
         Draw.ctx.restore();
     }
 

@@ -43,7 +43,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         VillagerName: 'Villager',
         DeselectUnitLabel: 'Deselect',
         Buildings: {
-            shalash: 'Hut'
+            shalash: 'Hut',
+            torch: 'Torch'
         }
     },
     CreatureInfo: {
@@ -79,7 +80,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         ConfirmNo: 'Cancel',
         CloseLabel: 'Close',
         Descriptions: {
-            shalash: 'A dwelling that increases population and brings coin income'
+            shalash: 'A dwelling that increases population and brings coin income',
+            torch: 'Lights up the surroundings with warm light at night'
         }
     },
     BuildingsSettings: {

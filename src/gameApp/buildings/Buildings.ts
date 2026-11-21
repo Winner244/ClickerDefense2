@@ -1,5 +1,6 @@
 import { Building, BuildingType, Rect } from './Building';
 import { ShalashType, initShalash } from './Shalash';
+import { TorchType, initTorch } from './Torch';
 
 import { Draw } from '../gameSystems/Draw';
 import { Camera } from '../gameSystems/Camera';
@@ -18,7 +19,7 @@ export class Buildings {
     static all: Building[] = [];
 
     /** Строения, доступные игроку для постройки */
-    static readonly available: BuildingType[] = [ShalashType];
+    static readonly available: BuildingType[] = [ShalashType, TorchType];
 
     /** Тип строения, которое сейчас размещаем (null — режим размещения выключен) */
     static placing: BuildingType | null = null;
@@ -44,6 +45,7 @@ export class Buildings {
         Buildings.selected = null;
         Buildings._pointer = null;
         initShalash();
+        initTorch();
     }
 
     /** Восстановить сохранённые строения (после загрузки карты): убираем деревья/животных под ними */

@@ -290,9 +290,14 @@ export class Lighting {
         }
         Buildings.all.forEach((b, i) => {
             const f = b.footprint;
+            const cx = (f.left + f.right) / 2;
+            if (b.type.lights) {
+                b.type.lights.forEach((l, j) => lights.push({ ...l, x: cx + l.dx, y: f.bottom + l.dy, seed: i * 7.3 + j * 0.37 }));
+                return;
+            }
             // огонь у входа (низ основания)
             lights.push({
-                x: (f.left + f.right) / 2, y: f.bottom + 20,
+                x: cx, y: f.bottom + 20,
                 height: 60, radius: 480, color: Lighting.FIRE, intensity: 1.4, flicker: 0.14, glow: 1, seed: i * 7.3,
             });
         });

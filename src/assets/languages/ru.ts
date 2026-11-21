@@ -43,7 +43,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         VillagerName: 'Житель',
         DeselectUnitLabel: 'Снять выделение',
         Buildings: {
-            shalash: 'Шалаш'
+            shalash: 'Шалаш',
+            torch: 'Факел'
         }
     },
     CreatureInfo: {
@@ -79,7 +80,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         ConfirmNo: 'Отмена',
         CloseLabel: 'Закрыть',
         Descriptions: {
-            shalash: 'Жилище увеличивает население и даёт доход в монетах'
+            shalash: 'Жилище увеличивает население и даёт доход в монетах',
+            torch: 'Ночью освещает всё вокруг тёплым светом'
         }
     },
     BuildingsSettings: {
