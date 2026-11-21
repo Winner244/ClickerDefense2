@@ -90,6 +90,7 @@ class DayNightIndicator extends React.Component<Props, State> {
         const moonStyle: React.CSSProperties = {
             opacity: moon,
             transform: `rotate(${(-40 * (1 - moon)).toFixed(1)}deg) scale(${(0.75 + moon * 0.25).toFixed(3)})`,
+            filter: 'drop-shadow(0 0 4px rgba(170, 200, 255, 0.85)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5))',
         };
 
         return (
