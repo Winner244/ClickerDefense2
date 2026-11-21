@@ -39,9 +39,9 @@ export class Deer extends Animal {
     static readonly DISPLAY_WIDTH_PX: number = 150;
 
     radius: number;
-    protected deadBodyShiftBack: number = 0.5; //туша: на 50% назад
-    protected deadBodyShiftDown: number = 0.5; //туша: на 50% вниз
-    protected deadBodyRotationCcw: number = 90; //туша: повёрнута на 90° против часовой
+    protected deadBodyShiftBack: number = 0; //туша лежит на боку поперёк, вид сверху под 45°
+    protected deadBodyShiftDown: number = 0.4; //туша: низ на уровне копыт стоящего оленя
+    protected deadBodyRotationCcw: number = 0; //картинка уже лежит горизонтально
 
     private readonly _spawnX: number;
     private readonly _spawnY: number;
