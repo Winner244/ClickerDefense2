@@ -36,6 +36,7 @@ def main():
     still["swing"] = 0
     still["knee_bend"] = 0
     still["knee_shorten"] = 0
+    still.pop("motion", None)  # стоит — тело без покачивания
     for leg in still["legs"].values():
         leg["swing"] = 0
         leg["knee_bend"] = 0
