@@ -77,6 +77,7 @@ export class Wolf extends Animal {
     private static readonly WALK_FRAMES: number = 4;
     private static readonly WALK_FRAME_MS: number = 160;
     static readonly EDITOR_IMAGE_URL: string = ImageInitial;
+    protected deadBodyShiftDown: number = 0.215; //туша (126x70): низ на уровне лап стоящего волка (лапы у нижнего края рамки 100)
 
     static readonly DEFAULT_RADIUS: number = 160;
     static readonly DISPLAY_WIDTH_PX: number = 150;
