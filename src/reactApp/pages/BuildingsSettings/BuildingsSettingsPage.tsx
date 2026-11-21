@@ -10,7 +10,7 @@ import { BuildingSettings, BuildingConfig } from '../../../gameApp/buildings/Bui
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
-import populationImg from '../../../assets/img/population/villager.png';
+import populationImg from '../../../assets/img/units/villager/initial.png';
 
 import './BuildingsSettingsPage.scss';
 

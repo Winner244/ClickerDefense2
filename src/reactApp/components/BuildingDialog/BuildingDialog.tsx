@@ -11,7 +11,7 @@ import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
-import populationImg from '../../../assets/img/population/villager.png';
+import populationImg from '../../../assets/img/units/villager/initial.png';
 
 import s from './BuildingDialog.module.scss';
 
