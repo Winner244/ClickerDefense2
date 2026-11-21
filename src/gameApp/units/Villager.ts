@@ -47,7 +47,8 @@ type Task =
     | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean }
     | { kind: 'huntWait'; scanMs: number } //охотник ждёт появления добычи
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
-    | { kind: 'pickup'; load: ResourceCollected }; //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш
+    | { kind: 'pickup'; load: ResourceCollected } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш
+    | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null }; //чинит повреждённое строение молотком; then — дело, к которому вернуться
 
 type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
 
@@ -112,7 +113,9 @@ export class Villager {
     static readonly HUNT_SEARCH_RADIUS: number = 10000; //в каком радиусе охотник ищет следующую добычу
     private static readonly HUNT_SCAN_MS: number = 1000; //как часто ожидающий охотник ищет добычу
 
-    private static readonly SWING_MS: number = 700; //удар топором
+    private static readonly SWING_MS: number = 700; //удар топором (и молотком при ремонте)
+    static readonly REPAIR_PER_HIT: number = 1; //прочности за удар молотком
+    private static readonly REPAIR_SCAN_MS: number = 1000; //как часто свободный житель днём ищет, что починить
     static readonly MELEE_DAMAGE: number = 1; //урон топором по хищнику
 
     /** Урон в секунду в ближнем бою (для окна информации) */
@@ -181,6 +184,7 @@ export class Villager {
     private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
     private _hungerMs: number = 0; //сколько мс прошло с последней еды
     private _isStarving: boolean = false; //пора есть, а еды в хранилище нет — здоровье падает
+    private _repairScanMs: number = 0;
     private _isNightMode: boolean = false; //закат уже обработан: житель идёт к шалашу / стоит у него
     private _dayTask: Task | null = null; //дело, брошенное на закате (продолжим утром)
     private _nightTask: Task | null = null; //задание «идти к шалашу», выданное на закате
@@ -256,6 +260,9 @@ export class Villager {
                 break;
             case 'pickup':
                 task = { kind: 'idle' }; //ресурсы на земле после перезагрузки не сохраняются
+                break;
+            case 'repair':
+                task = { kind: 'idle' }; //после перезагрузки свободный житель сам найдёт повреждённое строение
                 break;
             default:
                 task = { kind: t.kind };
@@ -649,7 +656,78 @@ export class Villager {
         this._dayTask = null;
         this._nightTask = null;
         if (dayTask && isFree) {
-            this.resumeDayTask(dayTask);
+            const damaged = this.findDamagedBuilding();
+            if (damaged) {
+                this._task = { kind: 'repair', building: damaged, phase: 'go', then: dayTask }; //после ночи — сперва чинить
+            }
+            else {
+                this.resumeDayTask(dayTask);
+            }
+        }
+    }
+
+    /** Ближайшее повреждённое строение, которое можно чинить (null — нет или не хватает древесины) */
+    private findDamagedBuilding(): Building | null {
+        let best: Building | null = null;
+        let bestDist = Infinity;
+        for (const b of Buildings.all) {
+            if (!Buildings.canRepair(b)) {
+                continue;
+            }
+            const f = b.footprint;
+            const d = Math.hypot((f.left + f.right) / 2 - this.footX, f.bottom - this.footY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /** Починка закончена (строение целое, разрушено или нет древесины): следующее повреждённое, иначе прежнее дело */
+    private finishRepair(then: Task | null): void {
+        const next = this.findDamagedBuilding();
+        if (next) {
+            this._task = { kind: 'repair', building: next, phase: 'go', then };
+            return;
+        }
+        this._task = { kind: 'idle' };
+        if (then) {
+            this.resumeDayTask(then);
+        }
+    }
+
+    private repairLogic(task: Extract<Task, { kind: 'repair' }>, drawsDiffMs: number): void {
+        const b = task.building;
+        if (!Buildings.canRepair(b)) {
+            this.finishRepair(task.then);
+            return;
+        }
+        const f = b.footprint;
+        // встаём перед строением (ниже основания), напротив себя
+        const stand = this.reachablePoint(Math.max(f.left + 12, Math.min(f.right - 12, this.footX)), f.bottom + 14);
+        switch (task.phase) {
+            case 'go':
+                if (this.moveTo(stand.x, stand.y, drawsDiffMs)) {
+                    if (this.isStuckFar(stand.x, stand.y, Villager.WORK_REACH)) {
+                        this._task = { kind: 'idle' }; //к строению не подойти
+                        break;
+                    }
+                    task.phase = 'fix';
+                    this._actionMs = 0;
+                }
+                break;
+            case 'fix':
+                this.face((f.left + f.right) / 2, f.top);
+                this._actionMs += drawsDiffMs;
+                if (this._actionMs >= Villager.SWING_MS) {
+                    this._actionMs = 0;
+                    AudioSystem.playAt(this.footX, this.footY, Axe1Sound, 100, 1, true);
+                    if (!Buildings.repair(b, Villager.REPAIR_PER_HIT)) {
+                        this.finishRepair(task.then); //кончилась древесина
+                    }
+                }
+                break;
         }
     }
 
@@ -664,6 +742,14 @@ export class Villager {
     private resumeDayTask(t: Task): void {
         const carryTask = this._carry !== null;
         switch (t.kind) {
+            case 'repair':
+                if (Buildings.canRepair(t.building)) {
+                    this._task = { kind: 'repair', building: t.building, phase: 'go', then: t.then };
+                }
+                else {
+                    this.finishRepair(t.then);
+                }
+                break;
             case 'chop':
                 if (this.isOnMap(t.tree)) {
                     const hasLog = !!t.wood && Resources.allCollected.includes(t.wood);
@@ -1425,6 +1511,19 @@ export class Villager {
             case 'pickup':
                 this.pickupLogic(task, drawsDiffMs);
                 break;
+            case 'repair':
+                this.repairLogic(task, drawsDiffMs);
+                break;
+        }
+        if (this._task.kind === 'idle' && !DayNight.isNight) {
+            this._repairScanMs += drawsDiffMs;
+            if (this._repairScanMs >= Villager.REPAIR_SCAN_MS) {
+                this._repairScanMs = 0;
+                const damaged = this.findDamagedBuilding();
+                if (damaged) {
+                    this._task = { kind: 'repair', building: damaged, phase: 'go', then: null };
+                }
+            }
         }
         if (this._task.kind === 'idle' || this._task.kind === 'huntWait') {
             this.separate(drawsDiffMs);
@@ -1876,7 +1975,9 @@ export class Villager {
             return;
         }
         const ctx = Draw.ctx;
-        const h = this.height;
+        // лист рисуется в своём размере (1 px картинки = 1 px мира при HEIGHT): ракурсы собраны одним масштабом,
+        // вид «к нам» ниже остальных — растягивать его до общей высоты нельзя
+        const h = img.height * this.height / Villager.HEIGHT;
         const fw = img.width / Villager.SHEET_FRAMES;
         const w = h * fw / img.height; //у ракурсов разная ширина
         const frameMs = this.walkFrameMs;
@@ -1887,6 +1988,7 @@ export class Villager {
         const isButchering = task.kind === 'hunt' && task.phase === 'butcher';
         const isChopping = (task.kind === 'chop' && task.phase === 'chop') || (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady);
         const isGathering = task.kind === 'gather' && task.phase === 'gather';
+        const isRepairing = task.kind === 'repair' && task.phase === 'fix';
 
         // покачивание при ходьбе / приседание / наклон при работе
         let bob = 0;
@@ -1902,7 +2004,7 @@ export class Villager {
             const t = this._actionMs / Villager.PICK_MS;
             scaleY = 1 + Math.sin(t * Math.PI) * 0.05; //тянется к плодам
         }
-        if (isChopping) {
+        if (isChopping || isRepairing) {
             const t = this._actionMs / Villager.SWING_MS;
             tilt = (t < 0.7 ? -t / 0.7 * 0.06 : (t - 0.7) / 0.3 * 0.1 - 0.06) * (this.isFacingRight ? 1 : -1);
         }
@@ -1938,6 +2040,9 @@ export class Villager {
         }
         if (isChopping) {
             this.drawAxe();
+        }
+        if (isRepairing) {
+            this.drawHammer();
         }
         if (isGathering && task.kind === 'gather') {
             this.drawGatherFruit(task.source);
@@ -2195,6 +2300,34 @@ export class Villager {
         ctx.rotate(angle * Math.PI / 180);
         ctx.scale(-1, 1); //у картинки лезвие смотрит влево, а рукоять уходит вправо-вниз — зеркалим, чтобы лезвие било вперёд
         ctx.drawImage(img, -size * 0.85, -size * 0.85, size, size / img.width * img.height);
+        ctx.restore();
+    }
+
+    /** Молоток при ремонте (рисуется в коде): замах и удар, как топором */
+    private drawHammer(): void {
+        const ctx = Draw.ctx;
+        const dir = this.isFacingRight ? 1 : -1;
+        const t = this._actionMs / Villager.SWING_MS;
+        // угол рукояти от вертикали: замах назад за голову, затем удар вперёд-вниз
+        const angle = t < 0.7 ? -10 - t / 0.7 * 80 : -90 + (t - 0.7) / 0.3 * 150;
+        const len = this.height * 0.26; //рукоять
+        const hw = this.height * 0.022; //половина толщины рукояти
+        const headW = this.height * 0.15;
+        const headH = this.height * 0.06;
+        ctx.save();
+        ctx.translate(this.footX + dir * this.width * 0.18, this.footY - this.height * 0.5);
+        ctx.scale(dir, 1);
+        ctx.rotate(angle * Math.PI / 180);
+        ctx.lineWidth = Math.max(1, this.height * 0.008);
+        ctx.strokeStyle = 'rgba(30, 18, 8, 0.9)';
+        ctx.fillStyle = '#8a5a2b';
+        ctx.fillRect(-hw, -len, hw * 2, len + hw * 2);
+        ctx.strokeRect(-hw, -len, hw * 2, len + hw * 2);
+        ctx.fillStyle = '#7d8288';
+        ctx.fillRect(-headW * 0.35, -len - headH * 0.5, headW, headH); //боёк смотрит вперёд
+        ctx.strokeRect(-headW * 0.35, -len - headH * 0.5, headW, headH);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(-headW * 0.35, -len - headH * 0.5, headW, headH * 0.3);
         ctx.restore();
     }
 

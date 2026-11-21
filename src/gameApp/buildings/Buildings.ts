@@ -97,6 +97,41 @@ export class Buildings {
         return b;
     }
 
+    /** Сколько древесины стоит ремонт одной единицы прочности */
+    static repairWoodPerHealth(type: BuildingType): number {
+        const wood = BuildingSettings.get(type).cost.wood ?? 0;
+        return wood * Building.REPAIR_COST_SHARE / Building.HEALTH_MAX;
+    }
+
+    /** Строение повреждено и его можно чинить (хватает древесины хотя бы на ближайший удар) */
+    static canRepair(building: Building): boolean {
+        if (building.isMoving || building.health >= Building.HEALTH_MAX || !Buildings.all.includes(building)) {
+            return false;
+        }
+        const debt = building.repairWoodDebt + Buildings.repairWoodPerHealth(building.type);
+        return debt < 1 || Gamer.canAfford({ wood: 1 });
+    }
+
+    /**
+     * Удар молотком: +amount прочности, древесина списывается целыми единицами по мере накопления.
+     * false — не хватило древесины (прочность не прибавилась).
+     */
+    static repair(building: Building, amount: number): boolean {
+        const add = Math.min(amount, Building.HEALTH_MAX - building.health);
+        if (add <= 0) {
+            return true;
+        }
+        const debt = building.repairWoodDebt + Buildings.repairWoodPerHealth(building.type) * add;
+        const whole = Math.floor(debt);
+        if (whole > 0 && !Gamer.spend({ wood: whole })) {
+            return false;
+        }
+        building.repairWoodDebt = debt - whole;
+        building.health = Math.min(Building.HEALTH_MAX, building.health + add);
+        Buildings.save();
+        return true;
+    }
+
     /** Урон строению (монстр): прочность сохраняется, на нуле строение разрушается */
     static damage(building: Building, damage: number): void {
         building.health = Math.max(0, building.health - damage);

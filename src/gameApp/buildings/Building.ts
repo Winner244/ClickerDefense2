@@ -37,6 +37,8 @@ export interface BuildingLight {
 export class Building {
     static readonly CELL_SIZE: number = 40; //размер клетки сетки строительства (px мира)
     static readonly HEALTH_MAX: number = 20; //прочность: столько урона выдерживает, потом разрушается (монстры)
+    /** Ремонт всей прочности стоит такую долю древесины от стоимости строения; за часть — пропорционально */
+    static readonly REPAIR_COST_SHARE: number = 0.5;
 
     readonly id: string = Helper.generateUid();
     readonly type: BuildingType;
@@ -44,6 +46,7 @@ export class Building {
     row: number;
     isMoving: boolean = false; //строение сейчас переносят (рисуется призраком на старом месте)
     health: number = Building.HEALTH_MAX; //прочность (сохраняется в Buildings.serialize)
+    repairWoodDebt: number = 0; //накопленная дробная часть древесины за ремонт (списывается целыми единицами)
 
     private static _alphaCache: Map<HTMLImageElement, ImageData> = new Map();
 
