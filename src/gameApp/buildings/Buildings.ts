@@ -12,6 +12,8 @@ import { Gamer, ResourceCost } from '../gamer/Gamer';
 import { BuildingSettings } from './BuildingSettings';
 import { DayNight } from '../gameSystems/DayNight';
 import { Cursor } from '../gamer/Cursor';
+import { Labels } from '../labels/Labels';
+import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
 export type SavedBuilding = { type: string; col: number; row: number; health?: number }; //health — только у повреждённых
@@ -99,8 +101,11 @@ export class Buildings {
         return b;
     }
 
-    /** Прочности за клик игрока молотком */
-    static readonly PLAYER_REPAIR_PER_CLICK: number = 2;
+    private static readonly woodIcon: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = WoodImage;
+        return img;
+    })();
 
     /** Чинить можно только после ночи (рассвет и день) */
     static get isRepairTime(): boolean {
@@ -111,15 +116,29 @@ export class Buildings {
      * Игрок наводит на повреждённое строение — молоток, клик чинит часть прочности за древесину.
      * true — курсор над таким строением (событие обработано).
      */
-    static playerRepairMouse(building: Building | null, isClick: boolean): boolean {
-        if (!building || !Buildings.isRepairTime || !Buildings.canRepair(building)) {
+    static playerRepairMouse(building: Building | null, worldX: number, worldY: number, isClick: boolean): boolean {
+        if (!building || !Buildings.isRepairTime || !Buildings.needsRepair(building)) {
             return false;
         }
         Cursor.setCustomCursor(Cursor.hammer);
         if (isClick) {
-            Buildings.repair(building, Buildings.PLAYER_REPAIR_PER_CLICK);
+            // клик тратит 1 древесину и чинит столько, сколько жители починили бы на неё
+            if (Gamer.spend({ wood: 1 })) {
+                const perHealth = Buildings.repairWoodPerHealth(building.type);
+                building.health = perHealth > 0 ? Math.min(Building.HEALTH_MAX, building.health + 1 / perHealth) : Building.HEALTH_MAX;
+                Buildings.save();
+                Labels.createResourceLabel(worldX, worldY, 200, 50, 0, 50, 0, 0, '- 1', Buildings.woodIcon);
+            }
+            else {
+                Labels.createResourceLabel(worldX, worldY, 220, 30, 30, 60, 0, 0, '0', Buildings.woodIcon); //древесины нет
+            }
         }
         return true;
+    }
+
+    /** Строение повреждено (стоит на месте, прочность неполная) */
+    static needsRepair(building: Building): boolean {
+        return !building.isMoving && building.health < Building.HEALTH_MAX && Buildings.all.includes(building);
     }
 
     /** Сколько древесины стоит ремонт одной единицы прочности */
@@ -130,7 +149,7 @@ export class Buildings {
 
     /** Строение повреждено и его можно чинить (хватает древесины хотя бы на ближайший удар) */
     static canRepair(building: Building): boolean {
-        if (building.isMoving || building.health >= Building.HEALTH_MAX || !Buildings.all.includes(building)) {
+        if (!Buildings.needsRepair(building)) {
             return false;
         }
         const debt = building.repairWoodDebt + Buildings.repairWoodPerHealth(building.type);
@@ -414,3 +433,4 @@ export class Buildings {
         Building.drawImage(type, col, row, isAllowed ? 0.75 : 0.45);
     }
 }
+

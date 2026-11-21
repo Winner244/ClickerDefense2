@@ -322,7 +322,7 @@ export class Game {
 		// клик по строению открывает его окно (если поверх него не дерево, стоящее ближе к камере);
 		// повреждённое после ночи — молоток: клик чинит (окно — по ПКМ)
 		const building = Game.getBuildingUnderCursor(worldX, worldY);
-		if(!Game.isTimePaused && Buildings.playerRepairMouse(building, isClick)){
+		if(!Game.isTimePaused && Buildings.playerRepairMouse(building, worldX, worldY, isClick)){
 			Game.resetMouseClicks();
 			return;
 		}

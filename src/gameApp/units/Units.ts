@@ -624,7 +624,7 @@ export class Units {
         }
 
         // повреждённое строение после ночи — чинить именно его
-        if (building && Buildings.isRepairTime && Buildings.canRepair(building)) {
+        if (building && Buildings.isRepairTime && Buildings.needsRepair(building)) {
             Cursor.setCustomCursor(Cursor.hammer);
             if (isClick) {
                 Units.recordOrder();
