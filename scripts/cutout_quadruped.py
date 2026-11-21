@@ -255,7 +255,8 @@ def animate_body(body, rig, t):
       bob_phase— сдвиг фазы подпрыгивания (доли цикла)
       tilt     — наклон корпуса вперёд/назад, градусы, pivot — "tilt_pivot"
       head     — {pivot, amp, freq, lag, x0, x1, y0, y1}: кивок головы; вес 1 левее x0 и выше y0, 0 правее x1 / ниже y1
-      tail     — {pivot, amp, freq, lag, x0, x1}: покачивание хвоста; вес 0 левее x0, 1 правее x1
+      tail     — {pivot, amp, freq, lag, x0, x1[, y0, y1]}: покачивание хвоста; вес 0 левее x0, 1 правее x1
+                 (хвост слева от туловища — поменять местами x0/x1); y0/y1 — то же по вертикали (0 выше y0, 1 ниже y1)
     Углы положительные — по часовой стрелке на экране.
     """
     import numpy as np
@@ -275,6 +276,8 @@ def animate_body(body, rig, t):
         tail = m.get("tail")
         if tail:
             wt = smoothstep((xs - tail["x0"]) / (tail["x1"] - tail["x0"]))
+            if "y0" in tail:
+                wt = wt * smoothstep((ys - tail["y0"]) / (tail["y1"] - tail["y0"]))
             ang = tail["amp"] * math.sin(2 * math.pi * (tail.get("freq", 1) * t + tail.get("lag", 0)))
             rotate(tail["pivot"][0], tail["pivot"][1], ang, wt)
         head = m.get("head")
