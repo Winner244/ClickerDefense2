@@ -89,7 +89,7 @@ def split(src, rig):
         # чтобы при повороте ноги у брюха не появлялась дыра
         below = Image.new("L", src.size, 0)
         ImageDraw.Draw(below).rectangle([0, hip_y + rig.get("stub", 20), src.size[0], src.size[1]], fill=255)
-        erase = Image.composite(m, Image.new("L", src.size, 0), below).filter(ImageFilter.MaxFilter(5))
+        erase = Image.composite(m, Image.new("L", src.size, 0), below).filter(ImageFilter.MaxFilter(rig.get("erase_grow", 5)))
         body_alpha = Image.composite(Image.new("L", src.size, 0), body_alpha, erase)
     body = src.copy()
     body.putalpha(keep_main_component(body_alpha))
@@ -198,6 +198,13 @@ def leg_frame(piece, leg, t, rig):
     lift = max(0.0, math.cos(a))
     knee = leg.get("knee_bend", rig.get("knee_bend", 35)) * lift * leg.get("knee_dir", 1)
     upper, lower = split_leg(piece, leg["knee"])
+    # ракурс в три четверти: согнутая голень уходит назад «вглубь» — укорачиваем её к колену,
+    # чтобы нога не ломалась вбок (knee_shorten — доля укорочения при полном сгибе)
+    shorten = leg.get("knee_shorten", rig.get("knee_shorten", 0)) * lift
+    if shorten > 0:
+        s = 1 - shorten
+        ky = leg["knee"][1]
+        lower = lower.transform(lower.size, Image.AFFINE, (1, 0, 0, 0, 1 / s, ky - ky / s), resample=Image.BICUBIC)
     out = Image.new("RGBA", piece.size, (0, 0, 0, 0))
     # копыто назад при сгибе = поворот голени против часовой (вправо) => «вперёд»-угол отрицательный
     out.alpha_composite(rotate_about(lower, -knee, leg["knee"]))

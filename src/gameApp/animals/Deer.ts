@@ -109,10 +109,14 @@ export class Deer extends Animal {
         this.states['walking'] = new State('walking', this.animationsCollection.animationWalking);
         this.states['running'] = new State('running', this.animationsCollection.animationRunning);
         // ходьба вбок собрана из частей (scripts/cutout_quadruped.py): 8 кадров за тот же цикл
-        this.directional.walking = Animal.makeDirectional(Deer.directionalImages.walking, 4, 220, { left: { frames: 8, frameMs: 110 } });
+        this.directional.walking = Animal.makeDirectional(Deer.directionalImages.walking, 4, 220, {
+            left: { frames: 8, frameMs: 110 },
+            frontLeft: { frames: 8, frameMs: 110 }, // из частей: scripts/rigs/deer_frontleft.json
+            backLeft: { frames: 8, frameMs: 110 },  // из частей: scripts/rigs/deer_backleft.json
+        });
         // галоп вверх/вниз — 4 фазы (толчок, полёт, приземление, сбор)
         const gallop = { frames: 4, frameMs: 95 };
-        this.directional.running = Animal.makeDirectional(Deer.directionalImages.running, 2, 130, { back: gallop, backLeft: gallop, front: gallop });
+        this.directional.running = Animal.makeDirectional(Deer.directionalImages.running, 2, 130, { back: gallop, backLeft: gallop, front: { frames: 4, frameMs: 120 } }); // к нам — из частей (scripts/rigs/deer_front_gallop.json)
     }
 
     static init(): void {
