@@ -23,7 +23,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             TextInteract: 'Left mouse click - interact with objects on map',
             TextSelectUnits: 'Ctrl + hold left mouse button - drag a frame to select several units, right mouse button - clear selection',
             TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point',
-            TextCreatureInfo: 'Right-click an animal or unit - window with information about it'
+            TextCreatureInfo: 'Right-click an animal or unit - window with information about it',
+            TextPause: 'Space - pause: the world and the day/night cycle stop; you can still select units, give them orders, view information about objects and move the map'
         }
     },
     TopHeader: {
