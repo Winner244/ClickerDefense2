@@ -362,6 +362,9 @@ export class Wolf extends Animal {
         if (this.isTamed) {
             return; //домашнего волка игрок не рубит
         }
+        if (this._stage === 'fighting' && this._enemy && !Wolf.isEnemyGone(this._enemy)) {
+            return; //уже напал на жителя/волка — от ударов игрока не убегает, продолжает драку
+        }
         this._meat = null;
         //удар мечом игрока — волк бросает всё и убегает, как олень
         this.releasePrey();
