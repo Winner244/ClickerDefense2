@@ -18,6 +18,7 @@ import ActionsPanel from '../ActionsPanel/ActionsPanel';
 import BuildingDialog from '../BuildingDialog/BuildingDialog';
 import CreatureDialog from '../CreatureDialog/CreatureDialog';
 import MapMoveHint from '../MapMoveHint/MapMoveHint';
+import DayNightIndicator from '../DayNightIndicator/DayNightIndicator';
 
 type OwnProps = {
     hideTopHeader?: boolean;
@@ -177,6 +178,8 @@ class GameDisplay extends React.Component<Props, State> {
                             {this.renderResource(foodImg, this.props.language.TopHeader.FoodLabel, this.state.foodCount)}
                         </div>
                     </div>
+
+                    <DayNightIndicator />
 
                     <button 
                         className={s.gameDisplay__menuButton} 

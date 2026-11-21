@@ -170,6 +170,15 @@ export class Lighting {
      * @param isForceDay — всегда день (редактор карты)
      */
     static logic(drawsDiffMs: number, isCycle: boolean = true, isForceDay: boolean = false): void {
+        Lighting.updateLogic(drawsDiffMs, isCycle, isForceDay);
+        DayNight.nightness = Lighting.nightness;
+        DayNight.isCycle = Lighting.isCycle;
+        DayNight.cycleMs = Lighting._cycleMs;
+        DayNight.dayMs = Lighting.DAY_MS;
+        DayNight.nightMs = Lighting.NIGHT_MS;
+    }
+
+    private static updateLogic(drawsDiffMs: number, isCycle: boolean, isForceDay: boolean): void {
         Lighting._time += drawsDiffMs;
         Lighting.isCycle = isCycle && !isForceDay;
         if (isForceDay) {

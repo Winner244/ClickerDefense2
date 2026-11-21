@@ -30,7 +30,9 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         PopulationLabel: 'Population',
         WoodLabel: 'Wood',
         FoodLabel: 'Food',
-        MapMoveHint: 'Move around the map by holding the left mouse button or with the arrow keys; Ctrl + hold the left button to box-select, right-click to clear selection'
+        MapMoveHint: 'Move around the map by holding the left mouse button or with the arrow keys; Ctrl + hold the left button to box-select, right-click to clear selection',
+        TimeToNight: 'Night in {0}',
+        TimeToMorning: 'Morning in {0}'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Building',

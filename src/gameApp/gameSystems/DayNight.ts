@@ -6,6 +6,14 @@ export type DayPhase = 'day' | 'dusk' | 'night' | 'dawn';
  */
 export class DayNight {
     static phase: DayPhase = 'day';
+    /** 0 — день, 1 — глубокая ночь */
+    static nightness: number = 0;
+    /** Идёт цикл (игра); false — ручной режим (песочница), позиция в цикле не значима */
+    static isCycle: boolean = true;
+    /** Позиция в цикле: 0..dayMs — день, dayMs..dayMs+nightMs — ночь */
+    static cycleMs: number = 0;
+    static dayMs: number = 1;
+    static nightMs: number = 1;
 
     /** Темнеет или уже ночь — животные прячутся */
     static get isNight(): boolean {

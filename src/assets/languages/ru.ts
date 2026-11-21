@@ -30,7 +30,9 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         PopulationLabel: 'Население',
         WoodLabel: 'Древесина',
         FoodLabel: 'Еда',
-        MapMoveHint: 'Перемещение по карте зажатием левой кнопки мыши или на стрелочки; рамка выделения — Ctrl + зажатая левая, снять выделение — правая'
+        MapMoveHint: 'Перемещение по карте зажатием левой кнопки мыши или на стрелочки; рамка выделения — Ctrl + зажатая левая, снять выделение — правая',
+        TimeToNight: 'До ночи: {0}',
+        TimeToMorning: 'До утра: {0}'
     },
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',
