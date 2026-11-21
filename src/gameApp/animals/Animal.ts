@@ -474,8 +474,16 @@ export class Animal extends AttackedObject {
      * false — картинки нет или ещё идёт падение (рисовать обычным способом)
      */
     protected drawDeadBody(): boolean {
+        if (!this.isDowned || this._fallMs > 0) {
+            return false;
+        }
+        return this.renderDeadBody();
+    }
+
+    /** Картинка туши в натуральном размере (× scale) со сдвигом — общая для убитого животного и позы «Туша» в песочнице */
+    protected renderDeadBody(): boolean {
         const img = this.imageCollection.deadImage;
-        if (!this.isDowned || !img || this._fallMs > 0 || !img.width) {
+        if (!img || !img.width) {
             return false;
         }
         const isInverted = !this.isLeft; //картинки нарисованы мордой влево
@@ -789,6 +797,9 @@ export class Animal extends AttackedObject {
         }
         else if (m.pose === 'walking' || m.pose === 'running') {
             this.drawMoving(drawsDiffMs, m.pose);
+        }
+        else if (m.pose === 'dead' && this.renderDeadBody()) {
+            //туша — как у убитого: натуральный размер и сдвиг, без растягивания в рамку живого
         }
         else {
             const pose = poses[m.pose] ?? this.imageCollection.initialImage;
