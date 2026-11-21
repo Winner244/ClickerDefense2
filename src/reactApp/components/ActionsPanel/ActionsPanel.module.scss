@@ -238,11 +238,58 @@
     padding-right: 12px;
     border-left: 2px solid rgba(156, 122, 67, 0.7);
 
+    &__unit{
+        position: relative;
+        display: flex;
+        margin-top: -16px;
+        cursor: pointer;
+    }
+
     &__image{
         height: 66px;
-        margin-top: -16px;
         filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+    }
+
+    &__activity{
+        position: absolute;
+        left: 50%;
+        bottom: -6px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: flex-end;
         pointer-events: none;
+    }
+
+    &__activityIcon{
+        height: 22px;
+        max-width: 30px;
+        object-fit: contain;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+
+        /* лук: вдвое выше остальных иконок */
+        &_tall{
+            height: 44px;
+            max-width: 30px;
+        }
+    }
+
+    /* волк перекрывает половину куска мяса */
+    &__activityWolf{
+        height: 30px;
+        max-width: 46px;
+        margin-left: -11px;
+    }
+
+    &__zzz{
+        position: absolute;
+        right: -6px;
+        top: -4px;
+    }
+
+    &__sheet{
+        display: block;
+        background-repeat: no-repeat;
+        background-position: 0 0;
     }
 
     &__more{
@@ -279,5 +326,100 @@
         &:hover{
             filter: brightness(1.2);
         }
+    }
+}
+
+/* Zzz: буквы по одной уплывают вверх */
+.zzz{
+    position: relative;
+    width: 26px;
+    height: 34px;
+    pointer-events: none;
+
+    &__letter{
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 12px;
+        height: 12px;
+        overflow: visible;
+        opacity: 0;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        animation: zzzFloat 2.2s linear infinite;
+    }
+
+    &__outline{
+        stroke: rgba(20, 12, 4, 0.9);
+        stroke-width: 3.2;
+    }
+
+    &__fill{
+        stroke: #f4f1e4;
+        stroke-width: 1.6;
+    }
+}
+
+@keyframes zzzFloat{
+    0%{
+        opacity: 0;
+        transform: translate(0, 0) scale(0.6);
+    }
+    15%{
+        opacity: 1;
+    }
+    75%{
+        opacity: 1;
+    }
+    100%{
+        opacity: 0;
+        transform: translate(12px, -28px) scale(1.25);
+    }
+}
+
+/* Жители без дела: над молотком, клик выделяет первого */
+.idleUnits{
+    position: absolute;
+    left: 8px;
+    bottom: calc(100% + 6px);
+    display: flex;
+    align-items: flex-end;
+    height: 50px;
+    padding: 0 10px 0 8px;
+    cursor: pointer;
+    border-radius: 8px;
+    border: 2px solid #9c7a43;
+    background: linear-gradient(to bottom, rgba(58, 40, 22, 0.88), rgba(34, 23, 12, 0.92));
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+
+    &:hover{
+        filter: brightness(1.15);
+    }
+
+    &__image{
+        display: block;
+        height: 66px;
+        margin-top: -16px;
+        background-repeat: no-repeat;
+        background-position: 0 0;
+        filter: grayscale(0.4) brightness(0.85) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+        pointer-events: none;
+    }
+
+    &__zzz{
+        position: absolute;
+        left: 40px;
+        top: -4px;
+    }
+
+    &__count{
+        align-self: center;
+        margin-left: 12px;
+        font-family: 'Calibri', sans-serif;
+        font-weight: bold;
+        font-size: 22px;
+        color: #f4f1e4;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
     }
 }

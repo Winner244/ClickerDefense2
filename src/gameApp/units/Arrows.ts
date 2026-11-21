@@ -26,8 +26,8 @@ export class Arrows {
     static readonly image: HTMLImageElement = new Image();
     static readonly SPEED: number = 1100; //px мира в секунду
     static readonly LENGTH: number = 70; //длина стрелы на карте
-    static readonly GROUND_LIFE_MS: number = 60 * 1000; //сколько торчит в земле стрела-промах
-    static readonly GROUND_FADE_MS: number = 1500; //исчезает плавно в конце
+    static readonly GROUND_LIFE_MS: number = 5000; //сколько торчит в земле стрела-промах
+    static readonly GROUND_FADE_MS: number = 500; //исчезает плавно в конце
     private static readonly GROUND_PITCH: number = 55 * Math.PI / 180; //наклон воткнувшейся стрелы к земле
     private static readonly HIT_STEP: number = 6; //шаг проверки попадания вдоль полёта (px) — быстрая стрела не пролетает сквозь животное
 

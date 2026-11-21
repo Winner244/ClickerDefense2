@@ -241,6 +241,11 @@ export class Units {
         return animal instanceof Wolf && Units.isPetAlive(animal) ? animal : null;
     }
 
+    /** Живые жители без дела, которые сейчас не выделены */
+    static getIdleUnselected(): Villager[] {
+        return Units.villagers.filter(v => !v.isDead && v.isIdle && !v.isSelected);
+    }
+
     /** Выделить одного жителя (null — снять выделение) */
     static select(villager: Villager | null): void {
         Units.selectMany(villager ? [villager] : []);
@@ -330,11 +335,13 @@ export class Units {
     /** Путь и кругляш точки приказа у выделенных жителей (в мире, под объектами) */
     static drawOrdersGround(timeMs: number): void {
         Units.selected.forEach(v => v.drawWalkGround(timeMs));
+        Units.selectedPets.forEach(p => p.drawWalkGround(timeMs));
     }
 
     /** Стрелки над точками приказа у выделенных жителей (в мире, поверх объектов) */
     static drawOrdersArrows(timeMs: number): void {
         Units.selected.forEach(v => v.drawWalkArrow(timeMs));
+        Units.selectedPets.forEach(p => p.drawWalkArrow(timeMs));
     }
 
     /** Рамка выделения поверх карты (в координатах экрана) */
@@ -393,17 +400,37 @@ export class Units {
             return false;
         }
 
-        // бревно / брошенную ношу игрок забирает кликом сам, а не посылает к ним жителей
-        if (Resources.getCollectedAt(worldX, worldY)) {
-            return false;
+        // ресурс на земле (бревно, брошенная ноша): выделенный житель идёт, подбирает и несёт в шалаш
+        const collected = Resources.getCollectedAt(worldX, worldY);
+        if (collected) {
+            if (!selected.length || !Villager.canPickup(collected)) {
+                return false; //волки или неподбираемый ресурс — игрок забирает кликом сам
+            }
+            Cursor.setCustomCursor(Cursor.hand);
+            if (isClick) {
+                selected.forEach(v => v.commandPickup(collected));
+                Units.select(null);
+            }
+            return true;
         }
 
         const animal = Animals.getAt(worldX, worldY);
+        // житель с мясом в руках + дикий волк — кормить (приручение), а не охотиться
+        const feeders = selected.filter(v => v.isCarryingMeat);
+        if (animal instanceof Wolf && animal.canBeFed && feeders.length) {
+            Cursor.setCustomCursor(Cursor.meat);
+            if (isClick) {
+                feeders.forEach(v => v.commandFeed(animal));
+                Units.select(null);
+            }
+            return true;
+        }
         if (animal && !(animal.isTamed && !animal.isDowned)) {
             Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (selected.length ? Cursor.bow : Cursor.sword));
             if (isClick) {
-                selected.forEach(v => v.commandHunt(animal));
+                selected.forEach(v => v.orderHunt(animal));
                 pets.forEach(p => p.commandAttack(animal));
+                Units.select(null); //задание выдано — выделение снимаем
             }
             return true;
         }
@@ -419,11 +446,24 @@ export class Units {
             return true;
         }
 
+        // житель с ношей + клик по строению — отнести ношу туда (окно строения не открываем)
+        const building = Buildings.getBuildingAt(worldX, worldY);
+        const carriers = selected.filter(v => v.isCarrying);
+        if (building && carriers.length) {
+            Cursor.setCustomCursor(Cursor.hand);
+            if (isClick) {
+                carriers.forEach(v => v.commandDeliver(building));
+                Units.select(null);
+            }
+            return true;
+        }
+
         const resource = Resources.getMinedAt(worldX, worldY);
         if (resource instanceof FruitTree && resource.isFruitPoint(worldX - resource.x, worldY - resource.y)) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
                 selected.forEach(v => v.commandGather(resource));
+                Units.select(null);
             }
             return true;
         }
@@ -431,6 +471,7 @@ export class Units {
             Cursor.setCustomCursor(Tree.cursorAxe);
             if (isClick) {
                 selected.forEach(v => v.commandChop(resource));
+                Units.select(null);
             }
             return true;
         }
@@ -438,6 +479,7 @@ export class Units {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
                 selected.forEach(v => v.commandGather(resource));
+                Units.select(null);
             }
             return true;
         }

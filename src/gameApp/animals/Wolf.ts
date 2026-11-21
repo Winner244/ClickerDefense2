@@ -13,6 +13,7 @@ import { Resources } from "../resources/Resources";
 import { DroppedLoad } from "../resources/collected/DroppedLoad";
 import { Draw } from "../gameSystems/Draw";
 import { GameLog } from "../gamer/GameLog";
+import { AttackedObject } from "../../models/objects/AttackedObject";
 
 import ImageInitial from '../../assets/img/animals/wolf/initial.png';
 import ImageWalking from '../../assets/img/animals/wolf/walking.png';
@@ -78,10 +79,12 @@ export class Wolf extends Animal {
     static readonly VILLAGER_BITE_PAUSE_MS: number = 650; //пауза между укусами жителя
     static readonly SNARL_MS: number = 700;
     static readonly EAT_MS: number = 6000;
+    static readonly EAT_HEAL_FULL_MS: number = 6000; //пока ест добычу/мясо — от 0 до полного здоровья за столько мс
 
     // ---------- приручение ----------
     static readonly TAME_FEEDINGS: number = 5; //сколько раз накормить мясом, чтобы приручить
-    static readonly MEAT_GUARD_MS: number = 5000; //сколько скалится над выроненным мясом, прежде чем напасть
+    static readonly MEAT_GUARD_MS: number = 5000; //сколько скалится над выроненным мясом, прежде чем напасть (дикий волк)
+    static readonly MEAT_GUARD_PER_LEVEL_MS: number = 4000; //+ к ожиданию за каждый уровень приручения
     static readonly MEAT_SAFE_RADIUS: number = 300; //жители ближе — волк не ест мясо, а скалится
     static readonly MEAT_EAT_MS: number = 3500;
     private static readonly HEART_LIFE_MS: number = 1400;
@@ -275,13 +278,6 @@ export class Wolf extends Animal {
         }
     }
 
-    get isAttackingVillager(): boolean {
-        return this._stage === 'fighting' && this._enemy instanceof Villager && !this._enemy.isDead;
-    }
-
-    /** Гонится за добычей или дерётся с другим жителем (не с hunter) */
-    isChasingOther(hunter: object): boolean {
-        if (this._stage === 'chasing' || this._stage === 'biting') {
     /** Ушёл на ночь — дикий волк забывает, что его кормили, и мясо над которым стоял */
     onHiddenForNight(): void {
         if (this.isTamed) {
@@ -294,6 +290,13 @@ export class Wolf extends Animal {
         this.toIdle(500, 1500);
     }
 
+    get isAttackingVillager(): boolean {
+        return this._stage === 'fighting' && this._enemy instanceof Villager && !this._enemy.isDead;
+    }
+
+    /** Гонится за добычей или дерётся с другим жителем (не с hunter) */
+    isChasingOther(hunter: object): boolean {
+        if (this._stage === 'chasing' || this._stage === 'biting') {
             return this._prey !== null;
         }
         if (this._stage === 'fighting') {
@@ -319,6 +322,9 @@ export class Wolf extends Animal {
     onMeleeHit(damage: number, x: number, y: number, attacker: object | null): void {
         if (this.isDowned || this.isRemoved) {
             return;
+        }
+        if (this.isTamed && !(attacker instanceof Wolf)) {
+            return; //домашнего волка не бьют ни игрок, ни жители (драться с ним могут только дикие волки)
         }
         this.applyDamage(damage, x, y, null, true);
         if (this._health <= 0) {
@@ -487,7 +493,7 @@ export class Wolf extends Animal {
         let best: Animal | null = null;
         let bestDist = Wolf.DETECT_RADIUS;
         for (const a of Animals.all) {
-            if (a === this || a.isPredator || a.isDowned || a.isRemoved) {
+            if (a === this || a.isPredator || a.isDowned || a.isRemoved || a.isTamed) {
                 continue;
             }
             const d = Math.hypot(a.centerX - this.centerX, a.centerY - this.centerY);
@@ -578,6 +584,7 @@ export class Wolf extends Animal {
         }
 
         super.logicBase(drawsDiffMs);
+        this.eatHealLogic(drawsDiffMs);
         if (!this._isHomeSet) {
             this._isHomeSet = true;
             this._homeX = this.centerX;
@@ -777,6 +784,15 @@ export class Wolf extends Animal {
         }
     }
 
+    /** Пока волк ест (добычу или мясо) — быстро восстанавливает здоровье */
+    private eatHealLogic(drawsDiffMs: number): void {
+        const isChewing = this._stage === 'eating' || (this._stage === 'eatMeat' && this._targetX === null);
+        if (!isChewing || this.isDowned || this.isRemoved || this._health >= this.healthMax) {
+            return;
+        }
+        this._health = Math.min(this.healthMax, this._health + this.healthMax * drawsDiffMs / Wolf.EAT_HEAL_FULL_MS);
+    }
+
     // ---------- приручение ----------
 
     /** Житель выронил мясо от укуса: волк перестаёт нападать и скалится над мясом */
@@ -791,11 +807,29 @@ export class Wolf extends Animal {
         this._feeder = villager;
         this._targetX = this._targetY = null;
         this._stage = 'guardMeat';
-        this._stageMs = Wolf.MEAT_GUARD_MS;
+        this._stageMs = this.meatGuardMs;
         this.speed = Wolf.WALK_SPEED;
         this.isLeft = villager.footX < this.centerX;
         this._animSnarl.restart();
         return true;
+    }
+
+    /** Сколько волк ждёт над мясом, прежде чем напасть: чем выше приручение, тем дольше */
+    get meatGuardMs(): number {
+        return Wolf.MEAT_GUARD_MS + this.tameProgress * Wolf.MEAT_GUARD_PER_LEVEL_MS;
+    }
+
+    /** Можно покормить мясом (житель с мясом подходит и оставляет кусок) */
+    get canBeFed(): boolean {
+        return !this.isTamed && !this.isDowned && !this.isRemoved;
+    }
+
+    /** Любой удар (игрок, стрела, топор, укус) по приручаемому волку — минус уровень приручения */
+    applyDamage(damage: number, x: number | null = null, y: number | null = null, attackingObject: AttackedObject | null = null, isCreateLabel: boolean = true): number {
+        if (damage > 0 && !this.isTamed && this.tameProgress > 0) {
+            this.tameProgress--;
+        }
+        return super.applyDamage(damage, x, y, attackingObject, isCreateLabel);
     }
 
     /** Ближайший живой житель ближе radius */
@@ -867,7 +901,7 @@ export class Wolf extends Animal {
             //житель вернулся — снова скалится, отсчёт заново
             this._targetX = this._targetY = null;
             this._stage = 'guardMeat';
-            this._stageMs = Wolf.MEAT_GUARD_MS;
+            this._stageMs = this.meatGuardMs;
             this._animSnarl.restart();
             return;
         }
@@ -960,6 +994,9 @@ export class Wolf extends Animal {
         }
         if (!this.isTamed || this.isDowned || animal === this || animal.isRemoved || animal.isTamed) {
             return;
+        }
+        if (this._petTarget === animal) {
+            return; //то же задание — не сбрасываем погоню/бой
         }
         this.stopPetFight();
         this._petTarget = animal;
@@ -1489,6 +1526,34 @@ export class Wolf extends Animal {
         ctx.strokeStyle = '#1d5a1a';
         ctx.stroke();
         ctx.restore();
+    }
+
+    /** Точка приказа «идти» (ноги), пока выделенный домашний волк к ней не дошёл; иначе null */
+    private get walkTarget(): { x: number; y: number } | null {
+        if (!this.isSelected || !this.isTamed || this.isDowned || this._petMode !== 'stay' || this._petTarget) {
+            return null;
+        }
+        const x = this._stayX;
+        const y = this._stayY + this.height * 0.35;
+        return Math.hypot(x - this.footX, y - this.footY) > 12 ? { x, y } : null;
+    }
+
+    /** Пунктир пути и кругляш точки приказа (рисуется под объектами, как у жителей) */
+    drawWalkGround(timeMs: number): void {
+        const target = this.walkTarget;
+        if (!target) {
+            return;
+        }
+        Villager.drawDashedRoute(timeMs, [{ x: this.footX, y: this.footY }, target]);
+        Villager.drawTargetMarker(timeMs, target);
+    }
+
+    /** Подпрыгивающая стрелка над точкой приказа (рисуется поверх объектов, как у жителей) */
+    drawWalkArrow(timeMs: number): void {
+        const target = this.walkTarget;
+        if (target) {
+            Villager.drawTargetArrow(timeMs, target);
+        }
     }
 
     /** Кольцо под выделенным домашним волком */

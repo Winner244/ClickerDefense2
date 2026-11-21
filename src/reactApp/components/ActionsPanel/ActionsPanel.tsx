@@ -21,6 +21,9 @@ import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
 import villagerImg from '../../../assets/img/units/villager/villager_front_left.png';
 
+const villagerSheet = new Image(); //размеры листа — для пропорций кадра портрета
+villagerSheet.src = villagerImg;
+
 type Props = SettingsStore.SettingsState;
 
 type ActionKey = 'build' | 'science';
@@ -47,9 +50,22 @@ const FlaskIcon = () => (
     </svg>
 );
 
+/** Три буквы Z, уплывающие вверх по одной (спит / без дела) */
+const Zzz = ({ className }: { className: string }) => (
+    <div className={clsx(s.zzz, className)} aria-hidden="true">
+        {[0, 1, 2, 3].map(i => (
+            <svg key={i} viewBox="0 0 10 10" className={s.zzz__letter} style={{ animationDelay: `${i * 0.55}s` }}>
+                <path d="M1.5 1.5 H8.5 L1.5 8.5 H8.5" className={s.zzz__outline} />
+                <path d="M1.5 1.5 H8.5 L1.5 8.5 H8.5" className={s.zzz__fill} />
+            </svg>
+        ))}
+    </div>
+);
+
 class ActionsPanel extends React.Component<Props, State> {
     /** Сколько портретов выделенных жителей показывать, остальные — числом */
     private static readonly MAX_PORTRAITS: number = 6;
+    private static readonly ACTIVITY_REFRESH_MS: number = 250;
 
     state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected, selectedPets: Units.selectedPets };
 
@@ -57,7 +73,17 @@ class ActionsPanel extends React.Component<Props, State> {
 
     private unsubscribeResources: (() => void)[] = [];
 
+    private activityTimer?: number;
+
+    private idleCount: number = 0; //сколько бездельников показано в последней отрисовке
+
     componentDidMount() {
+        // задания жителей меняются без событий — обновляем значки активности и блок «без дела» по таймеру
+        this.activityTimer = window.setInterval(() => {
+            if (this.state.selectedUnits.length > 0 || Units.getIdleUnselected().length !== this.idleCount) {
+                this.forceUpdate();
+            }
+        }, ActionsPanel.ACTIVITY_REFRESH_MS);
         this.unsubscribe = Buildings.subscribe(() => this.setState({ isPlacing: Buildings.isPlacing }));
         // перерисовка меню при изменении ресурсов (доступность строений)
         const refresh = () => this.forceUpdate();
@@ -70,6 +96,7 @@ class ActionsPanel extends React.Component<Props, State> {
     }
 
     componentWillUnmount() {
+        window.clearInterval(this.activityTimer);
         this.unsubscribe?.();
         this.unsubscribeResources.forEach(u => u());
     }
@@ -157,20 +184,63 @@ class ActionsPanel extends React.Component<Props, State> {
         );
     }
 
+    /** Первый кадр листа жителя («стоит») */
+    private renderVillagerSprite(className: string, name: string) {
+        const frames = Villager.SHEET_FRAMES;
+        return (
+            <span
+                role="img"
+                className={clsx(className, s.unitPanel__sheet, 'nodrag')}
+                style={{ backgroundImage: `url(${villagerImg})`, backgroundSize: `${frames * 100}% 100%`, aspectRatio: `${villagerSheet.width / frames || 92} / ${villagerSheet.height || 161}` }}
+                aria-label={name}
+                title={name}
+            />
+        );
+    }
+
+    /** Жители без дела, которые не выделены: портрет с Zzz и числом, клик выделяет первого */
+    private renderIdleUnits(count: number) {
+        const lang = this.props.language.ActionsPanel;
+        const label = `${lang.IdleUnitsLabel}: ${count}`;
+        return (
+            <div className={s.idleUnits} title={label} onClick={() => Units.select(Units.getIdleUnselected()[0] ?? null)}>
+                {this.renderVillagerSprite(s.idleUnits__image, label)}
+                <Zzz className={s.idleUnits__zzz} />
+                <span className={s.idleUnits__count}>{count}</span>
+            </div>
+        );
+    }
+
     /** Выбранные жители: портреты справа от кнопок и крестик для снятия выделения */
     private renderSelectedUnits(units: Villager[], pets: Wolf[]) {
         const lang = this.props.language.ActionsPanel;
         const wolfName = this.props.language.CreatureInfo.Names.Wolf;
         const all = [
-            ...units.map(() => ({ img: villagerImg, name: lang.VillagerName })),
-            ...pets.map(() => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName })),
+            ...units.map(v => ({ img: villagerImg, name: lang.VillagerName, frames: Villager.SHEET_FRAMES, pick: () => Units.selectMany([v]), activity: v.activity, isIdle: v.isIdle })),
+            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, frames: 1, pick: () => Units.selectMany([], [w]), activity: null, isIdle: false })),
         ];
         const shown = all.slice(0, ActionsPanel.MAX_PORTRAITS);
         const rest = all.length - shown.length;
         return (
             <div className={s.unitPanel}>
                 {shown.map((unit, i) => (
-                    <img key={i} className={clsx(s.unitPanel__image, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
+                    <div key={i} className={s.unitPanel__unit} onClick={unit.pick}>
+                        {unit.frames > 1
+                            ? this.renderVillagerSprite(s.unitPanel__image, unit.name)
+                            : <img className={clsx(s.unitPanel__image, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
+                        }
+                        {unit.isIdle && <Zzz className={s.unitPanel__zzz} />}
+                        {unit.activity && (unit.activity.icons.length > 0 || unit.activity.target) && (
+                            <div className={s.unitPanel__activity}>
+                                {unit.activity.icons.map((icon, k) => (
+                                    <img key={k} className={clsx(s.unitPanel__activityIcon, icon.tall && s.unitPanel__activityIcon_tall, 'nodrag')} src={icon.src} alt="" aria-hidden="true" />
+                                ))}
+                                {unit.activity.target instanceof Wolf && (
+                                    <img className={clsx(s.unitPanel__activityIcon, s.unitPanel__activityWolf, 'nodrag')} src={Wolf.EDITOR_IMAGE_URL} alt="" aria-hidden="true" />
+                                )}
+                            </div>
+                        )}
+                    </div>
                 ))}
                 {rest > 0 && <span className={s.unitPanel__more}>+{rest}</span>}
                 <button
@@ -187,8 +257,11 @@ class ActionsPanel extends React.Component<Props, State> {
 
     render() {
         const lang = this.props.language.ActionsPanel;
+        const idleCount = Units.getIdleUnselected().length;
+        this.idleCount = idleCount;
         return (
             <div className={clsx(s.actionsPanel, 'noselect')}>
+                {idleCount > 0 && this.state.active !== 'build' && !this.state.isPlacing && this.renderIdleUnits(idleCount)}
                 {this.renderButton('build', lang.BuildButtonLabel, <HammerIcon />)}
                 {this.renderButton('science', lang.ScienceButtonLabel, <FlaskIcon />)}
                 {(this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0) && this.renderSelectedUnits(this.state.selectedUnits, this.state.selectedPets)}
