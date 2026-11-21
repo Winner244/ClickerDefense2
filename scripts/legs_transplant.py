@@ -97,6 +97,26 @@ def legs_layer(placed, cut_y, x0, x1, blend, keep_x=None):
     return out
 
 
+def poly_union(size, polys, grow=0):
+    from PIL import ImageDraw, ImageFilter
+    m = Image.new("L", size, 0)
+    d = ImageDraw.Draw(m)
+    for poly in polys:
+        d.polygon([tuple(p) for p in poly], fill=255)
+    if grow:
+        m = m.filter(ImageFilter.MaxFilter(grow * 2 + 1))
+    return np.array(m) > 0
+
+
+def drop_arms(legs, arm_mask):
+    """Кисти рук Qwen в слое ног (часто висят над ногами) — убрать в зоне рук исходника, где нет ног."""
+    a = np.array(legs.getchannel("A"))
+    a[arm_mask] = 0
+    out = legs.copy()
+    out.putalpha(Image.fromarray(a))
+    return out
+
+
 def soften_hem(body, legs_rig, fade):
     """Низ корпуса над ногами (полоса fade px ниже бедра) плавно растворяется в ногах Qwen под ним, без прямого среза."""
     from PIL import ImageDraw
@@ -128,6 +148,7 @@ def main():
     p.add_argument("--pad-x", type=int, default=90, help="запас полосы ног по X за контурами ног rig")
     p.add_argument("--lag", type=float, default=0.08)
     p.add_argument("--stub", type=int, default=0, help="обрубок исходных ног ниже бедра, px")
+    p.add_argument("--arm-grow", type=int, default=25, help="запас зоны рук, где из кадра Qwen убираются кисти, px")
     p.add_argument("--hem", type=int, default=28, help="плавный переход низа корпуса в ноги Qwen, px")
     p.add_argument("--swap-arms", action="store_true", help="руки в противофазе к ногам Qwen: поменять фазы рук местами")
     a = p.parse_args()
@@ -145,6 +166,8 @@ def main():
     rig_c["stub"] = a.stub + a.hem  # корпус до бедра + полоса перехода, дальше стирается
     body, parts = cq.split(src, rig_c)
     body = soften_hem(body, legs_rig, a.hem)
+    arms_polys = [l["poly"] for k, l in rig["legs"].items() if not k.startswith("leg")]
+    arm_mask = poly_union(src.size, arms_polys, a.arm_grow) & ~poly_union(src.size, [l["poly"] for l in legs_rig.values()])
     arms_rig = copy.deepcopy(rig_c)
     arms_rig["legs"] = {k: v for k, v in rig_c["legs"].items() if not k.startswith("leg")}
     still = copy.deepcopy(arms_rig)
@@ -164,6 +187,7 @@ def main():
         iou, s, dx, dy = register(src, q, cut_y)
         print(path.name, "iou %.3f scale %.2f dx %d dy %d" % (iou, s, dx, dy))
         legs = legs_layer(place(q, src.size, s, dx, dy), cut_y, x0, x1, a.blend, keep_x=(min(xs), max(xs)))
+        legs = drop_arms(legs, arm_mask)
         # длина ног: опорная стопа на той же земле, что у «стоит» (растяжение только по вертикали от линии бёдер)
         lb = legs.getbbox()[3]
         k = (ground - cut_y) / max(1, lb - cut_y)
