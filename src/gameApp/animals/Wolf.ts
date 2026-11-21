@@ -8,6 +8,7 @@ import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
 import { Units } from "../units/Units";
 import { Villager } from "../units/Villager";
+import { AnimalsNight } from "./AnimalsNight";
 import { Resources } from "../resources/Resources";
 import { DroppedLoad } from "../resources/collected/DroppedLoad";
 import { Draw } from "../gameSystems/Draw";
@@ -361,6 +362,9 @@ export class Wolf extends Animal {
 
     /** Ближайший живой житель в радиусе нападения */
     private findEnemy(): Villager | null {
+        if (AnimalsNight.isLeaving(this)) {
+            return null; //уходит на ночь — на жителей не бросается
+        }
         let best: Villager | null = null;
         let bestDist = Wolf.VILLAGER_DETECT_RADIUS;
         for (const v of Units.villagers) {
@@ -608,7 +612,7 @@ export class Wolf extends Animal {
                     this.isLeft = this._enemy.footX < this.centerX;
                 }
                 if (this._stageMs <= 0) {
-                    if (this._enemy && !this._enemy.isDead) {
+                    if (this._enemy && !this._enemy.isDead && !AnimalsNight.isLeaving(this)) {
                         this.engage(this._enemy);
                     }
                     else if (prey && !prey.isDowned && !prey.isRemoved) {
@@ -808,7 +812,7 @@ export class Wolf extends Animal {
         }
         this.isLeft = near.footX < this.centerX;
         this._stageMs -= drawsDiffMs;
-        if (this._stageMs <= 0) {
+        if (this._stageMs <= 0 && !AnimalsNight.isLeaving(this)) {
             this._meat = null; //мясо остаётся лежать
             this.engage(near);
         }

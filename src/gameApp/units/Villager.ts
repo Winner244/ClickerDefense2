@@ -7,6 +7,8 @@ import { GameLog } from '../gamer/GameLog';
 import { Cursor } from '../gamer/Cursor';
 import { Labels } from '../labels/Labels';
 import { Buildings } from '../buildings/Buildings';
+import { BuildingSettings } from '../buildings/BuildingSettings';
+import { DayNight } from '../gameSystems/DayNight';
 import { Resources } from '../resources/Resources';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
@@ -472,6 +474,10 @@ export class Villager {
 
     /** Охота по приказу: идти на ближайшую добычу, а если её нет — стоять и ждать */
     private huntNext(): void {
+        if (DayNight.isNight) {
+            this.goHomeForNight(); //темнеет — охоту не продолжаем
+            return;
+        }
         const prey = this.findNearestPrey();
         if (prey) {
             this.commandHunt(prey);
@@ -480,6 +486,36 @@ export class Villager {
             this.releaseAnimal();
             this._task = { kind: 'huntWait', scanMs: 0 };
         }
+    }
+
+    /** Охотник (ищет добычу, гонится или целится) бросает охоту, когда темнеет */
+    private get isHuntingAtNight(): boolean {
+        const t = this._task;
+        return t.kind === 'huntWait' || (t.kind === 'hunt' && (t.phase === 'chase' || t.phase === 'aim'));
+    }
+
+    /** Идёт к ближайшему шалашу (ношу не бросает); шалашей нет — просто встаёт */
+    private goHomeForNight(): void {
+        this.releaseAnimal();
+        let best: { x: number; y: number } | null = null;
+        let bestDist = Infinity;
+        Buildings.all.forEach(b => {
+            if (b.isMoving || !(BuildingSettings.get(b.type).gives.population ?? 0)) {
+                return;
+            }
+            const f = b.footprint;
+            const m = 8; //отступ от основания, чтобы точка была проходимой
+            const cx = (f.left + f.right) / 2;
+            const cy = (f.top + f.bottom) / 2;
+            for (const s of [{ x: f.left - m, y: cy }, { x: f.right + m, y: cy }, { x: cx, y: f.bottom + m }]) {
+                const d = Math.hypot(s.x - this.footX, s.y - this.footY);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = s;
+                }
+            }
+        });
+        this._task = best ? { kind: 'walk', x: (best as { x: number; y: number }).x, y: (best as { x: number; y: number }).y } : { kind: 'idle' };
     }
 
     stop(): void {
@@ -960,6 +996,10 @@ export class Villager {
         }
         if (!this._isStarving && this.health < Villager.HEALTH_MAX && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
             this.health = Math.min(Villager.HEALTH_MAX, this.health + Villager.HEALTH_REGEN_PER_SEC * drawsDiffMs / 1000);
+        }
+        if (DayNight.isNight && this.isHuntingAtNight) {
+            this.goHomeForNight();
+            return;
         }
         switch (task.kind) {
             case 'walk':
