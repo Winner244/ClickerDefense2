@@ -89,75 +89,38 @@ export class SandboxPage extends React.Component<Props, State> {
         </div>;
     }
 
-    private renderModeAndTime(): React.ReactNode {
+    private renderMode(): React.ReactNode {
         const lang = this.props.language.Sandbox;
-        return <>
-            <div className='sandbox__section'>
-                <div className='sandbox__sectionTitle'>{lang.SectionToolLabel}</div>
-                <div className='sandbox__row'>
-                    <button
-                        className={'sandbox__button' + (Sandbox.tool === 'control' ? ' sandbox__button--selected' : '')}
-                        onClick={() => Sandbox.setTool('control')}
-                        title={lang.ToolControlHint}
-                    >{lang.ToolControlLabel}</button>
-                    <button
-                        className={'sandbox__button' + (Sandbox.tool === 'player' ? ' sandbox__button--selected' : '')}
-                        onClick={() => Sandbox.setTool('player')}
-                        title={lang.ToolPlayerHint}
-                    >{lang.ToolPlayerLabel}</button>
-                </div>
-                <label className='sandbox__check'>
-                    <input type='checkbox' checked={Sandbox.isRun} onChange={e => Sandbox.setRun(e.target.checked)} />
-                    {lang.RunLabel}
-                </label>
+        return <div className='sandbox__section'>
+            <div className='sandbox__sectionTitle'>{lang.SectionToolLabel}</div>
+            <div className='sandbox__row'>
+                <button
+                    className={'sandbox__button' + (Sandbox.tool === 'control' ? ' sandbox__button--selected' : '')}
+                    onClick={() => Sandbox.setTool('control')}
+                    title={lang.ToolControlHint}
+                >{lang.ToolControlLabel}</button>
+                <button
+                    className={'sandbox__button' + (Sandbox.tool === 'player' ? ' sandbox__button--selected' : '')}
+                    onClick={() => Sandbox.setTool('player')}
+                    title={lang.ToolPlayerHint}
+                >{lang.ToolPlayerLabel}</button>
             </div>
-
-            <div className='sandbox__section'>
-                <div className='sandbox__sectionTitle'>{lang.SectionTimeLabel}</div>
-                <div className='sandbox__slider'>
-                    {lang.SpeedLabel}: <b>×{Sandbox.timeScale.toFixed(2)}</b>
-                    <input
-                        type='range'
-                        min={0.05}
-                        max={2}
-                        step={0.05}
-                        value={Sandbox.timeScale}
-                        onChange={e => Sandbox.setTimeScale(Number(e.target.value))}
-                    />
-                </div>
-                <div className='sandbox__row'>
-                    <button className='sandbox__button' onClick={() => Sandbox.toggleTimePause()}>
-                        {Sandbox.isTimePaused ? lang.ResumeLabel : lang.PauseLabel}
-                    </button>
-                    <button className='sandbox__button' onClick={() => Sandbox.stepFrame()} disabled={!Sandbox.isTimePaused}>
-                        {lang.StepLabel}
-                    </button>
-                    <button className='sandbox__button' onClick={() => Sandbox.setTimeScale(1)}>×1</button>
-                </div>
-            </div>
-        </>;
+            <label className='sandbox__check'>
+                <input type='checkbox' checked={Sandbox.isRun} onChange={e => Sandbox.setRun(e.target.checked)} />
+                {lang.RunLabel}
+            </label>
+        </div>;
     }
 
     private renderSelected(): React.ReactNode {
         const lang = this.props.language.Sandbox;
         const info = this.state.info;
         if (!info) {
-            return <div className='sandbox__section'>
-                <div className='sandbox__sectionTitle'>{lang.SectionSelectedLabel}</div>
-                <div className='sandbox__info'>{lang.NothingSelectedLabel}</div>
-            </div>;
+            return null;
         }
         const isVillager = info.kind === 'villager';
         const isAlive = !info.isDowned;
         return <div className='sandbox__section'>
-            <div className='sandbox__sectionTitle'>{lang.SectionSelectedLabel}: {this.kindLabel(info.kind)}</div>
-            <div className='sandbox__info'>
-                <div>{lang.HealthLabel}: {info.health.toFixed(1)} / {info.healthMax}{info.isDowned ? ' (' + (isVillager ? lang.DeadLabel : lang.DownedLabel) + ')' : ''}</div>
-                <div>{lang.StageLabel}: {info.isManual ? lang.ManualStageLabel : info.stage}</div>
-                <div>{lang.PositionLabel}: {Math.round(info.x)}, {Math.round(info.y)}</div>
-                {info.isTamed ? <div>{lang.TamedLabel}</div> : null}
-            </div>
-
             {!isVillager && isAlive ? <>
                 <label className='sandbox__check'>
                     <input type='checkbox' checked={!info.isManual} onChange={e => Sandbox.setManual(!e.target.checked)} />
@@ -192,8 +155,8 @@ export class SandboxPage extends React.Component<Props, State> {
             <div className='sandbox__row'>
                 {!isVillager ? <button className='sandbox__button' onClick={() => Sandbox.hitArrow()} disabled={!isAlive}>{lang.ArrowHitLabel}</button> : null}
                 <button className='sandbox__button' onClick={() => Sandbox.hitMelee()} disabled={!isAlive}>{lang.MeleeHitLabel}</button>
-                <button className='sandbox__button' onClick={() => Sandbox.heal()} disabled={!isAlive}>{lang.HealLabel}</button>
-                <button className='sandbox__button' onClick={() => Sandbox.kill()} disabled={!isAlive}>{lang.KillLabel}</button>
+                <button className='sandbox__button sandbox__button--heal' onClick={() => Sandbox.heal()} disabled={!isAlive && isVillager}>{lang.HealLabel}</button>
+                <button className='sandbox__button sandbox__button--kill' onClick={() => Sandbox.kill()} disabled={!isAlive}>{lang.KillLabel}</button>
                 {info.kind === 'wolf' ? <button className='sandbox__button' onClick={() => Sandbox.tame()} disabled={!isAlive || info.isTamed}>{lang.TameLabel}</button> : null}
                 {isVillager ? <button className='sandbox__button' onClick={() => Sandbox.stopVillager()}>{lang.StopLabel}</button> : null}
                 <button className='sandbox__button sandbox__button--danger' onClick={() => Sandbox.removeSelected()}>{lang.RemoveLabel}</button>
@@ -214,22 +177,8 @@ export class SandboxPage extends React.Component<Props, State> {
 
                 {this.renderPalette()}
                 {this.renderSelected()}
-                {this.renderModeAndTime()}
+                {this.renderMode()}
 
-                <div className='sandbox__section'>
-                    <div className='sandbox__sectionTitle'>{lang.SectionWorldLabel}</div>
-                    <div className='sandbox__row'>
-                        <button className='sandbox__button' onClick={() => Sandbox.reloadMap()}>{lang.ReloadMapLabel}</button>
-                        <button className='sandbox__button sandbox__button--danger' onClick={() => Sandbox.clearCreatures()}>{lang.ClearCreaturesLabel}</button>
-                    </div>
-                </div>
-
-                <div className='sandbox__section'>
-                    <div className='sandbox__sectionTitle'>{lang.SectionHintsLabel}</div>
-                    <div className='sandbox__hint'>
-                        {lang.HintLines.map((line, i) => <div key={i}>{line}</div>)}
-                    </div>
-                </div>
             </div>
         </div>;
     }

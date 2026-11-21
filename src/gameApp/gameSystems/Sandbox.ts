@@ -413,7 +413,7 @@ export class Sandbox {
             return;
         }
         if (s && !s.isDowned && isLeftClick) {
-            s.manualGoTo(worldX, worldY, Sandbox.isRunNow);
+            s.manualGoTo(worldX, worldY - s.height * 0.38, Sandbox.isRunNow); //клик — куда встанут ноги (центр выше на 0.38 высоты)
             Sandbox.notify();
         }
     }

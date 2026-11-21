@@ -116,7 +116,7 @@ export class Deer extends Animal {
         });
         // галоп вверх/вниз — 4 фазы (толчок, полёт, приземление, сбор)
         const gallop = { frames: 4, frameMs: 95 };
-        this.directional.running = Animal.makeDirectional(Deer.directionalImages.running, 2, 130, { back: gallop, backLeft: gallop, front: { frames: 4, frameMs: 120 } }); // к нам — из частей (scripts/rigs/deer_front_gallop.json)
+        this.directional.running = Animal.makeDirectional(Deer.directionalImages.running, 2, 130, { back: gallop, backLeft: gallop, left: { frames: 2, frameMs: 200 }, frontLeft: { frames: 2, frameMs: 180 }, front: { frames: 4, frameMs: 120 } }); // к нам — из частей (scripts/rigs/deer_front_gallop.json)
     }
 
     static init(): void {

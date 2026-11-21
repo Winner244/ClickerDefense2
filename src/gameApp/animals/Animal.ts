@@ -737,10 +737,30 @@ export class Animal extends AttackedObject {
         this.fallDown();
     }
 
+    /** Вылечить; туша — воскреснуть (песочница) */
     debugHeal(): void {
-        if (!this.isDowned) {
-            this._health = this.healthMax;
+        if (this.isRemoved) {
+            return;
         }
+        this._health = this.healthMax;
+        if (!this.isDowned) {
+            return;
+        }
+        this.isDowned = false;
+        this._fallMs = 0;
+        this.carcassMs = 0;
+        this.butcherClicks = 0;
+        this.huntedBy = null;
+        this.currentState = null;
+        if (this.manual) {
+            this.manual.pose = 'idle';
+            this.manual.targetX = this.manual.targetY = null;
+        }
+    }
+
+    /** Бежать при ручном управлении: флаг «Бег»/Shift или выбрана поза «Бег» */
+    private get isManualRun(): boolean {
+        return !!this.manual && (this.manual.isRun || this.manual.pose === 'running');
     }
 
     /** Логика при ручном управлении: движение по клавишам или к точке, без своей логики животного */
@@ -751,7 +771,7 @@ export class Animal extends AttackedObject {
         }
         this.logicBase(drawsDiffMs);
         this.regenLogic(drawsDiffMs);
-        this.speed = m.isRun && this.getPoses()['running'] ? this.fleeSpeed : this.walkSpeed;
+        this.speed = this.isManualRun && this.getPoses()['running'] ? this.fleeSpeed : this.walkSpeed;
         const step = this.speed * drawsDiffMs / 1000;
         let dx = 0;
         let dy = 0;
@@ -793,7 +813,7 @@ export class Animal extends AttackedObject {
         }
         const poses = this.getPoses();
         if (m.isMoving) {
-            this.drawMoving(drawsDiffMs, m.isRun && poses['running'] ? 'running' : 'walking');
+            this.drawMoving(drawsDiffMs, this.isManualRun && poses['running'] ? 'running' : 'walking');
         }
         else if (m.pose === 'walking' || m.pose === 'running') {
             this.drawMoving(drawsDiffMs, m.pose);

@@ -85,7 +85,9 @@
     }
 
     &__itemLabel{
-        font-size: 11px;
+        font-size: 12px;
+        font-weight: 600;
+        font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
         color: #5a3410;
         margin-top: 2px;
     }
@@ -106,8 +108,9 @@
         border-radius: 8px;
         background: #ffe8c2;
         color: #2b1b0f;
-        font-size: 13px;
-        font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
         cursor: pointer;
 
         &:hover{
@@ -124,6 +127,22 @@
             border-color: #d8a000;
             background: #fff0c9;
             box-shadow: 0 0 0 2px rgba(216,160,0,0.4);
+        }
+
+        &--heal{
+            background: #dcefc4;
+
+            &:hover{
+                background: #e6f5d2;
+            }
+        }
+
+        &--kill{
+            background: #f6cfc2;
+
+            &:hover{
+                background: #fadbd0;
+            }
         }
 
         &--danger{
@@ -176,30 +195,6 @@
 
         &:hover{
             background: #fff0c9;
-        }
-    }
-
-    &__slider{
-        font-size: 12px;
-        font-family: Courier, monospace;
-
-        input[type='range']{
-            width: 100%;
-        }
-    }
-
-    &__hint{
-        font-size: 12px;
-        line-height: 16px;
-        color: #3b240f;
-        background: rgba(255, 248, 233, 0.8);
-        border: 1px dashed #8f5d1e;
-        border-radius: 8px;
-        padding: 8px 10px;
-        font-family: Courier, monospace;
-
-        div + div{
-            margin-top: 4px;
         }
     }
 }
