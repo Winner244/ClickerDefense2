@@ -27,7 +27,7 @@ type Cover = { x: number; y: number; width: number; height: number };
 export class AnimalsNight {
     private static readonly FADE_MS: number = 1500;
     private static readonly START_SPREAD_MS: number = 6000; //разброс начала ухода/появления
-    private static readonly LEAVE_TIMEOUT_MS: number = 30000; //не дошёл — исчезает где стоит
+    private static readonly LEAVE_TIMEOUT_MS: number = 20000; //не дошёл за это время — просто плавно исчезает где стоит
     private static readonly RETURN_TIMEOUT_MS: number = 30000;
     private static readonly COVER_DISTANCE: number = 700; //ближайшее укрытие дальше — уходит за край экрана
     private static readonly COVER_BEHIND_PX: number = 6; //на сколько низ зверя выше низа укрытия
@@ -203,7 +203,10 @@ export class AnimalsNight {
             AnimalsNight.setStage(e, 'fadingOut'); //игрок не видит — исчезает на месте
             return;
         }
-        const target = AnimalsNight.pickCover(a, covers) ?? AnimalsNight.offScreenPoint(a, v);
+        const edge = AnimalsNight.offScreenPoint(a, v);
+        const cover = AnimalsNight.pickCover(a, covers);
+        // к укрытию, только если до него идти не дольше, чем до края экрана
+        const target = cover && Math.hypot(cover.x - a.centerX, cover.y - a.centerY) <= Math.hypot(edge.x - a.centerX, edge.y - a.centerY) ? cover : edge;
         a.manualGoTo(target.x, target.y, false);
         AnimalsNight.setStage(e, 'leaving');
     }
@@ -226,6 +229,12 @@ export class AnimalsNight {
             x: best.x + best.width / 2 + (Math.random() - 0.5) * best.width * 0.15, //небольшой разброс, чтобы несколько зверей не слипались
             y: best.y + best.height - AnimalsNight.COVER_BEHIND_PX - a.height / 2,
         };
+    }
+
+    /** Зверь готовится уйти/уходит на ночь (ждёт очереди, идёт, тает): ни на кого не нападает */
+    static isLeaving(animal: Animal): boolean {
+        const stage = AnimalsNight._entries.get(animal)?.stage;
+        return stage === 'waiting' || stage === 'leaving' || stage === 'fadingOut';
     }
 
     /** Зверь уходит прятаться (идёт к укрытию или тает за ним): укрытие его не просвечивает */
