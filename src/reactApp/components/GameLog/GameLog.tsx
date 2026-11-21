@@ -22,11 +22,12 @@ const VISIBLE_ENTRIES = 8;
 /** Ключ localStorage: свёрнут ли журнал */
 const LS_COLLAPSED_KEY = 'gameLogCollapsed';
 
+/** По умолчанию (пока игрок не выбрал) журнал свёрнут */
 function loadCollapsed(): boolean {
     try {
-        return localStorage.getItem(LS_COLLAPSED_KEY) === '1';
+        return localStorage.getItem(LS_COLLAPSED_KEY) !== '0';
     } catch {
-        return false;
+        return true;
     }
 }
 
