@@ -17,7 +17,7 @@ import WildBush07Image from '../../../assets/img/resources/bush/wild_bush_07.png
 import WildBush08Image from '../../../assets/img/resources/bush/wild_bush_08.png';
 import WildBush09Image from '../../../assets/img/resources/bush/wild_bush_09.png';
 import WildBush10Image from '../../../assets/img/resources/bush/wild_bush_10.png';
-import AppleImage from '../../../assets/img/apple.png';
+import BerryImage from '../../../assets/img/berry.png';
 import takeSound from '../../../assets/sounds/take.mp3';
 
 /** Ресурс - куст. Обычный куст декоративный, ягодный куст даёт еду (как фруктовое дерево). */
@@ -92,7 +92,7 @@ export class Bush extends ResourceMined {
 			Bush.EDITOR_VARIANT_IMAGE_URLS.forEach(url => {
 				Bush.imageHandler.add(Bush.images).src = url;
 			});
-			Bush.imageHandler.new(Bush.foodIcon).src = AppleImage;
+			Bush.imageHandler.new(Bush.foodIcon).src = BerryImage;
 			AudioSystem.load(takeSound);
 		}
 	}
