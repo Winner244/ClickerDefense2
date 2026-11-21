@@ -219,6 +219,70 @@ def turbulence(frame, rig, t):
     return Image.fromarray(res, "RGBA")
 
 
+def front_legs(rig):
+    """Передние ноги — кончик смотрит по направлению взгляда (heading)."""
+    cx, cy = rig["center"]
+    fx, fy = rig["heading"]
+    res = []
+    for leg in rig["legs"]:
+        tx, ty = leg["bone"][-1]
+        vx, vy = tx - cx, ty - cy
+        n = math.hypot(vx, vy) or 1
+        res.append((vx * fx + vy * fy) / n > rig.get("attack_front_dot", 0.25))
+    return res
+
+
+def attack_curves(t):
+    """Подъём передних ног (0..1), угол (доля: <0 — назад к телу, >0 — удар вперёд) и выпад корпуса (0..1)."""
+    def sm(x):
+        x = min(1.0, max(0.0, x))
+        return x * x * (3 - 2 * x)
+    if t < 0.45:  # замах: ноги поднимаются и отводятся
+        return sm(t / 0.4), -0.6 * sm(t / 0.4), -0.25 * sm(t / 0.4)
+    if t < 0.62:  # удар: ноги резко вниз и вперёд, корпус бросается вперёд
+        k = sm((t - 0.45) / 0.12)
+        return 1 - k, -0.6 + 1.6 * k, -0.25 + 1.25 * k
+    k = sm((t - 0.62) / 0.38)  # возврат
+    return 0.0, 1.0 - k, 1.0 - k
+
+
+def render_attack(src, rig, pad, masks, erase, t):
+    w, h = src.size
+    src_a = np.array(src.getchannel("A"), dtype=np.float32)
+    lift, ang, lunge = attack_curves(t)
+    fx, fy = rig["heading"]
+    lx, ly = fx * rig.get("lunge", 32) * lunge, fy * rig.get("lunge", 32) * lunge * rig.get("squash", 0.7)
+    body = src.copy()
+    body.putalpha(Image.fromarray((src_a * (1 - erase)).astype(np.uint8)))
+    frame = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    is_front = front_legs(rig)
+    k = rig.get("squash", 0.7)
+    for leg, wgt, front in zip(rig["legs"], masks, is_front):
+        if front:
+            continue
+        piece = src.copy()
+        piece.putalpha(Image.fromarray((src_a * wgt).astype(np.uint8)))
+        frame.alpha_composite(piece)  # задние ноги стоят на месте
+    frame.alpha_composite(body, (int(round(lx)), int(round(ly))))
+    for leg, wgt, front in zip(rig["legs"], masks, is_front):
+        if not front:
+            continue
+        piece = src.copy()
+        piece.putalpha(Image.fromarray((src_a * wgt).astype(np.uint8)))
+        hx, hy = leg["bone"][0][0] + pad, leg["bone"][0][1] + pad
+        swing = math.radians(rig.get("attack_swing", 18)) * ang * forward_sign(leg, rig)
+        up = rig.get("attack_lift", 75) * lift
+        c, s_ = math.cos(swing), math.sin(swing)
+        m = np.array([[c, -s_ * k], [s_ / k, c]]) * (1 - 0.1 * lift)
+        off = np.array([hx + lx, hy + ly - up]) - m @ np.array([hx, hy])
+        inv = np.linalg.inv(m)
+        inv_off = -inv @ off
+        moved = piece.transform((w, h), Image.AFFINE, (inv[0, 0], inv[0, 1], inv_off[0], inv[1, 0], inv[1, 1], inv_off[1]),
+                                resample=Image.BICUBIC)
+        frame.alpha_composite(moved)
+    return turbulence(frame, rig, t)
+
+
 def debug_image(src, rig, pad, groups, out):
     img = Image.new("RGBA", src.size, (255, 255, 255, 255))
     img.alpha_composite(src)
@@ -248,10 +312,11 @@ def main():
     p.add_argument("--frame-ms", type=int, default=90)
     p.add_argument("--debug", action="store_true", help="только картинка с костями ног")
     p.add_argument("--idle", action="store_true", help="стоит на месте: ноги не двигаются, дым «кипит» (имя <rig>_idle)")
+    p.add_argument("--attack", action="store_true", help="атака: передние ноги замах и удар вперёд, выпад корпуса (имя <rig>_attack)")
     a = p.parse_args()
 
     rig = json.loads(a.rig.read_text(encoding="utf-8"))
-    name = a.name or a.rig.stem + ("_idle" if a.idle else "")
+    name = a.name or a.rig.stem + ("_idle" if a.idle else "_attack" if a.attack else "")
     if a.idle:
         rig.update({"swing": 0, "lift": 0, "shorten": 0, "bob": 0})
         for leg in rig["legs"]:
@@ -264,7 +329,10 @@ def main():
         return
 
     masks, erase = leg_weights(src.size, rig, pad)
-    frames = [render(src, rig, pad, masks, erase, groups, i / a.frames) for i in range(a.frames)]
+    if a.attack:
+        frames = [render_attack(src, rig, pad, masks, erase, i / a.frames) for i in range(a.frames)]
+    else:
+        frames = [render(src, rig, pad, masks, erase, groups, i / a.frames) for i in range(a.frames)]
     box = None
     for f in frames:
         b = f.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()

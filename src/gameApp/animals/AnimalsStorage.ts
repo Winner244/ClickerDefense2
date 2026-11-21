@@ -246,7 +246,7 @@ export class AnimalsStorage {
             return 'deer';
         }
         if (animal instanceof SmokeSpider) {
-            return 'smokespider';
+            return animal.isNightSpawn ? null : 'smokespider'; //ночные не сохраняются и не возрождаются — придут следующей ночью
         }
         return null;
     }

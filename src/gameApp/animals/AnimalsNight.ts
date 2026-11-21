@@ -178,7 +178,7 @@ export class AnimalsNight {
     }
 
     private static canHide(a: Animal): boolean {
-        return !a.isDowned && !a.isDead && !a.isRemoved && !a.isTamed && !a.manual && !AnimalsNight.isDisturbed(a);
+        return !a.isDowned && !a.isDead && !a.isRemoved && !a.isTamed && !a.isNocturnal && !a.manual && !AnimalsNight.isDisturbed(a);
     }
 
     /** Приручённый волк остаётся с жителями, даже если приручили уже после начала ухода */

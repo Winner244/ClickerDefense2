@@ -49,14 +49,16 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             Wolf: 'Волк',
             TamedWolf: 'Прирученный волк',
             Hare: 'Заяц',
-            Deer: 'Олень'
+            Deer: 'Олень',
+            SmokeSpider: 'Дымный паук'
         },
         Victims: {
             Villager: 'жителя',
             Wolf: 'волка',
             TamedWolf: 'прирученного волка',
             Hare: 'зайца',
-            Deer: 'оленя'
+            Deer: 'оленя',
+            SmokeSpider: 'дымного паука'
         }
     },
     ActionsPanel: {

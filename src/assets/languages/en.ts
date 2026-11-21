@@ -49,14 +49,16 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             Wolf: 'Wolf',
             TamedWolf: 'Tamed wolf',
             Hare: 'Hare',
-            Deer: 'Deer'
+            Deer: 'Deer',
+            SmokeSpider: 'Smoke spider'
         },
         Victims: {
             Villager: 'villager',
             Wolf: 'wolf',
             TamedWolf: 'tamed wolf',
             Hare: 'hare',
-            Deer: 'deer'
+            Deer: 'deer',
+            SmokeSpider: 'a smoke spider'
         }
     },
     ActionsPanel: {

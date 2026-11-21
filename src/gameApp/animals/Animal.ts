@@ -67,7 +67,7 @@ export class Animal extends AttackedObject {
     isLeft: boolean = true; //последняя сторона взгляда/движения
 
     /** Ходьба/бег по ракурсам (если есть — вместо боковых animationWalking/animationRunning); idle — стоит на месте с анимацией */
-    directional: { walking?: DirectionalAnimations; running?: DirectionalAnimations; idle?: DirectionalAnimations } = {};
+    directional: { walking?: DirectionalAnimations; running?: DirectionalAnimations; idle?: DirectionalAnimations; attack?: DirectionalAnimations } = {};
     private _moveDirX: number = -1; //куда двигалось животное в последний раз (вектор)
     private _moveDirY: number = 0;
     private _prevCenterX: number | null = null;
@@ -220,6 +220,11 @@ export class Animal extends AttackedObject {
     /** Жители не выбирают его целью сами (домашнее/приручаемое животное) — только по приказу игрока */
     get isAutoHuntExcluded(): boolean {
         return this.isTamed && !this.isDowned;
+    }
+
+    /** Ночное существо (монстр): ночью не прячется */
+    get isNocturnal(): boolean {
+        return false;
     }
 
     /** Зверь спрятался на ночь (переопределяется там, где есть состояние, которое ночью сбрасывается) */
@@ -818,7 +823,7 @@ export class Animal extends AttackedObject {
     }
 
     /** Рисует ходьбу/бег: по ракурсам, если они есть, иначе боковую анимацию */
-    protected drawMoving(drawsDiffMs: number, kind: 'walking' | 'running' | 'idle'): void {
+    protected drawMoving(drawsDiffMs: number, kind: 'walking' | 'running' | 'idle' | 'attack'): void {
         const set = this.directional[kind];
         if (set) {
             const { animation, invertSign } = this.pickDirectional(set);
@@ -826,7 +831,7 @@ export class Animal extends AttackedObject {
             this.drawObject(drawsDiffMs, animation, invertSign);
             return;
         }
-        if (kind === 'idle') {
+        if (kind === 'idle' || kind === 'attack') {
             this.drawObject(drawsDiffMs, this.imageCollection.initialImage, this.isLeft ? 1 : -1);
             return;
         }

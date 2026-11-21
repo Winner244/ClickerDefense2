@@ -22,6 +22,7 @@ import { Animal } from '../animals/Animal';
 import { Animals } from '../animals/Animals';
 import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Hare } from '../animals/Hare';
+import { SmokeSpiders } from '../animals/SmokeSpiders';
 import { Wolf } from '../animals/Wolf';
 import { Floor } from '../floor/Floor';
 import { Ground } from '../floor/Ground';
@@ -203,12 +204,14 @@ export class Game {
 		// Спящая вкладка (игра открыта и в другой) логику не считает — ждёт переключения на себя.
 		if (Sandbox.isActive) {
 			Resources.logic(drawsDiffMs);
+			SmokeSpiders.logic(drawsDiffMs);
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			Units.logic(drawsDiffMs);
 			Sandbox.logic(drawsDiffMs);
 		}
 		else if (!MapEditor.isActive && TabSync.isActive) {
 			Resources.logic(drawsDiffMs);
+			SmokeSpiders.logic(drawsDiffMs); //ночью приходят дымные пауки
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			AnimalsStorage.logic(drawsDiffMs);
 			Units.logic(drawsDiffMs);

@@ -164,6 +164,23 @@ export class Buildings {
         Buildings.notify();
     }
 
+    /** Строение разрушено (монстром): без возврата ресурсов, жители остаются бездомными */
+    static destroy(building: Building): void {
+        const index = Buildings.all.indexOf(building);
+        if (index === -1) {
+            return;
+        }
+        Buildings.all.splice(index, 1);
+        if (Buildings.selected === building) {
+            Buildings.selected = null;
+        }
+        if (Buildings.moving === building) {
+            Buildings.moving = null;
+        }
+        Buildings.save();
+        Buildings.notify();
+    }
+
     /** Начать перенос строения на другое место */
     static startMoving(building: Building): void {
         Buildings.startPlacing(building.type);

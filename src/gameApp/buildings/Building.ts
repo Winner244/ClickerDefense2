@@ -36,12 +36,14 @@ export interface BuildingLight {
 /** Базовый класс строения: стоит на клетках сетки, основание непроходимо */
 export class Building {
     static readonly CELL_SIZE: number = 40; //размер клетки сетки строительства (px мира)
+    static readonly HEALTH_MAX: number = 20; //прочность: столько урона выдерживает, потом разрушается (монстры)
 
     readonly id: string = Helper.generateUid();
     readonly type: BuildingType;
     col: number;
     row: number;
     isMoving: boolean = false; //строение сейчас переносят (рисуется призраком на старом месте)
+    health: number = Building.HEALTH_MAX; //прочность (не сохраняется: после перезагрузки строение целое)
 
     private static _alphaCache: Map<HTMLImageElement, ImageData> = new Map();
 
@@ -194,5 +196,8 @@ export class Building {
 
     draw(drawsDiffMs: number): void {
         Building.drawImage(this.type, this.col, this.row, this.isMoving ? 0.3 : 1);
+        if (this.health < Building.HEALTH_MAX && this.health > 0 && !this.isMoving) {
+            Draw.drawHealth(this.x + this.width * 0.15, this.y - 4, this.width * 0.7, Building.HEALTH_MAX, this.health, 'red', 'orange', 'black');
+        }
     }
 }

@@ -6,6 +6,13 @@ import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
 import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
+import { Building } from "../buildings/Building";
+import { Units } from "../units/Units";
+import { Villager } from "../units/Villager";
+import { Animals } from "./Animals";
+import { AnimalsNight } from "./AnimalsNight";
+import { DayNight } from "../gameSystems/DayNight";
+import { SmokeSpiderSettings as S } from "./SmokeSpiderSettings";
 
 import ImageInitial from '../../assets/img/monsters/smokespider/initial.png';
 import ImageWalkLeft from '../../assets/img/monsters/smokespider/walk_left.png';
@@ -18,10 +25,16 @@ import ImageIdleFrontLeft from '../../assets/img/monsters/smokespider/idle_front
 import ImageIdleFront from '../../assets/img/monsters/smokespider/idle_front.png';
 import ImageIdleBackLeft from '../../assets/img/monsters/smokespider/idle_backleft.png';
 import ImageIdleBack from '../../assets/img/monsters/smokespider/idle_back.png';
+import ImageAttackLeft from '../../assets/img/monsters/smokespider/attack_left.png';
+import ImageAttackFrontLeft from '../../assets/img/monsters/smokespider/attack_frontleft.png';
+import ImageAttackFront from '../../assets/img/monsters/smokespider/attack_front.png';
+import ImageAttackBackLeft from '../../assets/img/monsters/smokespider/attack_backleft.png';
+import ImageAttackBack from '../../assets/img/monsters/smokespider/attack_back.png';
 
 import { IAnimalImages, IAnimalAnimations, AnimalAnimationsHelper } from "../../models/CollectionImages";
 
-type SmokeSpiderStage = 'idle' | 'walking';
+type SmokeSpiderStage = 'wander' | 'chase' | 'attack';
+type SpiderTarget = Villager | Animal | Building;
 
 /** Клуб дыма над пауком (координаты мира) */
 type SmokePuff = {
@@ -36,10 +49,11 @@ type SmokePuff = {
 };
 
 /**
- * Монстр: паук из чёрного дыма с красными глазами.
- * Бродит быстрыми перебежками вокруг точки появления. Дым «кипит» по всему телу в кадрах
- * (scripts/spider_warp.py — ходьба и стойка по 5 ракурсам), сверху от тела поднимаются клубы дыма (рисуются в коде).
- * Убитый не оставляет туши — рассеивается дымом.
+ * Монстр: паук из чёрного дыма с красными глазами. Появляется ночью (SmokeSpiders), утром рассеивается.
+ * Бродит хаотично без остановки. Видит жителей и животных — нападает на них; живых рядом нет, а строение видно —
+ * ломает строение. Настройки — SmokeSpiderSettings.
+ * Дым «кипит» по всему телу в кадрах (scripts/spider_warp.py — ходьба, стойка, атака по 5 ракурсам),
+ * сверху от тела поднимаются клубы дыма (рисуются в коде). Убитый не оставляет туши — рассеивается.
  */
 export class SmokeSpider extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
@@ -47,34 +61,41 @@ export class SmokeSpider extends Animal {
 
     static readonly DEFAULT_RADIUS: number = 320;
     /** Ширина ячейки листов (scripts/spider_sheet.py): кадры рисуются 1:1 */
-    static readonly DISPLAY_WIDTH_PX: number = 179;
-    static readonly WALK_SPEED: number = 150; //быстрая ходьба
-    static readonly RUN_SPEED: number = 260;
+    static readonly DISPLAY_WIDTH_PX: number = 184;
     static readonly FRAMES: number = 8;
     static readonly WALK_FRAME_MS: number = 70;
-    static readonly RUN_FRAME_MS: number = 45;
+    static readonly RUN_FRAME_MS: number = 50;
     static readonly IDLE_FRAME_MS: number = 110; //дым «кипит» медленнее, чем при ходьбе
+    static readonly ATTACK_FRAME_MS: number = 65;
+    /** Момент удара в анимации атаки (доля длительности): передние ноги опускаются вперёд */
+    private static readonly STRIKE_AT: number = 0.55;
     private static readonly DISSIPATE_MS: number = 900; //убитый рассеивается
     private static readonly PUFFS_PER_SECOND: number = 9;
+    private static readonly RETARGET_MS: number = 400;
 
     private static readonly DIRECTIONAL_URLS = {
         walking: { left: ImageWalkLeft, frontLeft: ImageWalkFrontLeft, front: ImageWalkFront, backLeft: ImageWalkBackLeft, back: ImageWalkBack },
         idle: { left: ImageIdleLeft, frontLeft: ImageIdleFrontLeft, front: ImageIdleFront, backLeft: ImageIdleBackLeft, back: ImageIdleBack },
+        attack: { left: ImageAttackLeft, frontLeft: ImageAttackFrontLeft, front: ImageAttackFront, backLeft: ImageAttackBackLeft, back: ImageAttackBack },
     };
-    private static readonly directionalImages: { walking: DirectionalImages; idle: DirectionalImages } = {
+    private static readonly directionalImages: { walking: DirectionalImages; idle: DirectionalImages; attack: DirectionalImages } = {
         walking: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() },
         idle: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() },
+        attack: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() },
     };
     private static readonly imageCollection: IAnimalImages[] = [];
 
     radius: number;
+    /** Появился ночью сам (SmokeSpiders): утром рассеивается, в сохранение не попадает */
+    isNightSpawn: boolean = false;
 
-    private readonly _spawnX: number;
-    private readonly _spawnY: number;
-    private _stage: SmokeSpiderStage = 'idle';
-    private _stageMs: number = 0;
+    private _stage: SmokeSpiderStage = 'wander';
     private _targetX: number | null = null;
     private _targetY: number | null = null;
+    private _prey: SpiderTarget | null = null;
+    private _retargetMs: number = 0;
+    private _attackMs: number = 0; //сколько осталось до конца удара (< 0 — пауза после удара)
+    private _isStrikeApplied: boolean = false;
     private _dissipateMs: number = 0;
     private _puffs: SmokePuff[] = [];
     private _puffAccMs: number = 0;
@@ -97,18 +118,17 @@ export class SmokeSpider extends Animal {
     }
 
     constructor(x: number, y: number, radius: number = SmokeSpider.DEFAULT_RADIUS) {
-        super(x, y, SmokeSpider.name, ...SmokeSpider.pickCollections(), Animal.HUNT_HITS, SmokeSpider.WALK_SPEED, SmokeSpider.imageHandler);
-        this.fleeSpeed = SmokeSpider.RUN_SPEED;
-        this._spawnX = x;
-        this._spawnY = y;
+        super(x, y, SmokeSpider.name, ...SmokeSpider.pickCollections(), S.HEALTH, S.WANDER_SPEED, SmokeSpider.imageHandler);
+        this.fleeSpeed = S.CHASE_SPEED;
+        this.isPredator = true; //жители отбиваются топором, игрок бьёт мечом
         this.radius = radius;
         this.isLeft = Helper.getRandom(0, 1) === 0;
-        this._stageMs = Helper.getRandom(300, 1500);
 
         const f = SmokeSpider.FRAMES;
         this.directional.walking = Animal.makeDirectional(SmokeSpider.directionalImages.walking, f, SmokeSpider.WALK_FRAME_MS);
         this.directional.running = Animal.makeDirectional(SmokeSpider.directionalImages.walking, f, SmokeSpider.RUN_FRAME_MS);
         this.directional.idle = Animal.makeDirectional(SmokeSpider.directionalImages.idle, f, SmokeSpider.IDLE_FRAME_MS);
+        this.directional.attack = Animal.makeDirectional(SmokeSpider.directionalImages.attack, f, SmokeSpider.ATTACK_FRAME_MS);
     }
 
     static init(): void {
@@ -125,7 +145,7 @@ export class SmokeSpider extends Animal {
                 imageRunning: sides(),
             });
             SmokeSpider.imageHandler.new(SmokeSpider.imageCollection[0].initialImage).src = ImageInitial;
-            (['walking', 'idle'] as const).forEach(kind => {
+            (['walking', 'idle', 'attack'] as const).forEach(kind => {
                 const images = SmokeSpider.directionalImages[kind];
                 const urls = SmokeSpider.DIRECTIONAL_URLS[kind];
                 (Object.keys(images) as (keyof DirectionalImages)[]).forEach(view => {
@@ -135,39 +155,129 @@ export class SmokeSpider extends Animal {
         }
     }
 
-    /** Жители не охотятся на него сами: мяса нет */
-    get isAutoHuntExcluded(): boolean {
+    /** Монстр ночью не прячется — он ночью и выходит */
+    get isNocturnal(): boolean {
         return true;
     }
 
-    protected getHome(): { x: number; y: number; radius: number } {
-        return { x: this._spawnX + this.width / 2, y: this._spawnY + this.height / 2, radius: this.radius };
+    get isInCombat(): boolean {
+        return this._prey !== null && !this.isDowned;
     }
 
-    protected onFleeEnd(): void {
-        this._targetX = this._targetY = null;
-        this.toIdle(600, 1500);
+    get isAttackingVillager(): boolean {
+        return this._prey instanceof Villager && this._stage === 'attack';
     }
 
-    /** Убит — не падает тушей, а рассеивается */
+    get attackPerSecond(): number {
+        return S.CREATURE_DAMAGE / ((SmokeSpider.FRAMES * SmokeSpider.ATTACK_FRAME_MS + S.ATTACK_PAUSE_MS) / 1000);
+    }
+
+    /** Стрела не пугает: продолжает нападать */
+    protected onHuntHit(fromX: number, fromY: number): void { }
+
+    /** Удар топором жителя или мечом игрока */
+    onMeleeHit(damage: number, x: number, y: number, attacker: object | null): void {
+        if (this.isDowned || this.isRemoved) {
+            return;
+        }
+        this.applyDamage(damage, x, y, null, true);
+        if (this._health <= 0) {
+            this.die(attacker);
+            return;
+        }
+        if (attacker instanceof Villager && !attacker.isDead && !(this._prey instanceof Villager)) {
+            this.setPrey(attacker); //напал житель — переключаемся на него
+        }
+    }
+
+    /** Убит или рассвет — не падает тушей, а рассеивается */
     protected fallDown(): void {
         super.fallDown();
         this.angle = 0;
+        this._prey = null;
         this._dissipateMs = SmokeSpider.DISSIPATE_MS;
         for (let i = 0; i < 18; i++) {
             this.spawnPuff(true);
         }
     }
 
-    private toIdle(minMs: number, maxMs: number): void {
-        this._stage = 'idle';
-        this._stageMs = Helper.getRandom(minMs, maxMs);
-        this.speed = SmokeSpider.WALK_SPEED;
+    // ---------- цели ----------
+
+    /** Точка цели, к которой подходит паук: у жителя — тело, у строения — ближайшая точка основания */
+    private static targetPoint(t: SpiderTarget, fromX: number, fromY: number): { x: number; y: number } {
+        if (t instanceof Villager) {
+            return { x: t.footX, y: t.footY - t.height * 0.3 };
+        }
+        if (t instanceof Building) {
+            const f = t.footprint;
+            return { x: Math.max(f.left, Math.min(f.right, fromX)), y: Math.max(f.top, Math.min(f.bottom, fromY)) };
+        }
+        return { x: t.centerX, y: t.centerY };
     }
+
+    private static isTargetGone(t: SpiderTarget): boolean {
+        if (t instanceof Villager) {
+            return t.isDead;
+        }
+        if (t instanceof Building) {
+            return t.health <= 0 || !Buildings.all.includes(t);
+        }
+        return t.isDowned || t.isRemoved || t.isDead || AnimalsNight.isHidden(t);
+    }
+
+    private distanceTo(t: SpiderTarget): number {
+        const p = SmokeSpider.targetPoint(t, this.centerX, this.centerY);
+        return Math.hypot(p.x - this.centerX, p.y - this.centerY);
+    }
+
+    /** Ближайшее живое существо в поле зрения, иначе ближайшее строение */
+    private findPrey(): SpiderTarget | null {
+        let best: SpiderTarget | null = null;
+        let bestDist = S.VISION_RADIUS;
+        const consider = (t: SpiderTarget) => {
+            const d = this.distanceTo(t);
+            if (d < bestDist) {
+                bestDist = d;
+                best = t;
+            }
+        };
+        Units.villagers.forEach(v => {
+            if (!v.isDead) {
+                consider(v);
+            }
+        });
+        Animals.all.forEach(a => {
+            if (a !== this && !(a instanceof SmokeSpider) && !SmokeSpider.isTargetGone(a)) {
+                consider(a);
+            }
+        });
+        if (best) {
+            return best;
+        }
+        Buildings.all.forEach(b => {
+            if (!b.isMoving) {
+                consider(b);
+            }
+        });
+        return best;
+    }
+
+    private setPrey(t: SpiderTarget | null): void {
+        this._prey = t;
+        if (this._stage === 'attack') {
+            return; //удар доиграет, потом решим
+        }
+        this._stage = t ? 'chase' : 'wander';
+        if (!t) {
+            this._targetX = this._targetY = null;
+        }
+    }
+
+    // ---------- движение ----------
 
     /** Ноги — нижняя часть тела: по ним проверяем строения */
     private isBlocked(px: number, py: number, resourcesMined: ResourceMined[]): boolean {
-        if (Buildings.isPointBlocked(px, py + this.height * 0.3)) {
+        if (Buildings.isPointBlocked(px, py + this.height * 0.25)) {
             return true;
         }
         return resourcesMined.filter(r => !(r instanceof Bush)).some(r => {
@@ -176,52 +286,74 @@ export class SmokeSpider extends Animal {
         });
     }
 
-    /** Перебежка в случайную точку неподалёку, не дальше радиуса от точки появления */
-    private startWalk(resourcesMined: ResourceMined[]): boolean {
-        const home = this.getHome();
+    /** Новая точка блуждания: в случайную сторону */
+    private pickWanderTarget(resourcesMined: ResourceMined[]): void {
         for (let attempt = 0; attempt < 10; attempt++) {
             const angle = Math.random() * Math.PI * 2;
-            const dist = Helper.getRandom(90, 240);
-            let tx = this.centerX + Math.cos(angle) * dist;
-            let ty = this.centerY + Math.sin(angle) * dist * 0.7;
-            if (Math.hypot(tx - home.x, ty - home.y) > home.radius) {
-                tx = this.centerX + (home.x - this.centerX) * 0.5;
-                ty = this.centerY + (home.y - this.centerY) * 0.5;
-            }
+            const dist = Helper.getRandom(70, 220);
+            const tx = this.centerX + Math.cos(angle) * dist;
+            const ty = this.centerY + Math.sin(angle) * dist * 0.7;
             if (!this.isBlocked(tx, ty, resourcesMined)) {
                 this._targetX = tx;
                 this._targetY = ty;
-                this._stage = 'walking';
-                return true;
+                return;
             }
+        }
+        this._targetX = this._targetY = null;
+    }
+
+    /** Шаг к точке, препятствия обходит по сторонам. false — дошёл или упёрся */
+    private stepTo(tx: number, ty: number, speed: number, drawsDiffMs: number, resourcesMined: ResourceMined[], stopAt: number = 0): boolean {
+        const dx = tx - this.centerX;
+        const dy = ty - this.centerY;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= stopAt + 0.5) {
+            return false;
+        }
+        const len = Math.min(speed * drawsDiffMs / 1000, dist - stopAt);
+        const base = Math.atan2(dy, dx);
+        for (const turn of [0, 30, -30, 60, -60, 90, -90]) {
+            const a = base + turn * Math.PI / 180;
+            const nx = this.centerX + Math.cos(a) * len;
+            const ny = this.centerY + Math.sin(a) * len;
+            if (this.isBlocked(nx, ny, resourcesMined)) {
+                continue;
+            }
+            this.x = nx - this.width / 2;
+            this.y = ny - this.height / 2;
+            return true;
         }
         return false;
     }
 
-    /** true — ещё идёт */
-    private move(drawsDiffMs: number, resourcesMined: ResourceMined[]): boolean {
-        if (this._targetX === null || this._targetY === null) {
-            return false;
+    // ---------- атака ----------
+
+    private startAttack(t: SpiderTarget): void {
+        const p = SmokeSpider.targetPoint(t, this.centerX, this.centerY);
+        this.setFacing(p.x - this.centerX, p.y - this.centerY);
+        this._stage = 'attack';
+        this._attackMs = SmokeSpider.FRAMES * SmokeSpider.ATTACK_FRAME_MS;
+        this._isStrikeApplied = false;
+        const set = this.directional.attack!;
+        [set.left, set.frontLeft, set.front, set.backLeft, set.back].forEach(a => a.restart());
+    }
+
+    private strike(t: SpiderTarget): void {
+        if (SmokeSpider.isTargetGone(t) || this.distanceTo(t) > S.ATTACK_RANGE * 1.6) {
+            return; //цель отскочила — промах
         }
-        const step = this.speed * drawsDiffMs / 1000;
-        const dx = this._targetX - this.centerX;
-        const dy = this._targetY - this.centerY;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= step) {
-            this.x = this._targetX - this.width / 2;
-            this.y = this._targetY - this.height / 2;
-            this._targetX = this._targetY = null;
-            return false;
+        if (t instanceof Villager) {
+            t.onPredatorBite(S.CREATURE_DAMAGE, this);
         }
-        const nx = this.centerX + dx / dist * step;
-        const ny = this.centerY + dy / dist * step;
-        if (this.isBlocked(nx, ny, resourcesMined)) {
-            this._targetX = this._targetY = null;
-            return false;
+        else if (t instanceof Building) {
+            t.health = Math.max(0, t.health - S.BUILDING_DAMAGE);
+            if (t.health <= 0) {
+                Buildings.destroy(t);
+            }
         }
-        this.x = nx - this.width / 2;
-        this.y = ny - this.height / 2;
-        return true;
+        else {
+            t.onBitten(S.CREATURE_DAMAGE, t.centerX, t.y + t.height * 0.3, this);
+        }
     }
 
     logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[], resourcesMined: ResourceMined[]): void {
@@ -236,23 +368,72 @@ export class SmokeSpider extends Animal {
             }
             return;
         }
-        super.logicBase(drawsDiffMs);
-        if (this.huntLogic(drawsDiffMs)) {
-            this._stage = 'walking'; //убегает после попадания — рисуем перебежку
+        if (this.isNightSpawn && (DayNight.phase === 'dawn' || DayNight.phase === 'day')) {
+            this.fallDown(); //рассвет — рассеивается (не убит: в журнал не пишется)
             return;
         }
+        super.logicBase(drawsDiffMs);
+        this.regenLogic(drawsDiffMs);
+
+        if (this._prey && SmokeSpider.isTargetGone(this._prey)) {
+            this.setPrey(null);
+        }
+        // живые важнее строений: пока ломает строение (или бродит), оглядывается
+        this._retargetMs -= drawsDiffMs;
+        if (this._retargetMs <= 0 && (!this._prey || this._prey instanceof Building)) {
+            this._retargetMs = SmokeSpider.RETARGET_MS;
+            const found = this.findPrey();
+            if (found && found !== this._prey && (!this._prey || !(found instanceof Building))) {
+                this.setPrey(found);
+            }
+        }
+
         switch (this._stage) {
-            case 'idle':
-                this._stageMs -= drawsDiffMs;
-                if (this._stageMs <= 0 && !this.startWalk(resourcesMined)) {
-                    this.toIdle(400, 1200);
+            case 'attack': {
+                this._attackMs -= drawsDiffMs;
+                const total = SmokeSpider.FRAMES * SmokeSpider.ATTACK_FRAME_MS;
+                if (!this._isStrikeApplied && this._attackMs <= total * (1 - SmokeSpider.STRIKE_AT)) {
+                    this._isStrikeApplied = true;
+                    if (this._prey) {
+                        this.strike(this._prey);
+                    }
+                }
+                if (this._attackMs <= -S.ATTACK_PAUSE_MS) {
+                    this.setPrey(this._prey && !SmokeSpider.isTargetGone(this._prey) ? this._prey : null);
+                    this._stage = this._prey ? 'chase' : 'wander';
                 }
                 break;
-            case 'walking':
-                if (!this.move(drawsDiffMs, resourcesMined)) {
-                    this.toIdle(500, 2200);
+            }
+            case 'chase': {
+                const prey = this._prey;
+                if (!prey) {
+                    this._stage = 'wander';
+                    break;
                 }
+                const dist = this.distanceTo(prey);
+                if (dist > S.VISION_RADIUS * 1.5) {
+                    this.setPrey(null); //убежала далеко — бросаем
+                    break;
+                }
+                if (dist <= S.ATTACK_RANGE) {
+                    this.startAttack(prey);
+                    break;
+                }
+                this.speed = S.CHASE_SPEED;
+                const p = SmokeSpider.targetPoint(prey, this.centerX, this.centerY);
+                this.stepTo(p.x, p.y, S.CHASE_SPEED, drawsDiffMs, resourcesMined, S.ATTACK_RANGE * 0.8);
                 break;
+            }
+            default: {
+                this.speed = S.WANDER_SPEED;
+                if (this._targetX === null || this._targetY === null) {
+                    this.pickWanderTarget(resourcesMined);
+                }
+                if (this._targetX !== null && this._targetY !== null
+                    && !this.stepTo(this._targetX, this._targetY, S.WANDER_SPEED, drawsDiffMs, resourcesMined)) {
+                    this.pickWanderTarget(resourcesMined); //дошёл или упёрся — сразу дальше, без остановки
+                }
+            }
         }
     }
 
@@ -349,8 +530,9 @@ export class SmokeSpider extends Animal {
             this.drawHealth();
         }
         else if (!this.drawManual(drawsDiffMs)) {
-            const isMoving = this._stage === 'walking' && !this.manual;
-            this.drawMoving(drawsDiffMs, isMoving ? (this.isFleeing ? 'running' : 'walking') : 'idle');
+            const kind = this._stage === 'attack' ? (this._attackMs > 0 ? 'attack' : 'idle')
+                : this._stage === 'chase' ? 'running' : 'walking';
+            this.drawMoving(drawsDiffMs, kind);
             this.drawStuckArrows();
             this.drawHealth();
         }

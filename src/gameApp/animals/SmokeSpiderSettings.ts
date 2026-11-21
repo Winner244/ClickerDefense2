@@ -1,0 +1,37 @@
+/**
+ * Настройки монстра «Дымный паук» (SmokeSpider) и его появления ночью (SmokeSpiders).
+ */
+export class SmokeSpiderSettings {
+    // ---------- появление ----------
+    /** Как часто появляется новый паук ночью, мс (по одному, пока не набрано нужное количество) */
+    static readonly SPAWN_INTERVAL_MS: number = 6000;
+    /**
+     * Частота распределения: сколько пауков на 100 px² видимой области мира.
+     * 1 — один на 100 px², 0.1 — один на 1000 px², 0.0002 — один на 500 000 px² (≈ 700×700 px).
+     * Нужное количество = SPAWN_DENSITY × площадь экрана в мире / 100 (не больше MAX_COUNT).
+     * TODO: множитель от расстояния до начальной точки — чем дальше, тем чаще и плотнее.
+     */
+    static readonly SPAWN_DENSITY: number = 0.0002;
+    /** Предел одновременно живущих ночных пауков */
+    static readonly MAX_COUNT: number = 30;
+    /** Пауки появляются за краем экрана на таком расстоянии, px мира */
+    static readonly SPAWN_MARGIN_PX: number = 120;
+
+    // ---------- поведение ----------
+    /** Скорость блуждания, px/с (ходит без остановки) */
+    static readonly WANDER_SPEED: number = 140;
+    /** Скорость, когда бежит к цели, px/с */
+    static readonly CHASE_SPEED: number = 210;
+    /** Видит живых существ и строения в этом радиусе, px */
+    static readonly VISION_RADIUS: number = 380;
+    /** Достаёт до цели, если центр паука ближе, px */
+    static readonly ATTACK_RANGE: number = 60;
+    /** Урон по жителю или животному за удар */
+    static readonly CREATURE_DAMAGE: number = 2;
+    /** Урон по строению за удар (прочность строения — Building.HEALTH_MAX) */
+    static readonly BUILDING_DAMAGE: number = 2;
+    /** Пауза между ударами, мс (после анимации удара) */
+    static readonly ATTACK_PAUSE_MS: number = 250;
+    /** Ударов топором/стрелой до гибели — здоровье */
+    static readonly HEALTH: number = 6;
+}
