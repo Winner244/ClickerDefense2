@@ -11,6 +11,7 @@ import { Labels } from '../labels/Labels';
 import { Arrows } from '../units/Arrows';
 import { Villager } from '../units/Villager';
 import { Wolf } from './Wolf';
+import { AnimalsNight } from './AnimalsNight';
 
 import takeSound from '../../assets/sounds/take.mp3';
 import swordAttackSound from '../../assets/sounds/sword_attack.mp3';
@@ -25,6 +26,7 @@ export class Animals{
 
 	static init(){
 		Animals.all = [];
+		AnimalsNight.reset();
 		AudioSystem.load(takeSound);
 		AudioSystem.load(swordAttackSound);
 		Arrows.findAnimalAt = Animals.getAt; //стрелы попадают в животных по непрозрачным пикселям
@@ -125,6 +127,7 @@ export class Animals{
 	}
 
 	static logic(drawsDiffMs: number, resourcesCollected: ResourceCollected[], resourcesMined: ResourceMined[]): void{
+		AnimalsNight.logic(drawsDiffMs, Animals.all, resourcesMined); //ночью звери прячутся у деревьев/кустов или за краем экрана
 		if(Animals.all.length){
 			for(let i = 0; i < Animals.all.length; i++){
 				let animal = Animals.all[i];

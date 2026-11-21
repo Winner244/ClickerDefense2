@@ -5,6 +5,7 @@ import { Mouse } from '../gamer/Mouse';
 import { Buildings } from '../buildings/Buildings';
 import { Units } from '../units/Units';
 import { Sandbox } from './Sandbox';
+import { DayNight, DayPhase } from './DayNight';
 
 type RGB = [number, number, number];
 
@@ -96,6 +97,11 @@ export class Lighting {
             });
         }
         Lighting.patchContext();
+        // фаза нужна уже при загрузке сохранения (спрятанные на ночь звери)
+        if (!Lighting._isCycleLoaded) {
+            Lighting.loadCycle();
+        }
+        DayNight.phase = Lighting.cyclePhase(Lighting._cycleMs);
     }
 
     /** Ночное освещение сейчас включено (нужен WebGL-проход) */
@@ -131,6 +137,18 @@ export class Lighting {
         return Math.max(0, k * k * (3 - 2 * k)); //плавно
     }
 
+    /** Фаза по позиции в цикле */
+    private static cyclePhase(ms: number): DayPhase {
+        const t = ms - Lighting.DAY_MS;
+        if (t <= 0) {
+            return 'day';
+        }
+        if (t < Lighting.TWILIGHT_MS) {
+            return 'dusk';
+        }
+        return t > Lighting.NIGHT_MS - Lighting.TWILIGHT_MS ? 'dawn' : 'night';
+    }
+
     private static loadCycle(): void {
         Lighting._isCycleLoaded = true;
         const saved = Number(localStorage.getItem(Lighting.CYCLE_KEY));
@@ -156,6 +174,7 @@ export class Lighting {
         Lighting.isCycle = isCycle && !isForceDay;
         if (isForceDay) {
             Lighting.nightness = 0;
+            DayNight.phase = 'day';
             return;
         }
         if (Lighting.isCycle) {
@@ -165,6 +184,7 @@ export class Lighting {
             Lighting._cycleMs = (Lighting._cycleMs + drawsDiffMs) % (Lighting.DAY_MS + Lighting.NIGHT_MS);
             Lighting.nightness = Lighting.cycleNightness(Lighting._cycleMs);
             Lighting._target = Lighting.nightness > 0.5 ? 1 : 0;
+            DayNight.phase = Lighting.cyclePhase(Lighting._cycleMs);
             Lighting._sinceSaveMs += drawsDiffMs;
             if (Lighting._sinceSaveMs >= Lighting.SAVE_EVERY_MS) {
                 Lighting.saveCycle();
@@ -178,6 +198,9 @@ export class Lighting {
         else if (Lighting.nightness > Lighting._target) {
             Lighting.nightness = Math.max(Lighting._target, Lighting.nightness - step);
         }
+        DayNight.phase = Lighting._target > 0.5
+            ? (Lighting.nightness < 1 ? 'dusk' : 'night')
+            : (Lighting.nightness > 0 ? 'dawn' : 'day');
     }
 
     // ---------- буфер нормалей ----------

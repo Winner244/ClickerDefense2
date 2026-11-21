@@ -3,6 +3,7 @@ import { Building } from '../buildings/Building';
 import { ResourceMined } from '../resources/mined/ResourceMined';
 import { Villager } from '../units/Villager';
 import { AttackedObject } from '../../models/objects/AttackedObject';
+import { DayNight } from './DayNight';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -35,8 +36,8 @@ export class Occlusion {
 
 	/** Нарисовать объект с учётом его текущей прозрачности */
 	static drawWithAlpha(obj: object, draw: () => void): void {
-		const alpha = Occlusion._alpha.get(obj);
-		if (alpha === undefined || alpha >= 1) {
+		const alpha = (Occlusion._alpha.get(obj) ?? 1) * (DayNight.fadeAlpha.get(obj) ?? 1); //просвечивание × плавное исчезновение
+		if (alpha >= 1) {
 			draw();
 			return;
 		}

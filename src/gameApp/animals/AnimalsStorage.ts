@@ -6,6 +6,8 @@ import { Wolf } from './Wolf';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { ObjectScale } from '../../models/objects/ObjectScale';
 import { TabSync } from '../gameSystems/TabSync';
+import { DayNight } from '../gameSystems/DayNight';
+import { AnimalsNight } from './AnimalsNight';
 
 type SavedAnimalType = 'deer' | 'hare' | 'wolf';
 
@@ -26,6 +28,7 @@ export interface SavedAnimal {
     respawnQueued?: boolean; //туша, для которой таймер респавна уже идёт
     tameProgress?: number; //волк: сколько раз накормлен мясом
     isTamed?: boolean; //волк: домашний
+    nightHidden?: boolean; //спрятался на ночь
 }
 
 /** Погибший зверь, ждущий появления заново в своей точке */
@@ -87,7 +90,10 @@ export class AnimalsStorage {
             saved.forEach(item => {
                 try {
                     const animal = AnimalsStorage.spawn(item);
-                    if (animal) {
+                    if (animal && item.nightHidden && DayNight.isNight) {
+                        AnimalsNight.addHidden(animal); //ещё ночь — остаётся спрятанным
+                    }
+                    else if (animal) {
                         Animals.add(animal);
                     }
                 }
@@ -110,7 +116,7 @@ export class AnimalsStorage {
         const usedRespawns = new Set<PendingRespawn>();
         AnimalsStorage.roster.forEach(r => {
             const same = (t: SavedAnimalType, x: number, y: number) => t === r.type && Math.abs(x - r.spawnX) <= 1 && Math.abs(y - r.spawnY) <= 1;
-            const animal = Animals.all.find(a => !used.has(a) && !a.isRespawnQueued && same(AnimalsStorage.typeOf(a) as SavedAnimalType, a.spawnX, a.spawnY));
+            const animal = [...Animals.all, ...AnimalsNight.hiddenAnimals].find(a => !used.has(a) && !a.isRespawnQueued && same(AnimalsStorage.typeOf(a) as SavedAnimalType, a.spawnX, a.spawnY));
             if (animal) {
                 used.add(animal);
                 return;
@@ -157,9 +163,10 @@ export class AnimalsStorage {
             return;
         }
         const saved: SavedAnimal[] = [];
-        Animals.all.forEach(a => {
+        [...Animals.all, ...AnimalsNight.hiddenAnimals].forEach(a => {
             const type = AnimalsStorage.typeOf(a);
-            if (!type || a.isRemoved || a.isDead) {
+            const isNightHidden = AnimalsNight.isHidden(a);
+            if (!type || (a.isRemoved && !isNightHidden) || a.isDead) {
                 return;
             }
             saved.push({
@@ -176,6 +183,7 @@ export class AnimalsStorage {
                 butcherClicks: a.butcherClicks,
                 carcassMs: Math.round(a.carcassMs),
                 respawnQueued: a.isRespawnQueued,
+                ...(isNightHidden ? { nightHidden: true } : {}),
                 ...(a instanceof Wolf && (a.tameProgress > 0 || a.isTamed) ? { tameProgress: a.tameProgress, isTamed: a.isTamed } : {}),
             });
         });
@@ -207,7 +215,12 @@ export class AnimalsStorage {
                 if (animal) {
                     animal.scale = ObjectScale.clamp(Number.isFinite(r.scale) ? r.scale : 1);
                     animal.isLeft = Math.random() < 0.5;
-                    Animals.add(animal);
+                    if (DayNight.isNight) {
+                        AnimalsNight.addHidden(animal); //ночью появится только утром
+                    }
+                    else {
+                        Animals.add(animal);
+                    }
                 }
             }
             catch (error) {
