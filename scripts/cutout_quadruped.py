@@ -229,7 +229,7 @@ def leg_frame_axis(upper, lower, leg, a, lift, rig):
     Вынос вперёд — копыто смещается по axis; сгиб колена — голень уходит назад (против axis) и вверх.
     """
     ax, ay = rig["axis"]
-    swing = math.sin(math.radians(rig.get("swing", 18))) * math.sin(a)
+    swing = math.sin(math.radians(leg.get("swing", rig.get("swing", 18)))) * math.sin(a)
     bend = math.sin(math.radians(leg.get("knee_bend", rig.get("knee_bend", 35)))) * lift * leg.get("knee_dir", 1)
     ky = leg["knee"][1]
     # голень: назад вдоль оси + укорочение (подъём копыта)
