@@ -885,7 +885,7 @@ export class Villager {
     private getDropTarget(): { x: number; y: number; distance: number; reached: boolean } | null {
         let best: { x: number; y: number; distance: number; reached: boolean } | null = null;
         Buildings.all.forEach(b => {
-            if (b.isMoving) {
+            if (b.isMoving || b.type.acceptsResources === false) {
                 return;
             }
             const f = b.footprint;
