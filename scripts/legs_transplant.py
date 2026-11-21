@@ -8,7 +8,7 @@
 
   python scripts/legs_transplant.py scripts/rigs/villager_front.json --name vt_front \
       --a src/assets/img/temp/vw_front_a_1_cut.png --b src/assets/img/temp/vwm_front_1_cut.png --mirror-b
-  -> temp/vt_front_s.png, _a.png, _b.png (общий холст, как cutout_biped3.py)
+  -> temp/vt_front_s.png, _a.png, _b.png (общий холст, как cutout_biped3.py); с --ha/--hb ещё _ha.png, _hb.png (полшага)
 """
 import argparse
 import copy
@@ -141,6 +141,10 @@ def main():
     p.add_argument("--name", required=True)
     p.add_argument("--a", type=Path, required=True, help="кадр Qwen для шага a (вырезанный фон)")
     p.add_argument("--b", type=Path, required=True)
+    p.add_argument("--ha", type=Path, help="кадр Qwen полшага перед шагом a (необязательно) -> _ha.png")
+    p.add_argument("--hb", type=Path, help="кадр Qwen полшага перед шагом b -> _hb.png")
+    p.add_argument("--mirror-ha", action="store_true")
+    p.add_argument("--mirror-hb", action="store_true")
     p.add_argument("--mirror-a", action="store_true", help="кадр сгенерирован от отражённого исходника — отразить обратно")
     p.add_argument("--mirror-b", action="store_true")
     p.add_argument("--cut", type=int, help="линия, ниже которой ноги берутся из Qwen (px исходника)")
@@ -179,8 +183,17 @@ def main():
     # «стоит» — исходные ноги как есть
     stand = cq.render(body, parts, dict(still, legs={**still["legs"], **{k: dict(v, swing=0, knee_bend=0, knee_shorten=0) for k, v in legs_rig.items()}}), 0.0)
 
+    half_rig = copy.deepcopy(arms_rig)  # полшага: руки и опускание корпуса на половину
+    for l in half_rig["legs"].values():
+        l["swing"] = l.get("swing", half_rig.get("swing", 18)) * 0.5
+    if half_rig.get("motion"):
+        half_rig["motion"]["bob"] = half_rig["motion"].get("bob", 0) * 0.5
+
     frames = [stand]
-    for path, mirror, t in ((a.a, a.mirror_a, 0.75 + a.lag), (a.b, a.mirror_b, 0.25 + a.lag)):
+    jobs = [(a.a, a.mirror_a, 0.75 + a.lag, arms_rig), (a.b, a.mirror_b, 0.25 + a.lag, arms_rig)]
+    if a.ha and a.hb:
+        jobs += [(a.ha, a.mirror_ha, 0.75 + a.lag, half_rig), (a.hb, a.mirror_hb, 0.25 + a.lag, half_rig)]
+    for path, mirror, t, upper_rig in jobs:
         q = Image.open(path).convert("RGBA")
         if mirror:
             q = ImageOps.mirror(q)
@@ -196,7 +209,7 @@ def main():
             legs = legs.transform(legs.size, Image.AFFINE, (1, 0, 0, 0, 1 / k, cut_y - cut_y / k), resample=Image.BICUBIC)
         print("   legs stretch %.3f" % k)
         tt = t if not a.swap_arms else t + 0.5
-        upper = cq.render(body, {k: v for k, v in parts.items() if not k.startswith("leg")}, arms_rig, tt)
+        upper = cq.render(body, {k: v for k, v in parts.items() if not k.startswith("leg")}, upper_rig, tt)
         f = Image.new("RGBA", src.size, (0, 0, 0, 0))
         f.alpha_composite(legs)
         f.alpha_composite(upper)
@@ -206,7 +219,7 @@ def main():
     for f in frames:
         b = f.getbbox()
         box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
-    for f, k in zip(frames, "sab"):
+    for f, k in zip(frames, ["s", "a", "b", "ha", "hb"]):
         f.crop(box).save(cq.DEFAULT_OUT / f"{a.name}_{k}.png")
     print("->", cq.DEFAULT_OUT / f"{a.name}_[sab].png")
 

@@ -2016,10 +2016,23 @@ export class Villager {
     private static readonly WALK_FRAME_MS: number = 150;
     private static readonly WALK_FRAME_MS_SIDE: number = 230; //шаг вбок шире — кадры медленнее, чтобы ноги не мельтешили
 
-    /** Длительность кадра ходьбы под текущий ракурс */
-    private get walkFrameMs(): number {
+    /** Вид «к нам»: лист из 5 кадров [стоит, шаг левой, шаг правой, полшага левой, полшага правой] — с промежуточными кадрами шаг плавнее */
+    private static readonly FRONT_SHEET_FRAMES: number = 5;
+    private static readonly FRONT_WALK_CYCLE: number[] = [3, 1, 3, 0, 4, 2, 4, 0];
+
+    /** Сколько кадров в листе ракурса */
+    private static sheetFrames(img: HTMLImageElement): number {
+        return img === images.front ? Villager.FRONT_SHEET_FRAMES : Villager.SHEET_FRAMES;
+    }
+
+    private walkCycle(img: HTMLImageElement): number[] {
+        return img === images.front ? Villager.FRONT_WALK_CYCLE : Villager.WALK_CYCLE;
+    }
+
+    /** Длительность одного шага (полцикла: от «стоит» через шаг обратно к «стоит») под текущий ракурс */
+    private get walkStepMs(): number {
         const sector = this.faceSector;
-        return sector === 0 || sector === 4 ? Villager.WALK_FRAME_MS_SIDE : Villager.WALK_FRAME_MS;
+        return (sector === 0 || sector === 4 ? Villager.WALK_FRAME_MS_SIDE : Villager.WALK_FRAME_MS) * 2;
     }
 
     private static readonly GLOW_PAD: number = 16; //запас по краям под свечение (px исходной картинки)
@@ -2031,7 +2044,7 @@ export class Villager {
         if (!canvas) {
             // каждый кадр листа — в своей ячейке с запасом pad со всех сторон
             const pad = Villager.GLOW_PAD;
-            const frames = Villager.SHEET_FRAMES;
+            const frames = Villager.sheetFrames(img);
             const fw = img.width / frames;
             canvas = document.createElement('canvas');
             canvas.width = (fw + pad * 2) * frames;
@@ -2092,11 +2105,13 @@ export class Villager {
         // лист рисуется в своём размере (1 px картинки = 1 px мира при HEIGHT): ракурсы собраны одним масштабом,
         // вид «к нам» ниже остальных — растягивать его до общей высоты нельзя
         const h = img.height * this.height / Villager.HEIGHT;
-        const fw = img.width / Villager.SHEET_FRAMES;
+        const fw = img.width / Villager.sheetFrames(img);
         const w = h * fw / img.height; //у ракурсов разная ширина
-        const frameMs = this.walkFrameMs;
+        const stepMs = this.walkStepMs;
+        const cycle = this.walkCycle(img);
+        const frameMs = stepMs * 2 / cycle.length; //цикл = 2 шага, темп шага одинаковый при любом числе кадров
         const frame = this._isMoving
-            ? Villager.WALK_CYCLE[Math.floor(this._walkMs / frameMs) % Villager.WALK_CYCLE.length]
+            ? cycle[Math.floor(this._walkMs / frameMs) % cycle.length]
             : 0;
         const task = this._task;
         const isButchering = task.kind === 'hunt' && task.phase === 'butcher';
@@ -2109,7 +2124,7 @@ export class Villager {
         let scaleY = 1;
         let tilt = 0;
         if (this._isMoving) {
-            bob = -Math.abs(Math.sin((this._walkMs - frameMs / 2) / (frameMs * 2) * Math.PI)) * h * 0.015;
+            bob = -Math.abs(Math.sin((this._walkMs - stepMs / 4) / stepMs * Math.PI)) * h * 0.015;
         }
         if (isButchering) {
             scaleY = 0.72 + Math.abs(Math.sin(this._actionMs / 300 * Math.PI)) * 0.04;
