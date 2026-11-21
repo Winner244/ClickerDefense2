@@ -186,7 +186,7 @@ export class Game {
 		Mouse.isLeftUp = false;
 		
 		Labels.logic(drawsDiffMs);
-		Lighting.logic(drawsDiffMs);
+		Lighting.logic(drawsDiffMs, !Sandbox.isActive, MapEditor.isActive); //в игре день и ночь сменяются сами
 
 		AnimationsSystem.logic();
 

@@ -29,13 +29,27 @@ export type LightSource = {
  * Результат выводится в отдельный WebGL-холст между фоном и основным холстом; основной холст после этого
  * очищается и на нём рисуются только интерфейсные элементы (курсор, рамка, подписи) — они не затемняются.
  * Альфа мира для выбора объекта мышью сохраняется в отдельный холст (Draw.getPickAlpha).
- * Клавиши: N — день/ночь, L — фонарь у курсора.
+ * Смена дня и ночи по циклу: DAY_MS день, затем NIGHT_MS ночь (вместе с сумерками и рассветом), положение в цикле сохраняется.
+ * В редакторе карты всегда день, в песочнице — день/ночь вручную.
+ * Клавиши: N — перейти к следующей фазе (день/ночь), L — фонарь у курсора.
  */
 export class Lighting {
     /** 0 — день, 1 — глубокая ночь */
     static nightness: number = 0;
     private static _target: number = 0;
-    private static readonly TRANSITION_MS: number = 2500;
+    private static readonly TRANSITION_MS: number = 2500; //ручное переключение (песочница)
+
+    static readonly DAY_MS: number = 10 * 60 * 1000;
+    static readonly NIGHT_MS: number = 2 * 60 * 1000;
+    private static readonly TWILIGHT_MS: number = 20 * 1000; //сумерки и рассвет (входят в ночь)
+    private static readonly CYCLE_KEY: string = 'dayNight_cycleMs';
+    private static readonly SAVE_EVERY_MS: number = 5000;
+    /** Позиция в цикле: 0..DAY_MS — день, дальше — ночь */
+    private static _cycleMs: number = 0;
+    private static _sinceSaveMs: number = 0;
+    private static _isCycleLoaded: boolean = false;
+    /** Цикл дня и ночи идёт (в игре); иначе — ручной режим */
+    static isCycle: boolean = true;
     static isCursorLight: boolean = true;
 
     private static readonly NIGHT_AMBIENT: RGB = [0.09, 0.12, 0.24];
@@ -73,7 +87,7 @@ export class Lighting {
                     return;
                 }
                 if (e.code === 'KeyN') {
-                    Lighting._target = Lighting._target > 0.5 ? 0 : 1;
+                    Lighting.skipPhase();
                 }
                 if (e.code === 'KeyL') {
                     Lighting.isCursorLight = !Lighting.isCursorLight;
@@ -95,8 +109,67 @@ export class Lighting {
         }
     }
 
-    static logic(drawsDiffMs: number): void {
+    /** Перейти к началу следующей фазы (ночи или дня) */
+    static skipPhase(): void {
+        if (!Lighting.isCycle) {
+            Lighting._target = Lighting._target > 0.5 ? 0 : 1;
+            return;
+        }
+        Lighting._cycleMs = Lighting._cycleMs < Lighting.DAY_MS ? Lighting.DAY_MS : 0;
+        Lighting.saveCycle();
+    }
+
+    /** Ночь по позиции в цикле: сумерки 0→1, ночь, рассвет 1→0 */
+    private static cycleNightness(ms: number): number {
+        const t = ms - Lighting.DAY_MS;
+        if (t <= 0) {
+            return 0;
+        }
+        const tw = Lighting.TWILIGHT_MS;
+        const k = Math.min(1, t / tw, (Lighting.NIGHT_MS - t) / tw);
+        return Math.max(0, k * k * (3 - 2 * k)); //плавно
+    }
+
+    private static loadCycle(): void {
+        Lighting._isCycleLoaded = true;
+        const saved = Number(localStorage.getItem(Lighting.CYCLE_KEY));
+        Lighting._cycleMs = Number.isFinite(saved) && saved > 0 ? saved % (Lighting.DAY_MS + Lighting.NIGHT_MS) : 0;
+    }
+
+    private static saveCycle(): void {
+        Lighting._sinceSaveMs = 0;
+        try {
+            localStorage.setItem(Lighting.CYCLE_KEY, String(Math.round(Lighting._cycleMs)));
+        }
+        catch (error) {
+            console.error('Lighting.saveCycle error', error);
+        }
+    }
+
+    /**
+     * @param isCycle — идёт ли цикл дня и ночи (в игре); иначе ручной режим (песочница)
+     * @param isForceDay — всегда день (редактор карты)
+     */
+    static logic(drawsDiffMs: number, isCycle: boolean = true, isForceDay: boolean = false): void {
         Lighting._time += drawsDiffMs;
+        Lighting.isCycle = isCycle && !isForceDay;
+        if (isForceDay) {
+            Lighting.nightness = 0;
+            return;
+        }
+        if (Lighting.isCycle) {
+            if (!Lighting._isCycleLoaded) {
+                Lighting.loadCycle();
+            }
+            Lighting._cycleMs = (Lighting._cycleMs + drawsDiffMs) % (Lighting.DAY_MS + Lighting.NIGHT_MS);
+            Lighting.nightness = Lighting.cycleNightness(Lighting._cycleMs);
+            Lighting._target = Lighting.nightness > 0.5 ? 1 : 0;
+            Lighting._sinceSaveMs += drawsDiffMs;
+            if (Lighting._sinceSaveMs >= Lighting.SAVE_EVERY_MS) {
+                Lighting.saveCycle();
+            }
+            return;
+        }
         const step = drawsDiffMs / Lighting.TRANSITION_MS;
         if (Lighting.nightness < Lighting._target) {
             Lighting.nightness = Math.min(Lighting._target, Lighting.nightness + step);
@@ -437,4 +510,3 @@ void main() {
 }
 
 (window as any).__lighting = Lighting;
-(window as any).__camera = Camera; //отладка: положение камеры
