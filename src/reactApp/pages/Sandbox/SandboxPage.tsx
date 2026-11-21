@@ -202,6 +202,16 @@ export class SandboxPage extends React.Component<Props, State> {
     private renderSelected(): React.ReactNode {
         const lang = this.props.language.Sandbox;
         const info = this.state.info;
+        const building = Sandbox.selectedBuilding;
+        if (!info && building) {
+            const name = this.props.language.ActionsPanel.Buildings[building.type.key] ?? building.type.key;
+            return <div className='sandbox__section'>
+                <div className='sandbox__label'>{name}</div>
+                <div className='sandbox__row'>
+                    <button className='sandbox__button sandbox__button--danger' onClick={() => Sandbox.removeSelected()}>{lang.RemoveLabel}</button>
+                </div>
+            </div>;
+        }
         if (!info) {
             return null;
         }

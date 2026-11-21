@@ -14,7 +14,7 @@ import { Labels } from '../labels/Labels';
 import { Resources } from '../resources/Resources';
 import { MapStorage } from '../resources/MapStorage';
 import { Floor } from '../floor/Floor';
-import { BuildingType } from '../buildings/Building';
+import { Building, BuildingType } from '../buildings/Building';
 import { Lighting } from './Lighting';
 import { DayPhase } from './DayNight';
 import { Cursor } from '../gamer/Cursor';
@@ -52,6 +52,7 @@ export class Sandbox {
     static isActive: boolean = false;
     static palette: SandboxPalette | null = null;
     static selected: SandboxTarget | null = null;
+    static selectedBuilding: Building | null = null; //выделенное строение (не одновременно с существом)
     static tool: SandboxTool = 'control';
     static timeScale: number = 1;
     static isTimePaused: boolean = false;
@@ -95,6 +96,7 @@ export class Sandbox {
         Gamer.isFrozen = true;
         Sandbox.palette = null;
         Sandbox.selected = null;
+        Sandbox.selectedBuilding = null;
         Sandbox.tool = 'control';
         Sandbox.timeScale = 1;
         Sandbox.isTimePaused = false;
@@ -129,6 +131,7 @@ export class Sandbox {
             return;
         }
         Sandbox.select(null);
+        Sandbox.selectedBuilding = null;
         Buildings.cancelPlacing();
         Buildings.isSandbox = false;
         Sandbox.isActive = false;
@@ -168,6 +171,7 @@ export class Sandbox {
     static clearBuildings(): void {
         Buildings.cancelPlacing();
         Buildings.all = [];
+        Sandbox.selectedBuilding = null;
         Sandbox.notify();
     }
 
@@ -254,12 +258,25 @@ export class Sandbox {
             prev.manual.keyDX = prev.manual.keyDY = 0;
         }
         Sandbox.selected = target;
+        Sandbox.selectedBuilding = null;
         Units.select(target instanceof Villager ? target : null); //житель слушается приказов мышью, как в игре
         Sandbox.notify();
     }
 
-    /** Убрать выделенное существо с карты */
+    static selectBuilding(building: Building | null): void {
+        Sandbox.select(null);
+        Sandbox.selectedBuilding = building;
+        Sandbox.notify();
+    }
+
+    /** Убрать выделенное существо или строение с карты */
     static removeSelected(): void {
+        const b = Sandbox.selectedBuilding;
+        if (b) {
+            Buildings.all = Buildings.all.filter(x => x !== b);
+            Sandbox.selectBuilding(null);
+            return;
+        }
         const s = Sandbox.selected;
         if (!s) {
             return;
@@ -392,6 +409,9 @@ export class Sandbox {
                 else if (Sandbox.palette) {
                     Sandbox.setPalette(null);
                 }
+                else if (Sandbox.selectedBuilding) {
+                    Sandbox.selectBuilding(null);
+                }
                 else {
                     Sandbox.select(null);
                 }
@@ -431,8 +451,13 @@ export class Sandbox {
 
         if (Buildings.isPlacing) {
             const wasPlacing = Buildings.placing;
+            const countBefore = Buildings.all.length;
             Buildings.handleMouse(worldX, worldY, isLeftClick, isRightClick);
-            if (wasPlacing !== Buildings.placing) {
+            if (Buildings.all.length > countBefore) {
+                Buildings.cancelPlacing(); //поставили — режим размещения выключаем и выделяем построенное
+                Sandbox.selectBuilding(Buildings.all[Buildings.all.length - 1]);
+            }
+            else if (wasPlacing !== Buildings.placing) {
                 Sandbox.notify();
             }
             return;
@@ -444,6 +469,7 @@ export class Sandbox {
             }
             else {
                 Sandbox.select(null);
+                Sandbox.selectBuilding(null);
             }
             return;
         }
@@ -475,6 +501,17 @@ export class Sandbox {
                 Sandbox.select(creature === Sandbox.selected ? null : creature);
             }
             return;
+        }
+
+        if (!s) {
+            const building = Buildings.getBuildingAt(worldX, worldY);
+            if (building) {
+                Cursor.setPointer();
+                if (isLeftClick) {
+                    Sandbox.selectBuilding(building === Sandbox.selectedBuilding ? null : building);
+                }
+                return;
+            }
         }
 
         if (s instanceof Villager) {
@@ -512,6 +549,7 @@ export class Sandbox {
         if (creature instanceof Animal) {
             Animals.add(creature);
         }
+        Sandbox.palette = null; //поставили — режим размещения выключен
         Sandbox.select(creature);
     }
 
@@ -552,10 +590,21 @@ export class Sandbox {
     /** Под существами: кольцо выделения и точка, куда идёт */
     static drawGround(): void {
         const s = Sandbox.selected;
+        const ctx = Draw.ctx;
+        const b = Sandbox.selectedBuilding;
+        if (b && !Buildings.isPlacing) {
+            const f = b.footprint;
+            ctx.save();
+            ctx.fillStyle = 'rgba(120, 220, 255, 0.18)';
+            ctx.fillRect(f.left, f.top, f.right - f.left, f.bottom - f.top);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(120, 220, 255, 0.95)';
+            ctx.strokeRect(f.left, f.top, f.right - f.left, f.bottom - f.top);
+            ctx.restore();
+        }
         if (!s) {
             return;
         }
-        const ctx = Draw.ctx;
         const cx = s instanceof Villager ? s.footX : s.centerX;
         const cy = s instanceof Villager ? s.footY : s.y + s.height * 0.88;
         const rx = s.width * (s instanceof Villager ? 0.4 : 0.42);
