@@ -99,6 +99,8 @@ export class Villager {
     static readonly GATHER_PICKS: number = 5; //движений сбора до полной охапки
     static readonly GATHER_AMOUNT: number = 5; //сколько еды приносит со сбора
     static readonly WOOD_AMOUNT: number = 1; //сколько дерева в бревне
+    private static readonly CARRY_HEIGHT: number = 0.45; //высота ноши в руках (доля роста от ног)
+    private static readonly CARRY_BACK_HEIGHT: number = 0.8; //высота ноши при ходьбе вверх/вверх наискось — почти у головы
     static readonly SHOOT_RANGE: number = 380; //дистанция выстрела из лука
     static readonly BUTCHER_MS: number = 3000; //сколько возится с тушей
     static readonly DROP_REACH: number = 20; //с какого расстояния до видимой части строения можно сдать груз
@@ -2384,7 +2386,8 @@ export class Villager {
         }
         const ctx = Draw.ctx;
         const cx = this.footX;
-        const cy = this.footY - this.height * 0.45 + bob;
+        // при ходьбе вверх и вверх наискось ноша за спиной: поднимаем её к голове, иначе тело её закрывает
+        const cy = this.footY - this.height * (this.isBackView ? Villager.CARRY_BACK_HEIGHT : Villager.CARRY_HEIGHT) + bob;
         const size = this.carrySize(carry);
         const ih = size / carry.icon.width * carry.icon.height;
         for (let i = 0; i < carry.count; i++) {
