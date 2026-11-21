@@ -219,11 +219,11 @@ export class SandboxPage extends React.Component<Props, State> {
         const isVillager = info.kind === 'villager';
         const isAlive = !info.isDowned;
         return <div className='sandbox__section'>
-            {!isVillager && isAlive ? <>
-                <label className='sandbox__check'>
+            {isAlive ? <>
+                {!isVillager ? <label className='sandbox__check'>
                     <input type='checkbox' checked={!info.isManual} onChange={e => Sandbox.setManual(!e.target.checked)} />
                     {lang.AiLabel}
-                </label>
+                </label> : null}
                 <div className='sandbox__label'>{lang.PosesLabel}</div>
                 <div className='sandbox__row'>
                     {info.poses.map(pose => <button

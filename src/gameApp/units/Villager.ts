@@ -87,6 +87,7 @@ const images = {
 /** Житель: ходит, рубит деревья, собирает урожай, охотится и относит добычу к точке сброса */
 export class Villager {
     static readonly HEIGHT: number = 160; //высота жителя на карте (px мира)
+    static readonly SANDBOX_POSES: string[] = ['idle', 'walking']; //позы жителя в песочнице
     static readonly SPEED: number = 140; //скорость ходьбы (px/с)
 
     static readonly CHOP_HITS: number = 5; //ударов топором до выпадения бревна
@@ -781,6 +782,22 @@ export class Villager {
         this.footY += dirY / len * step;
         this._faceX = dirX;
         this._faceY = dirY;
+        this._isMoving = true;
+        this._walkMs += drawsDiffMs * (isRun ? 2 : 1);
+    }
+
+    /** Песочница: шагать на месте (поза «Ходьба»), направление — стрелками */
+    isWalkInPlace: boolean = false;
+
+    /** Шаг на месте для просмотра анимации ходьбы. Вызывать после logic(); любое задание (приказ) выключает режим */
+    walkInPlace(drawsDiffMs: number, isRun: boolean): void {
+        if (!this.isWalkInPlace || this.isDead) {
+            return;
+        }
+        if (this._task.kind !== 'idle') {
+            this.isWalkInPlace = false;
+            return;
+        }
         this._isMoving = true;
         this._walkMs += drawsDiffMs * (isRun ? 2 : 1);
     }
@@ -1766,6 +1783,13 @@ export class Villager {
     /** Цикл ходьбы: шаг левой, стоит, шаг правой, стоит */
     private static readonly WALK_CYCLE: number[] = [1, 0, 2, 0];
     private static readonly WALK_FRAME_MS: number = 150;
+    private static readonly WALK_FRAME_MS_SIDE: number = 230; //шаг вбок шире — кадры медленнее, чтобы ноги не мельтешили
+
+    /** Длительность кадра ходьбы под текущий ракурс */
+    private get walkFrameMs(): number {
+        const sector = this.faceSector;
+        return sector === 0 || sector === 4 ? Villager.WALK_FRAME_MS_SIDE : Villager.WALK_FRAME_MS;
+    }
 
     private static readonly GLOW_PAD: number = 16; //запас по краям под свечение (px исходной картинки)
     private static readonly _glowCache: Map<HTMLImageElement, HTMLCanvasElement> = new Map();
@@ -1837,8 +1861,9 @@ export class Villager {
         const h = this.height;
         const fw = img.width / Villager.SHEET_FRAMES;
         const w = h * fw / img.height; //у ракурсов разная ширина
+        const frameMs = this.walkFrameMs;
         const frame = this._isMoving
-            ? Villager.WALK_CYCLE[Math.floor(this._walkMs / Villager.WALK_FRAME_MS) % Villager.WALK_CYCLE.length]
+            ? Villager.WALK_CYCLE[Math.floor(this._walkMs / frameMs) % Villager.WALK_CYCLE.length]
             : 0;
         const task = this._task;
         const isButchering = task.kind === 'hunt' && task.phase === 'butcher';
@@ -1850,7 +1875,7 @@ export class Villager {
         let scaleY = 1;
         let tilt = 0;
         if (this._isMoving) {
-            bob = -Math.abs(Math.sin((this._walkMs - Villager.WALK_FRAME_MS / 2) / (Villager.WALK_FRAME_MS * 2) * Math.PI)) * h * 0.015;
+            bob = -Math.abs(Math.sin((this._walkMs - frameMs / 2) / (frameMs * 2) * Math.PI)) * h * 0.015;
         }
         if (isButchering) {
             scaleY = 0.72 + Math.abs(Math.sin(this._actionMs / 300 * Math.PI)) * 0.04;
