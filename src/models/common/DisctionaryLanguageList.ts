@@ -136,6 +136,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SectionPlaceLabel: string;
         SectionBuildingsLabel: string;
         ClearBuildingsLabel: string;
+        ResetSandboxLabel: string;
         SectionDayPhaseLabel: string;
         PhaseDayLabel: string;
         PhaseDuskLabel: string;

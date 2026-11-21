@@ -162,6 +162,12 @@ export class AnimalsStorage {
         if (!AnimalsStorage.isLoaded || !TabSync.isActive) { //спящая вкладка не затирает сохранение активной
             return;
         }
+        AnimalsStorage._saved.value = AnimalsStorage.serialize();
+        AnimalsStorage._savedRespawn.value = AnimalsStorage.respawns.map(r => ({ ...r, at: Math.round(r.at) }));
+    }
+
+    /** Состояние всех зверей (включая спрятанных на ночь) — для сохранения игры и песочницы */
+    static serialize(): SavedAnimal[] {
         const saved: SavedAnimal[] = [];
         [...Animals.all, ...AnimalsNight.hiddenAnimals].forEach(a => {
             const type = AnimalsStorage.typeOf(a);
@@ -187,8 +193,7 @@ export class AnimalsStorage {
                 ...(a instanceof Wolf && (a.tameProgress > 0 || a.isTamed) ? { tameProgress: a.tameProgress, isTamed: a.isTamed } : {}),
             });
         });
-        AnimalsStorage._saved.value = saved;
-        AnimalsStorage._savedRespawn.value = AnimalsStorage.respawns.map(r => ({ ...r, at: Math.round(r.at) }));
+        return saved;
     }
 
     /** Зверь погиб — через RESPAWN_MS появится такой же в своей точке */
@@ -258,7 +263,8 @@ export class AnimalsStorage {
         }
     }
 
-    private static spawn(item: SavedAnimal): Animal | null {
+    /** Создать зверя из сохранённого состояния (null — данные повреждены) */
+    static spawn(item: SavedAnimal): Animal | null {
         if (!item || ![item.spawnX, item.spawnY, item.x, item.y].every(Number.isFinite)) {
             return null;
         }

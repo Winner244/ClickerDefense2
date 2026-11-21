@@ -196,10 +196,11 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
     },
     Sandbox: {
         HeaderLabel: 'Sandbox',
-        SubtitleLabel: 'Test animations and scripts. Nothing is saved',
+        SubtitleLabel: 'Test animations and scripts. The sandbox state is saved separately from the game',
         SectionPlaceLabel: 'Place on the map',
         SectionBuildingsLabel: 'Buildings',
         ClearBuildingsLabel: 'Remove all buildings',
+        ResetSandboxLabel: 'Reset sandbox',
         SectionDayPhaseLabel: 'Time of day',
         PhaseDayLabel: 'Day',
         PhaseDuskLabel: 'Dusk',

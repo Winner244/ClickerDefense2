@@ -32,7 +32,7 @@ const DIRECTIONS: ([number, number, string] | null)[] = [
     [-1, 1, '↙'], [0, 1, '↓'], [1, 1, '↘'],
 ];
 
-/** Песочница: проверка анимаций и скриптов существ на общей сохранённой карте (ничего не сохраняется) */
+/** Песочница: проверка анимаций и скриптов существ на общей сохранённой карте (состояние хранится отдельно от игры) */
 export class SandboxPage extends React.Component<Props, State> {
     private unsubscribe?: () => void;
     private timer?: number;
@@ -278,6 +278,9 @@ export class SandboxPage extends React.Component<Props, State> {
                 {this.renderSelected()}
                 {this.renderMode()}
 
+                <div className='sandbox__section'>
+                    <button className='sandbox__button sandbox__button--danger' onClick={() => Sandbox.resetSaved()}>{lang.ResetSandboxLabel}</button>
+                </div>
             </div>
         </div>;
     }

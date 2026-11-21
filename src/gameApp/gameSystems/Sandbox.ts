@@ -16,6 +16,7 @@ import { MapStorage } from '../resources/MapStorage';
 import { Floor } from '../floor/Floor';
 import { Building, BuildingType } from '../buildings/Building';
 import { Lighting } from './Lighting';
+import { SandboxStorage } from './SandboxStorage';
 import { DayPhase } from './DayNight';
 import { Cursor } from '../gamer/Cursor';
 import { Gamer } from '../gamer/Gamer';
@@ -45,7 +46,8 @@ export type SandboxInfo = {
 
 /**
  * Песочница (страница /sandbox) для проверки анимаций и скриптов существ.
- * Карта — общая сохранённая; звери, жители и прочее здесь не сохраняются, ресурсы игрока не меняются.
+ * Карта — общая сохранённая; звери, жители, строения и время суток сохраняются отдельно от игры (SandboxStorage),
+ * ресурсы игрока не меняются.
  * Единичный статичный класс.
  */
 export class Sandbox {
@@ -117,8 +119,10 @@ export class Sandbox {
         Resources.clear();
         Floor.clear();
         MapStorage.loadSavedToResources();
+        SandboxStorage.load(); //своё сохранение песочницы (если есть) поверх карты
 
         Camera.ignoredKeys = new Set(['w', 'a', 's', 'd']);
+        window.addEventListener('beforeunload', SandboxStorage.save);
         document.addEventListener('keydown', Sandbox.onKeyDown);
         document.addEventListener('keyup', Sandbox.onKeyUp);
         window.addEventListener('blur', Sandbox.onBlur);
@@ -130,6 +134,8 @@ export class Sandbox {
         if (!Sandbox.isActive) {
             return;
         }
+        SandboxStorage.close(); //пока Sandbox.isActive и Lighting.currentMs — песочничные
+        window.removeEventListener('beforeunload', SandboxStorage.save);
         Sandbox.select(null);
         Sandbox.selectedBuilding = null;
         Buildings.cancelPlacing();
@@ -145,6 +151,17 @@ export class Sandbox {
         document.removeEventListener('keyup', Sandbox.onKeyUp);
         window.removeEventListener('blur', Sandbox.onBlur);
         Sandbox._keys.clear();
+    }
+
+    /** Сбросить песочницу: стереть её сохранение, заново загрузить карту со зверями с неё, строения убрать, время — день */
+    static resetSaved(): void {
+        Buildings.cancelPlacing();
+        Buildings.all = [];
+        Sandbox.selectedBuilding = null;
+        Lighting.startSandbox();
+        Sandbox.reloadMap();
+        SandboxStorage.clear();
+        SandboxStorage.save();
     }
 
     /** Заново загрузить сохранённую карту (со зверями с неё), жители убираются */
@@ -555,6 +572,7 @@ export class Sandbox {
 
     /** Каждый кадр после логики существ: управление с клавиатуры, сброс выделения пропавших */
     static logic(drawsDiffMs: number): void {
+        SandboxStorage.tick();
         const s = Sandbox.selected;
         if (s && (s instanceof Villager ? s.isDead : s.isRemoved)) {
             Sandbox.select(null);

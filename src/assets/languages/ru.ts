@@ -196,10 +196,11 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
     },
     Sandbox: {
         HeaderLabel: 'Песочница',
-        SubtitleLabel: 'Проверка анимаций и скриптов. Ничего не сохраняется',
+        SubtitleLabel: 'Проверка анимаций и скриптов. Состояние песочницы сохраняется отдельно от игры',
         SectionPlaceLabel: 'Поставить на карту',
         SectionBuildingsLabel: 'Строения',
         ClearBuildingsLabel: 'Убрать все строения',
+        ResetSandboxLabel: 'Сбросить песочницу',
         SectionDayPhaseLabel: 'Время суток',
         PhaseDayLabel: 'День',
         PhaseDuskLabel: 'Закат',
