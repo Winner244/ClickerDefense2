@@ -50,7 +50,8 @@ def outline(mask, width, color):
     return img
 
 
-def sun():
+def sun_v2():
+    """Вариант 2: круг + острые лучи."""
     ray_mask = Image.new("L", (N, N), 0)
     d = ImageDraw.Draw(ray_mask)
     n_rays = 14
@@ -88,6 +89,69 @@ def sun():
     white.putalpha(hl)
     img.alpha_composite(white)
     return img
+
+
+def sun_unified(n=12, r_base=0.34, r_tip=0.47, power=1.6, rot=-math.pi / 2, kind="wave", peak=0.75):
+    """Цельное солнце: один силуэт, лучи плавно вырастают из диска.
+
+    kind: wave — симметричная волна; swirl — асимметричная «пила» (закрутка);
+          petal — круглые лепестки с острыми стыками."""
+    pts = []
+    steps = 1440
+    for i in range(steps):
+        a = 2 * math.pi * i / steps
+        if kind == "swirl":
+            t = (n * (a - rot) / (2 * math.pi)) % 1.0
+            f = t / peak if t < peak else (1 - t) / (1 - peak)
+            f = f * f * (3 - 2 * f)
+            wave = f ** power
+        elif kind == "petal":
+            wave = abs(math.cos(n * (a - rot) / 2)) ** power
+        else:
+            wave = (0.5 + 0.5 * math.cos(n * (a - rot))) ** power
+        r = N * (r_base + (r_tip - r_base) * wave)
+        pts.append((C + r * math.cos(a), C + r * math.sin(a)))
+    shape = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(shape).polygon(pts, fill=255)
+    shape = shape.filter(ImageFilter.GaussianBlur(SS * 0.55)).point(lambda v: 255 if v > 127 else int(v * 2))
+
+    body = radial(C - N * 0.07, C - N * 0.09, N * 0.55,
+                  [(0.0, "#FFF08A"), (0.25, "#FFDD3C"), (0.6, "#FFB812"), (1.0, "#F58A00")])
+
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    img.alpha_composite(outline(shape, int(SS * 0.7), (214, 108, 0)))
+    img.alpha_composite(with_mask(body, shape))
+
+    ring = Image.new("L", (N, N), 0)
+    rr = N * (r_base - 0.015)
+    ImageDraw.Draw(ring).ellipse([C - rr, C - rr, C + rr, C + rr], outline=255, width=int(SS * 0.5))
+    ring = ring.filter(ImageFilter.GaussianBlur(SS * 0.5)).point(lambda v: int(v * 0.22))
+    ring = ImageChops.multiply(ring, shape)
+    ring_img = Image.new("RGBA", (N, N), (230, 110, 0, 0))
+    ring_img.putalpha(ring)
+    img.alpha_composite(ring_img)
+
+    hl = Image.new("L", (N, N), 0)
+    r_d = N * r_base
+    ImageDraw.Draw(hl).ellipse([C - r_d * 0.66, C - r_d * 0.8, C - r_d * 0.06, C - r_d * 0.38], fill=190)
+    hl = ImageChops.multiply(hl.filter(ImageFilter.GaussianBlur(SS * 0.9)), shape)
+    white = Image.new("RGBA", (N, N), (255, 255, 235, 0))
+    white.putalpha(hl)
+    img.alpha_composite(white)
+    return img
+
+
+SUN_VARIANTS = {
+    "a": dict(n=12, r_base=0.34, r_tip=0.47, power=1.6),
+    "b": dict(n=10, r_base=0.35, r_tip=0.47, power=1.0),
+    "c": dict(n=8, r_base=0.37, r_tip=0.47, power=0.8),
+    "d": dict(n=12, r_base=0.30, r_tip=0.48, power=2.6),
+    "e": dict(n=9, r_base=0.31, r_tip=0.48, power=2.0),
+    "f": dict(n=16, r_base=0.33, r_tip=0.48, power=3.2),
+    "g": dict(kind="petal", n=20, r_base=0.33, r_tip=0.48, power=0.7),
+    "h": dict(kind="swirl", n=11, r_base=0.33, r_tip=0.48, power=1.0, peak=0.8),
+    "i": dict(kind="swirl", n=14, r_base=0.34, r_tip=0.48, power=1.3, peak=0.85),
+}
 
 
 def moon():
@@ -135,11 +199,16 @@ def finish(img):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--apply", action="store_true", help="записать в src/assets/img/ui")
+    p.add_argument("--sun", default="v2", help="какое солнце: v2 или вариант цельного (a, b, c)")
     a = p.parse_args()
     out = OUT_UI if a.apply else OUT_TEMP
     suffix = "" if a.apply else "_new"
     out.mkdir(parents=True, exist_ok=True)
-    for name, fn in (("sun", sun), ("moon", moon)):
+    if a.sun == "v2":
+        sun_fn = sun_v2
+    else:
+        sun_fn = lambda: sun_unified(**SUN_VARIANTS[a.sun])
+    for name, fn in (("sun", sun_fn), ("moon", moon)):
         small = finish(fn())
         path = out / f"{name}{suffix}.png"
         small.save(path, optimize=True)
@@ -148,6 +217,17 @@ def main():
         bg.alpha_composite(big)
         bg.save(OUT_TEMP / f"{name}_new_preview.png")
         print(path)
+    if not a.apply:
+        cell = 320
+        shown = ["g", "h", "i"]
+        sheet = Image.new("RGBA", (3 * cell, cell), (40, 55, 80, 255))
+        for i, k in enumerate(SUN_VARIANTS):
+            small = finish(sun_unified(**SUN_VARIANTS[k]))
+            small.save(OUT_TEMP / f"sun_{k}.png", optimize=True)
+            if k in shown:
+                big = small.resize((cell, cell), Image.NEAREST)
+                sheet.alpha_composite(big, (shown.index(k) * cell, 0))
+        sheet.save(OUT_TEMP / "sun_variants.png")
 
 
 if __name__ == "__main__":
