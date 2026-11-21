@@ -203,7 +203,7 @@ export class Wolf extends Animal {
             backLeft: { frames: 8, frameMs: Wolf.WALK_FRAME_MS / 2 }, // из частей: scripts/rigs/wolf_backleft.json
         });
         this.directional.running = Animal.makeDirectional(Wolf.directionalImages.running, Wolf.RUN_FRAMES, Wolf.RUN_FRAME_MS, {
-            left: { frames: Wolf.RUN_FRAMES, frameMs: Wolf.RUN_FRAME_MS * 2 }, // вбок большой размах ног — 130 мс мельтешит
+            left: { frames: Wolf.RUN_FRAMES, frameMs: 190 }, // вбок большой размах ног: 130 мс мельтешит, 260 мс медленно
         });
         this.states['eating'] = new State('eating', this.animationsCollection.animationEating);
     }
