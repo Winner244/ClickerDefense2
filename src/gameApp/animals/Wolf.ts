@@ -71,6 +71,7 @@ export class Wolf extends Animal {
     static readonly RUN_SPEED: number = 400; //быстрее зайца (320) и оленя (260)
     static readonly DETECT_RADIUS: number = 380; //на каком расстоянии замечает добычу
     static readonly PLAYER_HITS: number = 5; //ударов мечом, чтобы убить
+    static readonly PACK_HELP_RADIUS: number = 250; //волки ближе — бегут на помощь, когда на волка напали
     static readonly BITE_DAMAGE: number = 2;
     static readonly VILLAGER_DETECT_RADIUS: number = 260; //житель ближе — атакует (меньше дальности лука жителя)
     static readonly VILLAGER_BITE_DAMAGE: number = 2;
@@ -300,6 +301,7 @@ export class Wolf extends Animal {
         }
         if (this.huntedBy instanceof Villager && !this.huntedBy.isDead) {
             this.engage(this.huntedBy);
+            this.callPack(this.huntedBy);
             return;
         }
         this.wakeAndSnarl(fromX);
@@ -323,6 +325,7 @@ export class Wolf extends Animal {
         if ((attacker instanceof Villager && !attacker.isDead) || (attacker instanceof Wolf && attacker !== this && !Wolf.isEnemyGone(attacker))) {
             this._meat = null;
             this.engage(attacker);
+            this.callPack(attacker);
             return;
         }
         if (this.isTamed) {
@@ -358,6 +361,29 @@ export class Wolf extends Animal {
         this._fightPauseMs = 0;
         this.speed = Wolf.RUN_SPEED;
         this.animationsCollection.animationRunning.restart();
+    }
+
+    /** Соседние волки того же лагеря (дикие/домашние) в радиусе PACK_HELP_RADIUS бегут на помощь против напавшего */
+    private callPack(attacker: WolfEnemy): void {
+        if (Wolf.isEnemyGone(attacker)) {
+            return;
+        }
+        for (const a of Animals.all) {
+            if (!(a instanceof Wolf) || a === this || a === attacker || a.isTamed !== this.isTamed || a.isDowned || a.isRemoved) {
+                continue;
+            }
+            if (a._stage === 'fighting' || a._isPetEat || AnimalsNight.isLeaving(a)) {
+                continue;
+            }
+            if (!a.isTamed && (a.tameProgress > 0 || a._stage === 'guardMeat' || a._stage === 'eatMeat')) {
+                continue; //приручаемого волка от мяса не отвлекаем
+            }
+            if (Math.hypot(a.centerX - this.centerX, a.centerY - this.centerY) > Wolf.PACK_HELP_RADIUS) {
+                continue;
+            }
+            a._meat = null;
+            a.engage(attacker);
+        }
     }
 
     /** Ближайший живой житель в радиусе нападения */

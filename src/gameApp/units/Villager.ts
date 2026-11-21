@@ -93,6 +93,7 @@ export class Villager {
     static readonly HEALTH_REGEN_PER_SEC: number = 0.2; //восстановление здоровья вне боя
     static readonly HEALTH_REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
     static readonly MELEE_RANGE: number = 115; //хищник ближе (от центра до ног) — бьём топором
+    static readonly HELP_RADIUS: number = 250; //жители ближе — бегут на помощь, когда на жителя напал хищник
     static readonly HUNT_SEARCH_RADIUS: number = 10000; //в каком радиусе охотник ищет следующую добычу
     static readonly EAT_INTERVAL_MS: number = 60000; //раз в сколько мс житель съедает 1 еды
     static readonly EAT_AMOUNT: number = 1; //сколько еды съедает за раз
@@ -627,6 +628,24 @@ export class Villager {
             return;
         }
         this.engageMelee(predator);
+        this.callForHelp(predator);
+    }
+
+    /** Остальные жители в радиусе HELP_RADIUS от этого бегут на помощь и вступают в бой с напавшим хищником */
+    private callForHelp(predator: Animal): void {
+        if (predator.isDowned || predator.isRemoved || predator.isTamed || predator.isAutoHuntExcluded) {
+            return;
+        }
+        for (const v of Villager.crowd) {
+            if (v === this || v.isDead || Math.hypot(v.footX - this.footX, v.footY - this.footY) > Villager.HELP_RADIUS) {
+                continue;
+            }
+            const task = v._task;
+            if (task.kind === 'hunt' && task.phase === 'melee' && task.animal !== predator) {
+                continue; //уже дерётся с другим хищником
+            }
+            v.engageMelee(predator);
+        }
     }
 
     /** Перейти в ближний бой с хищником (если ещё не) */
