@@ -319,18 +319,15 @@ export class Game {
 			return;
 		}
 
-		// клик по строению открывает его окно (если поверх него не дерево, стоящее ближе к камере);
-		// повреждённое после ночи — молоток: клик чинит (окно — по ПКМ)
+		// окно строения открывается только по ПКМ; повреждённое после ночи — молоток: ЛКМ-клик чинит.
+		// Строение (если поверх него не дерево, стоящее ближе к камере) перекрывает клики по тому, что за ним
 		const building = Game.getBuildingUnderCursor(worldX, worldY);
 		if(!Game.isTimePaused && Buildings.playerRepairMouse(building, worldX, worldY, isClick)){
 			Game.resetMouseClicks();
 			return;
 		}
 		if(building){
-			Cursor.setPointer();
-			if(isClick){
-				Buildings.select(building);
-			}
+			Cursor.setCursor(Cursor.default);
 			Game.resetMouseClicks();
 			return;
 		}
