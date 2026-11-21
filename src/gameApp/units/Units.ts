@@ -478,7 +478,7 @@ export class Units {
             return true;
         }
         if (animal && !(animal.isTamed && !animal.isDowned)) {
-            Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (selected.length ? Cursor.bow : Cursor.sword));
+            Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (selected.length && !animal.isNocturnal ? Cursor.bow : Cursor.sword)); //на ночного монстра — меч
             if (isClick) {
                 selected.forEach(v => v.orderHunt(animal));
                 pets.forEach(p => p.commandAttack(animal));

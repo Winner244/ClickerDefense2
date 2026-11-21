@@ -30,6 +30,7 @@ export interface SavedAnimal {
     tameProgress?: number; //волк: сколько раз накормлен мясом
     isTamed?: boolean; //волк: домашний
     nightHidden?: boolean; //спрятался на ночь
+    nightSpawn?: boolean; //дымный паук, пришедший ночью: утром погибнет, не возрождается
 }
 
 /** Погибший зверь, ждущий появления заново в своей точке */
@@ -135,7 +136,7 @@ export class AnimalsStorage {
 
     private static toRespawn(animal: Animal, at: number): PendingRespawn | null {
         const type = AnimalsStorage.typeOf(animal);
-        if (!type) {
+        if (!type || (animal instanceof SmokeSpider && animal.isNightSpawn)) { //ночные пауки не возрождаются — придут следующей ночью
             return null;
         }
         return {
@@ -191,6 +192,7 @@ export class AnimalsStorage {
                 carcassMs: Math.round(a.carcassMs),
                 respawnQueued: a.isRespawnQueued,
                 ...(isNightHidden ? { nightHidden: true } : {}),
+                ...(a instanceof SmokeSpider && a.isNightSpawn ? { nightSpawn: true } : {}),
                 ...(a instanceof Wolf && (a.tameProgress > 0 || a.isTamed) ? { tameProgress: a.tameProgress, isTamed: a.isTamed } : {}),
             });
         });
@@ -246,7 +248,7 @@ export class AnimalsStorage {
             return 'deer';
         }
         if (animal instanceof SmokeSpider) {
-            return animal.isNightSpawn ? null : 'smokespider'; //ночные не сохраняются и не возрождаются — придут следующей ночью
+            return 'smokespider';
         }
         return null;
     }
@@ -286,6 +288,9 @@ export class AnimalsStorage {
         animal.restoreSaved(Number.isFinite(item.health) ? item.health : animal.healthMax, !!item.isDowned, Number(item.butcherClicks) || 0);
         animal.carcassMs = Math.max(0, Number(item.carcassMs) || 0);
         animal.isRespawnQueued = !!item.respawnQueued; //старые сохранения: туша без флага получит таймер при первом же тике
+        if (animal instanceof SmokeSpider) {
+            animal.isNightSpawn = !!item.nightSpawn;
+        }
         if (animal instanceof Wolf) {
             animal.restoreTame(Number(item.tameProgress) || 0, !!item.isTamed);
         }

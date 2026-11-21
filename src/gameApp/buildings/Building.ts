@@ -43,7 +43,7 @@ export class Building {
     col: number;
     row: number;
     isMoving: boolean = false; //строение сейчас переносят (рисуется призраком на старом месте)
-    health: number = Building.HEALTH_MAX; //прочность (не сохраняется: после перезагрузки строение целое)
+    health: number = Building.HEALTH_MAX; //прочность (сохраняется в Buildings.serialize)
 
     private static _alphaCache: Map<HTMLImageElement, ImageData> = new Map();
 

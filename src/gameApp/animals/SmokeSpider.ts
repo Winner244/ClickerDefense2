@@ -352,10 +352,7 @@ export class SmokeSpider extends Animal {
             t.onPredatorBite(S.CREATURE_DAMAGE, this);
         }
         else if (t instanceof Building) {
-            t.health = Math.max(0, t.health - S.BUILDING_DAMAGE);
-            if (t.health <= 0) {
-                Buildings.destroy(t);
-            }
+            Buildings.damage(t, S.BUILDING_DAMAGE);
         }
         else {
             t.onBitten(S.CREATURE_DAMAGE, t.centerX, t.y + t.height * 0.3, this);

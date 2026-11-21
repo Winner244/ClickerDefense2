@@ -656,7 +656,8 @@ export class Villager {
     /** Охотник (ищет добычу, гонится или целится) бросает охоту, когда темнеет */
     private get isHuntingAtNight(): boolean {
         const t = this._task;
-        return t.kind === 'huntWait' || (t.kind === 'hunt' && (t.phase === 'chase' || t.phase === 'aim'));
+        return t.kind === 'huntWait'
+            || (t.kind === 'hunt' && (t.phase === 'chase' || t.phase === 'aim') && !(t.animal.isNocturnal && !t.animal.isDowned)); //на ночного монстра — и ночью
     }
 
     /** Вернуться к делу, брошенному на закате (если цели ещё есть) */

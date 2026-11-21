@@ -12,7 +12,7 @@ import { Gamer, ResourceCost } from '../gamer/Gamer';
 import { BuildingSettings } from './BuildingSettings';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
-export type SavedBuilding = { type: string; col: number; row: number };
+export type SavedBuilding = { type: string; col: number; row: number; health?: number }; //health — только у повреждённых
 
 /** Система строений и режима их размещения - единичный статичный класс */
 export class Buildings {
@@ -62,14 +62,20 @@ export class Buildings {
         items.forEach(item => {
             const type = Buildings.available.find(t => t.key === item.type);
             if (type && Number.isFinite(item.col) && Number.isFinite(item.row)) {
-                Buildings.addBuilding(type, item.col, item.row);
+                const b = Buildings.addBuilding(type, item.col, item.row);
+                if (Number.isFinite(item.health)) {
+                    b.health = Math.max(1, Math.min(Building.HEALTH_MAX, item.health!));
+                }
             }
         });
     }
 
     /** Текущие строения в сохраняемом виде */
     static serialize(): SavedBuilding[] {
-        return Buildings.all.map(b => ({ type: b.type.key, col: b.col, row: b.row }));
+        return Buildings.all.map(b => ({
+            type: b.type.key, col: b.col, row: b.row,
+            ...(b.health < Building.HEALTH_MAX ? { health: Math.round(b.health * 100) / 100 } : {}),
+        }));
     }
 
     private static save(): void {
@@ -84,9 +90,21 @@ export class Buildings {
         Buildings.getAnimalsUnder(footprint).forEach(a => Animals.removeById(a.id));
     }
 
-    private static addBuilding(type: BuildingType, col: number, row: number): void {
+    private static addBuilding(type: BuildingType, col: number, row: number): Building {
         Buildings.clearUnder(Building.getFootprint(type, col, row));
-        Buildings.all.push(type.create(col, row));
+        const b = type.create(col, row);
+        Buildings.all.push(b);
+        return b;
+    }
+
+    /** Урон строению (монстр): прочность сохраняется, на нуле строение разрушается */
+    static damage(building: Building, damage: number): void {
+        building.health = Math.max(0, building.health - damage);
+        if (building.health <= 0) {
+            Buildings.destroy(building);
+            return;
+        }
+        Buildings.save();
     }
 
     static get isPlacing(): boolean {
