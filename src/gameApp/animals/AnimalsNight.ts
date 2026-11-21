@@ -78,7 +78,7 @@ export class AnimalsNight {
             e.stageMs += drawsDiffMs;
             switch (e.stage) {
                 case 'waiting':
-                    if (!isNight) {
+                    if (!isNight || AnimalsNight.isDisturbed(a)) {
                         AnimalsNight.release(e);
                         return;
                     }
@@ -177,11 +177,12 @@ export class AnimalsNight {
     }
 
     private static canHide(a: Animal): boolean {
-        return !a.isDowned && !a.isDead && !a.isRemoved && !a.isTamed && !a.manual && !AnimalsNight.isDisturbed(a);
+        return !a.isDowned && !a.isDead && !a.isRemoved && !a.isAutoHuntExcluded && !a.manual && !AnimalsNight.isDisturbed(a);
     }
 
+    /** Приручённый (или приручаемый) волк остаётся с жителями, даже если приручили уже после начала ухода */
     private static isDisturbed(a: Animal): boolean {
-        return a.isDowned || a.isDead || a.isFleeing || a.isInCombat;
+        return a.isDowned || a.isDead || a.isFleeing || a.isInCombat || a.isAutoHuntExcluded;
     }
 
     /** Видимая область мира */
