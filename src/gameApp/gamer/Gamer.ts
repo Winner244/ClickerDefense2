@@ -13,6 +13,8 @@ export class Gamer{
 	static foodCount = new ObservableSavedValue<number>('gamer_foodCount', 0); //количество собранной еды
 	static populationCount = new ObservableSavedValue<number>('gamer_populationCount', 0); //население (количество жителей)
 
+	static readonly VILLAGER_FOOD_COST: number = 5; //сколько еды (мяса) стоит появление одного жителя
+
     static wooodClicksRequired: number = 5; //количество кликов по дереву для получения древесины
     static fruiteClicksRequired: number = 5; //количество кликов по фруктовому дереву для получения еды
 

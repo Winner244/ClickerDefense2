@@ -52,6 +52,7 @@ export type SavedVillager = {
     health: number;
     faceX: number;
     faceY: number;
+    hungerMs?: number;
     carry: { kind: 'wood' | 'food'; amount: number; icon: CarryIcon; count: number } | null;
     task:
         | { kind: 'idle' }
@@ -90,6 +91,9 @@ export class Villager {
     static readonly HEALTH_REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
     static readonly MELEE_RANGE: number = 115; //хищник ближе (от центра до ног) — бьём топором
     static readonly HUNT_SEARCH_RADIUS: number = 10000; //в каком радиусе охотник ищет следующую добычу
+    static readonly EAT_INTERVAL_MS: number = 60000; //раз в сколько мс житель съедает 1 еды
+    static readonly EAT_AMOUNT: number = 1; //сколько еды съедает за раз
+    static readonly STARVE_DAMAGE_PER_SEC: number = 0.05; //потеря здоровья без еды (с 10 до 0 за ~3 минуты)
     private static readonly HUNT_SCAN_MS: number = 1000; //как часто ожидающий охотник ищет добычу
 
     private static readonly SWING_MS: number = 700; //удар топором
@@ -159,6 +163,8 @@ export class Villager {
         this.footX = footX;
         this.footY = footY;
     }
+    private _hungerMs: number = 0; //сколько мс прошло с последней еды
+    private _isStarving: boolean = false; //пора есть, а еды в хранилище нет — здоровье падает
 
     static init(): void {
         if (!images.frontLeft.src) {
@@ -237,6 +243,7 @@ export class Villager {
 
     /** Восстановить состояние. Цель, которой больше нет на карте, — житель просто стоит (или доносит груз) */
     applySaved(s: SavedVillager): void {
+            hungerMs: this._hungerMs,
         this.health = Math.max(0.1, Math.min(Villager.HEALTH_MAX, s.health));
         this._faceX = s.faceX;
         this._faceY = s.faceY;
@@ -247,6 +254,7 @@ export class Villager {
         const findMined = (x: number, y: number) =>
             Resources.allMined.find(r => Math.abs(r.x - x) < 1 && Math.abs(r.y - y) < 1) ?? null;
         const t = s.task;
+        this._hungerMs = Number.isFinite(s.hungerMs) ? Math.max(0, s.hungerMs!) : 0;
         switch (t.kind) {
             case 'walk':
                 this._task = { kind: 'walk', x: t.x, y: t.y };
@@ -941,7 +949,11 @@ export class Villager {
         else {
             this._noDamageMs += drawsDiffMs;
         }
-        if (this.health < Villager.HEALTH_MAX && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
+        this.hungerLogic(drawsDiffMs);
+        if (this.isDead) {
+            return;
+        }
+        if (!this._isStarving && this.health < Villager.HEALTH_MAX && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
             this.health = Math.min(Villager.HEALTH_MAX, this.health + Villager.HEALTH_REGEN_PER_SEC * drawsDiffMs / 1000);
         }
         switch (task.kind) {
@@ -1003,6 +1015,30 @@ export class Villager {
                 if (this.moveTo(standX, standY, drawsDiffMs)) {
                     if (this.isStuckFar(standX, standY, Villager.WORK_REACH)) {
                         this.stop(); //к дереву не подойти — стоим
+    /** Раз в минуту житель ест из общего хранилища; нет еды — здоровье медленно падает, появилась — он ест и снова лечится */
+    private hungerLogic(drawsDiffMs: number): void {
+        if (Gamer.isFrozen) {
+            return;
+        }
+        this._hungerMs = Math.min(Villager.EAT_INTERVAL_MS, this._hungerMs + drawsDiffMs);
+        if (this._hungerMs >= Villager.EAT_INTERVAL_MS) {
+            if (Gamer.spend({ food: Villager.EAT_AMOUNT })) {
+                this._hungerMs = 0;
+                this._isStarving = false;
+            }
+            else {
+                this._isStarving = true;
+            }
+        }
+        if (this._isStarving) {
+            this.health = Math.max(0, this.health - Villager.STARVE_DAMAGE_PER_SEC * drawsDiffMs / 1000);
+            if (this.health <= 0) {
+                this.isDead = true;
+                this.stop();
+            }
+        }
+    }
+
                         break;
                     }
                     task.phase = 'chop';

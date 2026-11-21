@@ -160,6 +160,9 @@ export class Units {
                     delete Units.respawnMs[b.id]; //население восстановлено
                 }
                 else if (Units.respawnMs[b.id] <= 0) {
+                    if (!Gamer.isFrozen && !Gamer.spend({ food: Gamer.VILLAGER_FOOD_COST })) {
+                        return; //мяса нет — жителя не будет, ждём, пока оно появится
+                    }
                     const p = Units.spawnPoint(b, own.length);
                     Units.villagers.push(new Villager(b.id, p.x, p.y));
                     if (own.length + 1 < need) {
