@@ -65,7 +65,7 @@
     470
    ],
    "near": true,
-   "phase": 0.0,
+   "phase": 0.5,
    "swing": 18,
    "knee_bend": 0,
    "knee_shorten": 0,
@@ -241,7 +241,7 @@
     580
    ],
    "near": true,
-   "phase": 0.5,
+   "phase": 0.0,
    "swing": 18,
    "knee_bend": 0,
    "knee_shorten": 0,
