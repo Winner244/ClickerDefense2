@@ -95,6 +95,8 @@ export class SmokeSpider extends Animal {
     private _targetY: number | null = null;
     private _prey: SpiderTarget | null = null;
     private _retargetMs: number = 0;
+    /** Направление последнего движения, рад (новая точка блуждания — не дальше ±WANDER_MAX_TURN от него) */
+    private _heading: number = Math.random() * Math.PI * 2;
     private _attackMs: number = 0; //сколько осталось до конца удара (< 0 — пауза после удара)
     private _isStrikeApplied: boolean = false;
     private _dissipateMs: number = 0;
@@ -296,16 +298,61 @@ export class SmokeSpider extends Animal {
         });
     }
 
-    /** Новая точка блуждания: в случайную сторону */
+    /** Ближайшее строение или юнит игрока (житель, домашнее животное) в радиусе притяжения */
+    private findAttractor(): { x: number; y: number; dist: number } | null {
+        let best: { x: number; y: number; dist: number } | null = null;
+        const consider = (t: SpiderTarget) => {
+            const p = SmokeSpider.targetPoint(t, this.centerX, this.centerY);
+            const dist = Math.hypot(p.x - this.centerX, p.y - this.centerY);
+            if (dist < S.ATTRACT_RADIUS && (!best || dist < best.dist)) {
+                best = { x: p.x, y: p.y, dist };
+            }
+        };
+        Units.villagers.forEach(v => !v.isDead && consider(v));
+        Animals.all.forEach(a => a.isTamed && !SmokeSpider.isTargetGone(a) && consider(a));
+        Buildings.all.forEach(b => !b.isMoving && consider(b));
+        return best;
+    }
+
+    /** Разница углов в диапазоне (-π, π] */
+    private static angleDiff(a: number, b: number): number {
+        let d = (a - b) % (Math.PI * 2);
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d <= -Math.PI) d += Math.PI * 2;
+        return d;
+    }
+
+    /**
+     * Новая точка блуждания: в сторону прошлого движения (поворот не больше ±S.WANDER_MAX_TURN_DEG, назад не разворачивается).
+     * Чем ближе строения/юниты игрока, тем вероятнее поворот к ближайшему из них (если оно сзади — поворот на край сектора).
+     */
     private pickWanderTarget(resourcesMined: ResourceMined[]): void {
-        for (let attempt = 0; attempt < 10; attempt++) {
-            const angle = Math.random() * Math.PI * 2;
-            const dist = Helper.getRandom(70, 220);
+        const maxTurn = S.WANDER_MAX_TURN_DEG * Math.PI / 180;
+        const attractor = this.findAttractor();
+        const attractChance = attractor ? S.ATTRACT_MAX_CHANCE * (1 - attractor.dist / S.ATTRACT_RADIUS) : 0;
+        const toAttractor = attractor && Math.random() < attractChance
+            ? Math.atan2(attractor.y - this.centerY, attractor.x - this.centerX) : null;
+        // первые попытки — в секторе впереди; упёрся со всех сторон — разрешаем любую сторону
+        for (let attempt = 0; attempt < 16; attempt++) {
+            let angle: number;
+            if (attempt >= 10) {
+                angle = Math.random() * Math.PI * 2;
+            }
+            else if (toAttractor !== null && attempt < 3) {
+                const turn = SmokeSpider.angleDiff(toAttractor, this._heading) + (Math.random() - 0.5) * 0.35;
+                angle = this._heading + Math.max(-maxTurn, Math.min(maxTurn, turn));
+            }
+            else {
+                angle = this._heading + (Math.random() * 2 - 1) * maxTurn;
+            }
+            // вид сверху: по вертикали шаг короче (эллипс 1 × 0.7)
+            const dist = Helper.getRandom(70, 220) / Math.hypot(1, Math.sin(angle) * (1 / 0.7 - 1));
             const tx = this.centerX + Math.cos(angle) * dist;
-            const ty = this.centerY + Math.sin(angle) * dist * 0.7;
+            const ty = this.centerY + Math.sin(angle) * dist;
             if (!this.isBlocked(tx, ty, resourcesMined)) {
                 this._targetX = tx;
                 this._targetY = ty;
+                this._heading = angle;
                 return;
             }
         }
@@ -331,6 +378,7 @@ export class SmokeSpider extends Animal {
             }
             this.x = nx - this.width / 2;
             this.y = ny - this.height / 2;
+            this._heading = a;
             return true;
         }
         return false;

@@ -20,6 +20,12 @@ export class SmokeSpiderSettings {
     // ---------- поведение ----------
     /** Скорость блуждания, px/с (ходит без остановки) */
     static readonly WANDER_SPEED: number = 140;
+    /** Блуждание: новое направление не дальше этого угла от прошлого движения, градусы (90 — сектор 180° вперёд, назад не разворачивается) */
+    static readonly WANDER_MAX_TURN_DEG: number = 90;
+    /** Блуждая, тянется к строениям и юнитам игрока в этом радиусе, px */
+    static readonly ATTRACT_RADIUS: number = 1500;
+    /** Вероятность повернуть к ближайшему строению/юниту вплотную; к краю ATTRACT_RADIUS падает до 0 */
+    static readonly ATTRACT_MAX_CHANCE: number = 0.9;
     /** Скорость, когда бежит к цели, px/с */
     static readonly CHASE_SPEED: number = 210;
     /** Видит живых существ и строения в этом радиусе, px */
