@@ -19,9 +19,28 @@ type State = {
 /** Сколько последних событий показываем */
 const VISIBLE_ENTRIES = 8;
 
+/** Ключ localStorage: свёрнут ли журнал */
+const LS_COLLAPSED_KEY = 'gameLogCollapsed';
+
+function loadCollapsed(): boolean {
+    try {
+        return localStorage.getItem(LS_COLLAPSED_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function saveCollapsed(collapsed: boolean): void {
+    try {
+        localStorage.setItem(LS_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+        //хранилище недоступно — состояние просто не запомнится
+    }
+}
+
 /** Журнал событий справа внизу: кто кого убил, кто кого приручил, время с секундами */
 class GameLog extends React.Component<Props, State> {
-    state: State = { entries: GameLogStore.entries, collapsed: false };
+    state: State = { entries: GameLogStore.entries, collapsed: loadCollapsed() };
 
     private unsubscribe?: () => void;
 
@@ -31,6 +50,11 @@ class GameLog extends React.Component<Props, State> {
 
     componentWillUnmount() {
         this.unsubscribe?.();
+    }
+
+    private setCollapsed(collapsed: boolean) {
+        saveCollapsed(collapsed);
+        this.setState({ collapsed });
     }
 
     private static formatTime(time: number): string {
@@ -55,13 +79,10 @@ class GameLog extends React.Component<Props, State> {
 
     render() {
         const entries = this.state.entries.slice(-VISIBLE_ENTRIES);
-        if (!entries.length) {
-            return null;
-        }
         const lang = this.props.language.GameLog;
         if (this.state.collapsed) {
             return (
-                <div className={clsx(s.gameLog, s.gameLog_collapsed, 'noselect')} onClick={() => this.setState({ collapsed: false })}>
+                <div className={clsx(s.gameLog, s.gameLog_collapsed, 'noselect')} onClick={() => this.setCollapsed(false)}>
                     {lang.Title}
                 </div>
             );
@@ -73,7 +94,7 @@ class GameLog extends React.Component<Props, State> {
                     className={s.gameLog__collapse}
                     title={lang.Collapse}
                     aria-label={lang.Collapse}
-                    onClick={() => this.setState({ collapsed: true })}
+                    onClick={() => this.setCollapsed(true)}
                 >
                     –
                 </button>
