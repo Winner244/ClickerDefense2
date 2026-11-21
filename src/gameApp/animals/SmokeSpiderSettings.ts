@@ -32,6 +32,8 @@ export class SmokeSpiderSettings {
     static readonly BUILDING_DAMAGE: number = 2;
     /** Пауза между ударами, мс (после анимации удара) */
     static readonly ATTACK_PAUSE_MS: number = 250;
+    /** Рассвет: ночные пауки получают постоянный урон и гибнут к этой доле рассвета (1 — ровно к началу дня) */
+    static readonly DAWN_DEATH_SHARE: number = 0.9;
     /** Ударов топором/стрелой до гибели — здоровье */
     static readonly HEALTH: number = 6;
 }

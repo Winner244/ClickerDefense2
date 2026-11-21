@@ -12,6 +12,7 @@ import { Villager } from "../units/Villager";
 import { Animals } from "./Animals";
 import { AnimalsNight } from "./AnimalsNight";
 import { DayNight } from "../gameSystems/DayNight";
+import { DayNightSettings } from "../gameSystems/DayNightSettings";
 import { SmokeSpiderSettings as S } from "./SmokeSpiderSettings";
 
 import ImageInitial from '../../assets/img/monsters/smokespider/initial.png';
@@ -49,7 +50,7 @@ type SmokePuff = {
 };
 
 /**
- * Монстр: паук из чёрного дыма с красными глазами. Появляется ночью (SmokeSpiders), утром рассеивается.
+ * Монстр: паук из чёрного дыма с красными глазами. Появляется ночью (SmokeSpiders), на рассвете постепенно гибнет от солнца.
  * Бродит хаотично без остановки. Видит жителей и животных — нападает на них; живых рядом нет, а строение видно —
  * ломает строение. Настройки — SmokeSpiderSettings.
  * Дым «кипит» по всему телу в кадрах (scripts/spider_warp.py — ходьба, стойка, атака по 5 ракурсам),
@@ -99,6 +100,7 @@ export class SmokeSpider extends Animal {
     private _dissipateMs: number = 0;
     private _puffs: SmokePuff[] = [];
     private _puffAccMs: number = 0;
+    private _burnPerMs: number = 0; //урон от рассвета в мс (считается в начале рассвета)
 
     get width(): number {
         return SmokeSpider.DISPLAY_WIDTH_PX * this.scale;
@@ -190,9 +192,13 @@ export class SmokeSpider extends Animal {
         }
     }
 
-    /** Убит или рассвет — не падает тушей, а рассеивается */
+    /**
+     * Погиб — не падает тушей, а рассеивается. Сразу «убран с карты»: туши нет —
+     * игрок не разделывает, жители и волки не идут к ней за мясом. Рассеяние доигрывается, потом isDead.
+     */
     protected fallDown(): void {
         super.fallDown();
+        this.isRemoved = true;
         this.angle = 0;
         this._prey = null;
         this._dissipateMs = SmokeSpider.DISSIPATE_MS;
@@ -368,8 +374,7 @@ export class SmokeSpider extends Animal {
             }
             return;
         }
-        if (this.isNightSpawn && (DayNight.phase === 'dawn' || DayNight.phase === 'day')) {
-            this.fallDown(); //рассвет — рассеивается (не убит: в журнал не пишется)
+        if (this.isNightSpawn && this.sunLogic(drawsDiffMs)) {
             return;
         }
         super.logicBase(drawsDiffMs);
@@ -437,6 +442,37 @@ export class SmokeSpider extends Animal {
         }
     }
 
+    /**
+     * Рассвет: ночной паук получает постоянный урон и постепенно гибнет — к доле S.DAWN_DEATH_SHARE рассвета.
+     * Наступил день, а он ещё жив (например, загрузка) — рассеивается сразу. true — погиб.
+     */
+    private sunLogic(drawsDiffMs: number): boolean {
+        if (DayNight.phase === 'day') {
+            this.fallDown(); //солнце — не убийство: в журнал не пишется
+            return true;
+        }
+        if (DayNight.phase !== 'dawn') {
+            this._burnPerMs = 0;
+            return false;
+        }
+        if (this._burnPerMs <= 0) {
+            this._burnPerMs = this._health / Math.max(1, DayNightSettings.DAWN_MS * S.DAWN_DEATH_SHARE);
+        }
+        if (drawsDiffMs > 0) {
+            this.applyDamage(this._burnPerMs * drawsDiffMs, null, null, null, false); //без надписей: урон идёт каждый кадр
+        }
+        if (this._health <= 0) {
+            this.fallDown();
+            return true;
+        }
+        return false;
+    }
+
+    /** На рассвете дымит сильнее — горит */
+    private get isBurning(): boolean {
+        return this._burnPerMs > 0 && !this.isDowned;
+    }
+
     manualLogic(drawsDiffMs: number): void {
         super.manualLogic(drawsDiffMs);
         this.puffsLogic(drawsDiffMs);
@@ -474,7 +510,7 @@ export class SmokeSpider extends Animal {
             return;
         }
         this._puffAccMs += drawsDiffMs;
-        const every = 1000 / SmokeSpider.PUFFS_PER_SECOND;
+        const every = 1000 / (SmokeSpider.PUFFS_PER_SECOND * (this.isBurning ? 3 : 1));
         while (this._puffAccMs >= every) {
             this._puffAccMs -= every;
             this.spawnPuff();
