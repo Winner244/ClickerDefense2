@@ -21,17 +21,17 @@ type Props = SettingsStore.SettingsState & {
 
 type State = {
     cycleMs: number;
-    nightness: number;
     isVisible: boolean;
 };
 
 /**
  * Показатель дня и ночи сверху по центру: днём солнце, ночью луна, без фона.
- * Солнце перетекает в луну ровно во время заката (пока не наступит полная ночь), луна обратно в солнце — ровно во время рассвета.
+ * Сверху на светило постепенно опускается затемнение: к концу дня солнце тёмное целиком и сменяется луной,
+ * луна так же темнеет к концу ночи (после рассвета) и сменяется солнцем.
  * Подсказка — сколько осталось до ночи/утра.
  */
 class DayNightIndicator extends React.Component<Props, State> {
-    state: State = { cycleMs: DayNight.cycleMs, nightness: DayNight.nightness, isVisible: this.getIsVisible() };
+    state: State = { cycleMs: DayNight.cycleMs, isVisible: this.getIsVisible() };
 
     private timer: number = 0;
 
@@ -49,10 +49,9 @@ class DayNightIndicator extends React.Component<Props, State> {
 
     private tick = () => {
         const cycleMs = Math.round(DayNight.cycleMs / 200) * 200;
-        const nightness = Math.round(DayNight.nightness * 100) / 100;
         const isVisible = this.getIsVisible();
-        if (cycleMs !== this.state.cycleMs || nightness !== this.state.nightness || isVisible !== this.state.isVisible) {
-            this.setState({ cycleMs, nightness, isVisible });
+        if (cycleMs !== this.state.cycleMs || isVisible !== this.state.isVisible) {
+            this.setState({ cycleMs, isVisible });
         }
     };
 
@@ -63,9 +62,10 @@ class DayNightIndicator extends React.Component<Props, State> {
         return `${m}:${sec < 10 ? '0' : ''}${sec}`;
     }
 
-    /** Доля луны 0..1: совпадает с затемнением (растёт весь закат, падает весь рассвет) */
-    private get moonShare(): number {
-        return this.state.nightness;
+    /** Сколько прошло текущего светила 0..1: днём — доля дня, ночью — доля ночи (от заката до конца рассвета) */
+    private static progress(cycleMs: number, isDay: boolean): number {
+        const p = isDay ? cycleMs / DayNight.dayMs : (cycleMs - DayNight.dayMs) / DayNight.nightMs;
+        return Math.max(0, Math.min(1, p));
     }
 
     render() {
@@ -74,29 +74,35 @@ class DayNightIndicator extends React.Component<Props, State> {
         }
         const { cycleMs } = this.state;
         const dayMs = DayNight.dayMs;
-        const moon = this.moonShare;
+        const isCycle = DayNight.isCycle;
+        const isDay = !isCycle || cycleMs < dayMs;
+        const progress = isCycle ? DayNightIndicator.progress(cycleMs, isDay) : 0;
 
         const lang = this.props.language.TopHeader;
-        const title = !DayNight.isCycle ? undefined : cycleMs < dayMs
+        const title = !isCycle ? undefined : isDay
             ? lang.TimeToNight.replace('{0}', DayNightIndicator.formatTime(dayMs - cycleMs))
             : lang.TimeToMorning.replace('{0}', DayNightIndicator.formatTime(dayMs + DayNight.nightMs - cycleMs));
 
-        // садясь, солнце краснеет и чуть уменьшается; луна проявляется, поворачиваясь на место
-        const sunStyle: React.CSSProperties = {
-            opacity: 1 - moon,
-            transform: `scale(${(1 - moon * 0.25).toFixed(3)})`,
-            filter: `hue-rotate(${(-25 * moon).toFixed(1)}deg) saturate(${(1 + 0.4 * moon).toFixed(2)}) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7))`,
-        };
-        const moonStyle: React.CSSProperties = {
-            opacity: moon,
-            transform: `rotate(${(-40 * (1 - moon)).toFixed(1)}deg) scale(${(0.75 + moon * 0.25).toFixed(3)})`,
-            filter: 'drop-shadow(0 0 4px rgba(170, 200, 255, 0.85)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5))',
-        };
+        // сверху опускается затемнение: к концу дня солнце тёмное целиком, к концу ночи — луна.
+        // Неактивное светило держит своё затемнение (солнце тёмное, луна светлая), чтобы при смене оно не «отматывалось» на глазах
+        const sunDark = isDay ? progress : 1;
+        const moonDark = isDay ? 0 : progress;
+        const shade = (dark: number): React.CSSProperties => ({ height: `${(dark * 100).toFixed(2)}%` });
 
         return (
             <div className={clsx(s.dayNight, 'noselect')} title={title}>
-                <img className={clsx(s.dayNight__body, 'nodrag')} src={sunImg} alt="" style={sunStyle} />
-                <img className={clsx(s.dayNight__body, 'nodrag')} src={moonImg} alt="" style={moonStyle} />
+                <div className={clsx(s.dayNight__body, !isDay && s.dayNight__body_hidden)}>
+                    <img className={clsx(s.dayNight__img, 'nodrag')} src={sunImg} alt="" />
+                    <div className={s.dayNight__shade} style={shade(sunDark)}>
+                        <img className={clsx(s.dayNight__img, s.dayNight__img_dark, 'nodrag')} src={sunImg} alt="" />
+                    </div>
+                </div>
+                <div className={clsx(s.dayNight__body, s.dayNight__body_moon, isDay && s.dayNight__body_hidden)}>
+                    <img className={clsx(s.dayNight__img, 'nodrag')} src={moonImg} alt="" />
+                    <div className={s.dayNight__shade} style={shade(moonDark)}>
+                        <img className={clsx(s.dayNight__img, s.dayNight__img_dark, 'nodrag')} src={moonImg} alt="" />
+                    </div>
+                </div>
             </div>
         );
     }

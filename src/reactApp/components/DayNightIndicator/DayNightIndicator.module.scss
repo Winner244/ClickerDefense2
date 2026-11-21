@@ -12,8 +12,39 @@
         top: 0;
         width: 40px;
         height: 40px;
-        object-fit: contain;
-        transition: opacity 0.2s linear, transform 0.2s linear, filter 0.2s linear;
+        transition: opacity 0.6s linear, transform 0.6s ease-out;
         filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+    }
+
+    &__body_moon{
+        filter: drop-shadow(0 0 4px rgba(170, 200, 255, 0.85)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+    }
+
+    &__body_hidden{
+        opacity: 0;
+        transform: scale(0.75);
+    }
+
+    &__img{
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+    }
+
+    // затемнение, опускающееся сверху: тёмная копия светила, обрезанная по высоте
+    &__shade{
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 40px;
+        overflow: hidden;
+        transition: height 0.2s linear;
+    }
+
+    &__img_dark{
+        filter: brightness(0.25) saturate(0.6);
     }
 }
