@@ -984,6 +984,9 @@ export class Wolf extends Animal {
             if (a === this || a.isDowned || a.isRemoved || a.isTamed || a.isAutoHuntExcluded || !a.isArrowHit || !(hunter instanceof Villager) || hunter.isDead) {
                 continue;
             }
+            if (this._guarded && hunter !== this._guarded) {
+                continue; //охраняет жителя — помогает охотиться только ему, от охраны не отходит
+            }
             const d = Math.hypot(hunter.footX - this.centerX, hunter.footY - this.centerY);
             if (d < bestDist) {
                 bestDist = d;
