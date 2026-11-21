@@ -15,6 +15,7 @@ import {MapStorage} from '../resources/MapStorage';
 import {MapEditor} from './MapEditor';
 import {Occlusion} from './Occlusion';
 import {Sandbox} from './Sandbox';
+import {Lighting} from './Lighting';
 
 import {Menu} from '../../reactApp/components/Menu/Menu';
 import { Animal } from '../animals/Animal';
@@ -57,6 +58,7 @@ export class Game {
 		Cursor.setCursor(Cursor.default);
 
 		Draw.init(canvas, backgroundCanvas);
+		Lighting.init();
 		Camera.reset();
 		Camera.loadSavedView(); // вернуться туда, где смотрели перед закрытием/обновлением вкладки
 		Camera.init(Draw.canvas);
@@ -184,6 +186,7 @@ export class Game {
 		Mouse.isLeftUp = false;
 		
 		Labels.logic(drawsDiffMs);
+		Lighting.logic(drawsDiffMs, !Sandbox.isActive, MapEditor.isActive); //в игре день и ночь сменяются сами
 
 		AnimationsSystem.logic();
 
@@ -227,7 +230,7 @@ export class Game {
 		const worldY = Camera.screenToWorldY(screenY);
 		// пока канвас не размечен (clientWidth = 0), координаты мыши — NaN, а getImageData с NaN роняет игровой цикл
 		let alpha = Number.isFinite(screenX) && Number.isFinite(screenY)
-			? Draw.ctx.getImageData(screenX, screenY, 1, 1).data[3] //pixel alpha
+			? Draw.getPickAlpha(screenX, screenY) //pixel alpha
 			: 0;
 		let isHoverFound = alpha > 200; //если какой-либо объект находится под курсором (минимум 179 - затемнение фона)
 
@@ -418,8 +421,10 @@ export class Game {
 		}
 
 		Draw.clear(); //очищаем холст
+		const isLit = Lighting.isActive;
 
 		Camera.beginWorld();
+		Lighting.beginCapture(); //объекты мира пишут и карты нормалей
 		// Draw all world objects (resources + animals) in one Y-sorted list
 		const worldObjects = [
 			...Resources.allMined,
@@ -450,10 +455,26 @@ export class Game {
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		if(!MapEditor.isActive){
 			Arrows.draw();
-			Units.drawOrdersArrows(millisecondsFromStart);
 		}
 		AnimationsSystem.draw(drawsDiffMs);
-		if (!MapEditor.isActive) {
+		Lighting.endCapture();
+		Camera.endWorld();
+
+		if (isLit) {
+			// ночь: освещённый кадр — в WebGL-холст под основным; основной холст остаётся под интерфейс
+			Lighting.render();
+			Draw.savePickLayer();
+			Draw.clear();
+		}
+		else {
+			Lighting.hide();
+			Draw.dropPickLayer();
+		}
+
+		// интерфейс в мире (не освещается)
+		Camera.beginWorld();
+		if(!MapEditor.isActive){
+			Units.drawOrdersArrows(millisecondsFromStart);
 			Buildings.drawPlacement();
 		}
 		Labels.draw();

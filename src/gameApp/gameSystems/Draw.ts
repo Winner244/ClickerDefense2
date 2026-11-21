@@ -5,6 +5,10 @@ export class Draw{
 	static backgroundCanvas: HTMLCanvasElement | null;
 	static backgroundCtx: CanvasRenderingContext2D | null;
 
+	private static _pick: OffscreenCanvas | null = null;
+	private static _pickCtx: OffscreenCanvasRenderingContext2D | null = null;
+	private static _isPickSaved: boolean = false;
+
 	private static filteredImages: { [Key: string]: { [Key: string]: OffscreenCanvas } } = {};
 	
 	static init(element: HTMLCanvasElement, backgroundElement: HTMLCanvasElement | null = null): void{
@@ -32,6 +36,32 @@ export class Draw{
 
 		Draw.ctx.fillStyle = mainColor;
 		Draw.ctx.fillRect(x + border, y + border, width * (healthCurrent/ healthMax), height);
+	}
+
+	/** Запомнить альфу мира для выбора мышью (основной холст после этого очищается под интерфейс) */
+	static savePickLayer(): void {
+		const w = Draw.canvas.width;
+		const h = Draw.canvas.height;
+		if (!Draw._pick || Draw._pick.width !== w || Draw._pick.height !== h) {
+			Draw._pick = new OffscreenCanvas(w, h);
+			Draw._pickCtx = Draw._pick.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | null;
+		}
+		if (!Draw._pickCtx) {
+			return;
+		}
+		Draw._pickCtx.clearRect(0, 0, w, h);
+		Draw._pickCtx.drawImage(Draw.canvas, 0, 0);
+		Draw._isPickSaved = true;
+	}
+
+	static dropPickLayer(): void {
+		Draw._isPickSaved = false;
+	}
+
+	/** Альфа пикселя мира под точкой экрана */
+	static getPickAlpha(x: number, y: number): number {
+		const ctx = Draw._isPickSaved && Draw._pickCtx ? Draw._pickCtx : Draw.ctx;
+		return ctx.getImageData(x, y, 1, 1).data[3];
 	}
 
 	/** Очитка холста */
