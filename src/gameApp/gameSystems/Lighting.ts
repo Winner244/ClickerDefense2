@@ -41,6 +41,9 @@ export class Lighting {
     private static _sandboxMs: number = 0;
     /** Песочница: время идёт */
     static isSandboxTimeRunning: boolean = false;
+    static readonly SANDBOX_MAX_SPEED: number = 10;
+    /** Песочница: во сколько раз день идёт быстрее обычного (только цикл дня, остальную логику не ускоряет) */
+    static sandboxSpeed: number = 1;
 
     static readonly DAY_MS: number = DayNightSettings.DAY_MS;
     /** Вся тёмная часть цикла: закат + ночь + рассвет */
@@ -131,6 +134,7 @@ export class Lighting {
     /** Начало песочницы: день, время стоит */
     static startSandbox(): void {
         Lighting.isSandboxTimeRunning = false;
+        Lighting.sandboxSpeed = 1;
         Lighting.setSandboxMs(0);
     }
 
@@ -223,7 +227,7 @@ export class Lighting {
         }
         if (!isGame) {
             if (Lighting.isSandboxTimeRunning) {
-                Lighting._sandboxMs = (Lighting._sandboxMs + drawsDiffMs) % Lighting.cycleLengthMs;
+                Lighting._sandboxMs = (Lighting._sandboxMs + drawsDiffMs * Lighting.sandboxSpeed) % Lighting.cycleLengthMs;
             }
             Lighting.applyCycle(Lighting._sandboxMs);
             return;

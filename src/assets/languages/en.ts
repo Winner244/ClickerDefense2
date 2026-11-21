@@ -207,6 +207,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         PhaseDawnLabel: 'Dawn',
         TimeSliderLabel: 'Time of day',
         TimeRunningLabel: 'Time passes',
+        TimeSpeedLabel: 'Day speed',
         DeerLabel: 'Deer',
         HareLabel: 'Hare',
         WolfLabel: 'Wolf',

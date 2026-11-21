@@ -153,10 +153,26 @@ export class SandboxPage extends React.Component<Props, State> {
                 title={lang.TimeSliderLabel}
                 aria-label={lang.TimeSliderLabel}
             />
-            <label className='sandbox__check'>
-                <input type='checkbox' checked={Lighting.isSandboxTimeRunning} onChange={e => Sandbox.setDayTimeRunning(e.target.checked)} />
-                {lang.TimeRunningLabel}
-            </label>
+            <div className='sandbox__timeRow'>
+                <label className='sandbox__check'>
+                    <input type='checkbox' checked={Lighting.isSandboxTimeRunning} onChange={e => Sandbox.setDayTimeRunning(e.target.checked)} />
+                    {lang.TimeRunningLabel}
+                </label>
+                {Lighting.isSandboxTimeRunning ? <>
+                    <input
+                        className='sandbox__speedSlider'
+                        type='range'
+                        min={1}
+                        max={Lighting.SANDBOX_MAX_SPEED}
+                        step={1}
+                        value={Lighting.sandboxSpeed}
+                        onChange={e => Sandbox.setDayTimeSpeed(Number(e.target.value))}
+                        title={lang.TimeSpeedLabel}
+                        aria-label={lang.TimeSpeedLabel}
+                    />
+                    <span className='sandbox__speedValue'>{Lighting.sandboxSpeed}x</span>
+                </> : null}
+            </div>
         </div>;
     }
 

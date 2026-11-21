@@ -207,6 +207,12 @@ export class Sandbox {
         Sandbox.notify();
     }
 
+    /** Скорость хода дня при включённом «Время идёт», 1..Lighting.SANDBOX_MAX_SPEED */
+    static setDayTimeSpeed(speed: number): void {
+        Lighting.sandboxSpeed = Math.max(1, Math.min(Lighting.SANDBOX_MAX_SPEED, speed));
+        Sandbox.notify();
+    }
+
     static setTool(tool: SandboxTool): void {
         Sandbox.tool = tool;
         Sandbox.notify();

@@ -207,6 +207,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         PhaseDawnLabel: 'Рассвет',
         TimeSliderLabel: 'Время суток',
         TimeRunningLabel: 'Время идёт',
+        TimeSpeedLabel: 'Скорость дня',
         DeerLabel: 'Олень',
         HareLabel: 'Заяц',
         WolfLabel: 'Волк',
