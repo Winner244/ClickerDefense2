@@ -1,8 +1,8 @@
 {
  "image": "src/assets/img/temp/deer_idle_frontleft_2.png",
  "cut": true,
- "swing": 16,
- "knee_bend": 38,
+ "swing": 20,
+ "knee_bend": 35,
  "knee_shorten": 0.3,
  "bob": 4,
  "blend": 26,
@@ -219,8 +219,8 @@
    ],
    "near": false,
    "phase": 0.5,
-   "knee_dir": -1,
-   "knee_bend": 20
+   "knee_dir": 1,
+   "knee_bend": 25
   },
   "back_near": {
    "poly": [
@@ -291,9 +291,13 @@
    ],
    "near": true,
    "phase": 0.0,
-   "knee_dir": -1,
-   "knee_bend": 20
+   "knee_dir": 1,
+   "knee_bend": 25
   }
  },
- "erase_grow": 13
+ "erase_grow": 13,
+ "axis": [
+  -0.82,
+  0.58
+ ]
 }

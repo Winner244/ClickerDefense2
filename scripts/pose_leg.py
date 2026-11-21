@@ -49,6 +49,10 @@ def main():
         piece.alpha_composite(cq.rotate_about(lower, v.get("knee", 0), leg["knee"]))
         piece.alpha_composite(upper)
         piece = cq.rotate_about(piece, v.get("swing", 0), leg["hip"])
+        if v.get("shear"):
+            # сдвиг вдоль оси туловища (ракурс три четверти): нога не отрывается от плеча
+            ax, ay = rig.get("axis", [-0.82, -0.58])
+            piece = cq.shear_about(piece, leg["hip"][1], ax * v["shear"], ay * v["shear"])
         dy = v.get("lift", 0)
         if dy:
             moved = Image.new("RGBA", src.size, (0, 0, 0, 0))

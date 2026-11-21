@@ -198,6 +198,8 @@ def leg_frame(piece, leg, t, rig):
     lift = max(0.0, math.cos(a))
     knee = leg.get("knee_bend", rig.get("knee_bend", 35)) * lift * leg.get("knee_dir", 1)
     upper, lower = split_leg(piece, leg["knee"])
+    if rig.get("axis"):
+        return leg_frame_axis(upper, lower, leg, a, lift, rig)
     # ракурс в три четверти: согнутая голень уходит назад «вглубь» — укорачиваем её к колену,
     # чтобы нога не ломалась вбок (knee_shorten — доля укорочения при полном сгибе)
     shorten = leg.get("knee_shorten", rig.get("knee_shorten", 0)) * lift
@@ -210,6 +212,33 @@ def leg_frame(piece, leg, t, rig):
     out.alpha_composite(rotate_about(lower, -knee, leg["knee"]))
     out.alpha_composite(upper)
     return rotate_about(out, swing, leg["hip"])
+
+
+def shear_about(img, cy, sx, sy):
+    """Сдвиг точек ниже линии y = cy вдоль (sx, sy) пропорционально расстоянию до неё:
+    X = x + sx*(y-cy), Y = cy + (1+sy)*(y-cy). Нога «качается» по направлению (sx, sy), а не поворачивается."""
+    k = 1 + sy
+    return img.transform(img.size, Image.AFFINE, (1, -sx / k, sx * cy / k, 0, 1 / k, cy - cy / k),
+                         resample=Image.BICUBIC)
+
+
+def leg_frame_axis(upper, lower, leg, a, lift, rig):
+    """
+    Ракурс в три четверти: нога ходит вдоль туловища. axis — направление «вперёд» на экране
+    (проекция направления движения на землю, напр. вниз-влево [-0.82, 0.58]).
+    Вынос вперёд — копыто смещается по axis; сгиб колена — голень уходит назад (против axis) и вверх.
+    """
+    ax, ay = rig["axis"]
+    swing = math.sin(math.radians(rig.get("swing", 18))) * math.sin(a)
+    bend = math.sin(math.radians(leg.get("knee_bend", rig.get("knee_bend", 35)))) * lift * leg.get("knee_dir", 1)
+    ky = leg["knee"][1]
+    # голень: назад вдоль оси + укорочение (подъём копыта)
+    shorten = leg.get("knee_shorten", rig.get("knee_shorten", 0.3)) * lift
+    lower = shear_about(lower, ky, -ax * bend, -ay * bend - shorten)
+    out = Image.new("RGBA", upper.size, (0, 0, 0, 0))
+    out.alpha_composite(lower)
+    out.alpha_composite(upper)
+    return shear_about(out, leg["hip"][1], ax * swing, ay * swing)
 
 
 def render(body, legs, rig, t):
