@@ -203,6 +203,11 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         SaveButtonLabel: 'Save',
         SavedStatusLabel: 'Saved',
     },
+    DevPanel: {
+        TitleLabel: 'Development',
+        HintLabel: 'Development only. N to hide',
+        DayTimeLabel: 'Time of day',
+    },
     Sandbox: {
         HeaderLabel: 'Sandbox',
         SubtitleLabel: 'Test animations and scripts. The sandbox state is saved separately from the game',

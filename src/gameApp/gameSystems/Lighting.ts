@@ -121,6 +121,13 @@ export class Lighting {
         Lighting.applyCycle(Lighting._sandboxMs);
     }
 
+    /** Игра (панель разработчика): перемотать цикл дня на позицию ms и сохранить */
+    static setGameMs(ms: number): void {
+        Lighting._cycleMs = Math.max(0, Math.min(Lighting.cycleLengthMs - 1, ms));
+        Lighting.saveCycle();
+        Lighting.applyCycle(Lighting._cycleMs);
+    }
+
     /** Песочница: поставить середину фазы суток. Закат и рассвет — одинаковый полумрак, различаются фазой (звери) */
     static setPhase(phase: DayPhase): void {
         const night = Lighting.DAY_MS;

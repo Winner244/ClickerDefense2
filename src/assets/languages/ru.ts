@@ -203,6 +203,11 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         SaveButtonLabel: 'Сохранить',
         SavedStatusLabel: 'Сохранено',
     },
+    DevPanel: {
+        TitleLabel: 'Разработка',
+        HintLabel: 'Только для разработки. N — скрыть',
+        DayTimeLabel: 'Время суток',
+    },
     Sandbox: {
         HeaderLabel: 'Песочница',
         SubtitleLabel: 'Проверка анимаций и скриптов. Состояние песочницы сохраняется отдельно от игры',

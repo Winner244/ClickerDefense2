@@ -21,6 +21,7 @@ import CreatureDialog from '../CreatureDialog/CreatureDialog';
 import MapMoveHint from '../MapMoveHint/MapMoveHint';
 import DayNightIndicator from '../DayNightIndicator/DayNightIndicator';
 import GameLog from '../GameLog/GameLog';
+import DevPanel from '../DevPanel/DevPanel';
 
 type OwnProps = {
     hideTopHeader?: boolean;
@@ -220,6 +221,7 @@ class GameDisplay extends React.Component<Props, State> {
             {this.props.hideTopHeader ? null : <CreatureDialog />}
             {this.props.hideTopHeader ? null : <MapMoveHint />}
             {this.props.hideTopHeader ? null : <GameLog />}
+            {this.props.hideTopHeader ? null : <DevPanel />}
             {!this.props.hideTopHeader && this.state.isTimePaused ? (
                 <div className={clsx(s.gameDisplay__timePause, 'noselect')}>
                     <div className={s.gameDisplay__timePauseLabel}>

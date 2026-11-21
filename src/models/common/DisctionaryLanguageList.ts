@@ -135,6 +135,11 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SaveButtonLabel: string;
         SavedStatusLabel: string;
     },
+    DevPanel: {
+        TitleLabel: string;
+        HintLabel: string;
+        DayTimeLabel: string;
+    },
     Sandbox: {
         HeaderLabel: string;
         SubtitleLabel: string;
