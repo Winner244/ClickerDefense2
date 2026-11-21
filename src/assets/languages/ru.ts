@@ -180,6 +180,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         PhaseDuskLabel: 'Закат',
         PhaseNightLabel: 'Ночь',
         PhaseDawnLabel: 'Рассвет',
+        TimeSliderLabel: 'Время суток',
+        TimeRunningLabel: 'Время идёт',
         DeerLabel: 'Олень',
         HareLabel: 'Заяц',
         WolfLabel: 'Волк',

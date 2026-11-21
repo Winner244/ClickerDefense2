@@ -104,7 +104,7 @@ export class Sandbox {
         Buildings.select(null);
         Buildings.init();
         Buildings.isSandbox = true;
-        Lighting.setPhase('day');
+        Lighting.startSandbox();
         Units.init(); //сохранение жителей выключено, пока не вызван Units.loadSaved
         AnimalsStorage.init(); //то же для зверей
         Animals.init();
@@ -131,8 +131,8 @@ export class Sandbox {
         Sandbox.select(null);
         Buildings.cancelPlacing();
         Buildings.isSandbox = false;
-        Lighting.setNight(false, true); //дальше день и ночь снова идут по циклу
         Sandbox.isActive = false;
+        Lighting.endSandbox(); //дальше день и ночь снова идут по сохранённому циклу
         Gamer.isFrozen = false;
         Sandbox.palette = null;
         Sandbox.timeScale = 1;
@@ -193,6 +193,17 @@ export class Sandbox {
 
     static setDayPhase(phase: DayPhase): void {
         Lighting.setPhase(phase);
+        Sandbox.notify();
+    }
+
+    /** Ползунок времени суток: позиция в цикле, мс */
+    static setDayTime(ms: number): void {
+        Lighting.setSandboxMs(ms);
+        Sandbox.notify();
+    }
+
+    static setDayTimeRunning(isRunning: boolean): void {
+        Lighting.isSandboxTimeRunning = isRunning;
         Sandbox.notify();
     }
 

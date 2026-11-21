@@ -180,6 +180,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         PhaseDuskLabel: 'Dusk',
         PhaseNightLabel: 'Night',
         PhaseDawnLabel: 'Dawn',
+        TimeSliderLabel: 'Time of day',
+        TimeRunningLabel: 'Time passes',
         DeerLabel: 'Deer',
         HareLabel: 'Hare',
         WolfLabel: 'Wolf',

@@ -155,6 +155,13 @@
         }
     }
 
+    &__slider{
+        display: block;
+        width: 100%;
+        margin: 8px 0 2px;
+        cursor: pointer;
+    }
+
     &__check{
         display: flex;
         align-items: center;

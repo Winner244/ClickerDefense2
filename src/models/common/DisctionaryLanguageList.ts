@@ -127,6 +127,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         PhaseDuskLabel: string;
         PhaseNightLabel: string;
         PhaseDawnLabel: string;
+        TimeSliderLabel: string;
+        TimeRunningLabel: string;
         DeerLabel: string;
         HareLabel: string;
         WolfLabel: string;

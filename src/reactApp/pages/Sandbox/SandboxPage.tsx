@@ -4,6 +4,7 @@ import { connect } from 'react-redux';
 import { Game } from '../../../gameApp/gameSystems/Game';
 import { Sandbox, SandboxInfo, SandboxPalette } from '../../../gameApp/gameSystems/Sandbox';
 import { DayNight, DayPhase } from '../../../gameApp/gameSystems/DayNight';
+import { Lighting } from '../../../gameApp/gameSystems/Lighting';
 import { Buildings } from '../../../gameApp/buildings/Buildings';
 import { Menu } from '../../components/Menu/Menu';
 
@@ -141,6 +142,21 @@ export class SandboxPage extends React.Component<Props, State> {
                     onClick={() => Sandbox.setDayPhase(phase)}
                 >{this.phaseLabel(phase)}</button>)}
             </div>
+            <input
+                className='sandbox__slider'
+                type='range'
+                min={0}
+                max={Lighting.cycleLengthMs - 1}
+                step={1000}
+                value={Math.round(Lighting.currentMs)}
+                onChange={e => Sandbox.setDayTime(Number(e.target.value))}
+                title={lang.TimeSliderLabel}
+                aria-label={lang.TimeSliderLabel}
+            />
+            <label className='sandbox__check'>
+                <input type='checkbox' checked={Lighting.isSandboxTimeRunning} onChange={e => Sandbox.setDayTimeRunning(e.target.checked)} />
+                {lang.TimeRunningLabel}
+            </label>
         </div>;
     }
 

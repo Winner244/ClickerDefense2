@@ -30,15 +30,16 @@ export type LightSource = {
  * очищается и на нём рисуются только интерфейсные элементы (курсор, рамка, подписи) — они не затемняются.
  * Альфа мира для выбора объекта мышью сохраняется в отдельный холст (Draw.getPickAlpha).
  * Смена дня и ночи по циклу: DAY_MS день, затем NIGHT_MS ночь (вместе с сумерками и рассветом), положение в цикле сохраняется.
- * В редакторе карты всегда день, в песочнице — день/ночь вручную.
+ * В редакторе карты всегда день, в песочнице — своя позиция в цикле (ползунок и «время идёт»).
  * Клавиша N (только в песочнице) — день/ночь. Источники света дают только строения с `lights` (факел).
  */
 export class Lighting {
     /** 0 — день, 1 — глубокая ночь */
     static nightness: number = 0;
-    private static _target: number = 0;
-    private static _manualPhase: DayPhase | null = null; //фаза, выбранная вручную (песочница)
-    private static readonly TRANSITION_MS: number = 2500; //ручное переключение (песочница)
+    /** Позиция в цикле в песочнице (игровую сохранённую не трогает) */
+    private static _sandboxMs: number = 0;
+    /** Песочница: время идёт */
+    static isSandboxTimeRunning: boolean = false;
 
     static readonly DAY_MS: number = 10 * 60 * 1000;
     static readonly NIGHT_MS: number = 2 * 60 * 1000;
@@ -49,7 +50,7 @@ export class Lighting {
     private static _cycleMs: number = 0;
     private static _sinceSaveMs: number = 0;
     private static _isCycleLoaded: boolean = false;
-    /** Цикл дня и ночи идёт (в игре); иначе — ручной режим */
+    /** Свет считается по позиции в цикле (в игре и в песочнице); в редакторе карты всегда день */
     static isCycle: boolean = true;
 
     private static readonly NIGHT_AMBIENT: RGB = [0.09, 0.12, 0.24];
@@ -100,31 +101,60 @@ export class Lighting {
         return Lighting.nightness > 0.001 && !!Lighting.ensureGl();
     }
 
-    static setNight(isNight: boolean, isInstant: boolean = false): void {
-        Lighting._manualPhase = null;
-        Lighting._target = isNight ? 1 : 0;
-        if (isInstant) {
-            Lighting.nightness = Lighting._target;
-        }
+    /** Позиция в цикле, по которой сейчас считается свет: в песочнице своя, в игре — сохранённая */
+    static get currentMs(): number {
+        return Sandbox.isActive ? Lighting._sandboxMs : Lighting._cycleMs;
     }
 
-    /** Ручной режим (песочница): выставить фазу суток. Закат и рассвет — одинаковый полумрак, различаются фазой (звери) */
-    static setPhase(phase: DayPhase, isInstant: boolean = true): void {
-        Lighting._manualPhase = phase;
-        Lighting._target = phase === 'day' ? 0 : phase === 'night' ? 1 : 0.5;
-        if (isInstant) {
-            Lighting.nightness = Lighting._target;
+    /** Длина всего цикла (день + ночь), мс */
+    static get cycleLengthMs(): number {
+        return Lighting.DAY_MS + Lighting.NIGHT_MS;
+    }
+
+    /** Песочница: поставить позицию в цикле (0..cycleLengthMs) */
+    static setSandboxMs(ms: number): void {
+        Lighting._sandboxMs = Math.max(0, Math.min(Lighting.cycleLengthMs - 1, ms));
+        Lighting.applyCycle(Lighting._sandboxMs);
+    }
+
+    /** Песочница: поставить середину фазы суток. Закат и рассвет — одинаковый полумрак, различаются фазой (звери) */
+    static setPhase(phase: DayPhase): void {
+        const night = Lighting.DAY_MS;
+        const tw = Lighting.TWILIGHT_MS;
+        const ms = phase === 'day' ? 0
+            : phase === 'dusk' ? night + tw / 2
+            : phase === 'night' ? night + Lighting.NIGHT_MS / 2
+            : night + Lighting.NIGHT_MS - tw / 2;
+        Lighting.setSandboxMs(ms);
+    }
+
+    /** Начало песочницы: день, время стоит */
+    static startSandbox(): void {
+        Lighting.isSandboxTimeRunning = false;
+        Lighting.setSandboxMs(0);
+    }
+
+    /** Конец песочницы: вернуть свет по сохранённой позиции цикла игры */
+    static endSandbox(): void {
+        if (!Lighting._isCycleLoaded) {
+            Lighting.loadCycle();
         }
-        DayNight.phase = phase;
+        Lighting.applyCycle(Lighting._cycleMs);
+    }
+
+    private static applyCycle(ms: number): void {
+        Lighting.nightness = Lighting.cycleNightness(ms);
+        DayNight.phase = Lighting.cyclePhase(ms);
     }
 
     /** Перейти к началу следующей фазы (ночи или дня) */
     static skipPhase(): void {
-        if (!Lighting.isCycle) {
-            Lighting.setPhase(Lighting._target > 0.5 ? 'day' : 'night', false);
+        const next = Lighting.currentMs < Lighting.DAY_MS ? Lighting.DAY_MS : 0;
+        if (Sandbox.isActive) {
+            Lighting.setSandboxMs(next);
             return;
         }
-        Lighting._cycleMs = Lighting._cycleMs < Lighting.DAY_MS ? Lighting.DAY_MS : 0;
+        Lighting._cycleMs = next;
         Lighting.saveCycle();
     }
 
@@ -168,50 +198,42 @@ export class Lighting {
     }
 
     /**
-     * @param isCycle — идёт ли цикл дня и ночи (в игре); иначе ручной режим (песочница)
+     * @param isGame — обычная игра: позиция цикла сохраняется; иначе (песочница) своя позиция, которую можно двигать и останавливать
      * @param isForceDay — всегда день (редактор карты)
      */
-    static logic(drawsDiffMs: number, isCycle: boolean = true, isForceDay: boolean = false): void {
-        Lighting.updateLogic(drawsDiffMs, isCycle, isForceDay);
+    static logic(drawsDiffMs: number, isGame: boolean = true, isForceDay: boolean = false): void {
+        Lighting.updateLogic(drawsDiffMs, isGame, isForceDay);
         DayNight.nightness = Lighting.nightness;
         DayNight.isCycle = Lighting.isCycle;
-        DayNight.cycleMs = Lighting._cycleMs;
+        DayNight.cycleMs = Lighting.currentMs;
         DayNight.dayMs = Lighting.DAY_MS;
         DayNight.nightMs = Lighting.NIGHT_MS;
     }
 
-    private static updateLogic(drawsDiffMs: number, isCycle: boolean, isForceDay: boolean): void {
+    private static updateLogic(drawsDiffMs: number, isGame: boolean, isForceDay: boolean): void {
         Lighting._time += drawsDiffMs;
-        Lighting.isCycle = isCycle && !isForceDay;
+        Lighting.isCycle = !isForceDay;
         if (isForceDay) {
             Lighting.nightness = 0;
             DayNight.phase = 'day';
             return;
         }
-        if (Lighting.isCycle) {
-            if (!Lighting._isCycleLoaded) {
-                Lighting.loadCycle();
+        if (!isGame) {
+            if (Lighting.isSandboxTimeRunning) {
+                Lighting._sandboxMs = (Lighting._sandboxMs + drawsDiffMs) % Lighting.cycleLengthMs;
             }
-            Lighting._cycleMs = (Lighting._cycleMs + drawsDiffMs) % (Lighting.DAY_MS + Lighting.NIGHT_MS);
-            Lighting.nightness = Lighting.cycleNightness(Lighting._cycleMs);
-            Lighting._target = Lighting.nightness > 0.5 ? 1 : 0;
-            DayNight.phase = Lighting.cyclePhase(Lighting._cycleMs);
-            Lighting._sinceSaveMs += drawsDiffMs;
-            if (Lighting._sinceSaveMs >= Lighting.SAVE_EVERY_MS) {
-                Lighting.saveCycle();
-            }
+            Lighting.applyCycle(Lighting._sandboxMs);
             return;
         }
-        const step = drawsDiffMs / Lighting.TRANSITION_MS;
-        if (Lighting.nightness < Lighting._target) {
-            Lighting.nightness = Math.min(Lighting._target, Lighting.nightness + step);
+        if (!Lighting._isCycleLoaded) {
+            Lighting.loadCycle();
         }
-        else if (Lighting.nightness > Lighting._target) {
-            Lighting.nightness = Math.max(Lighting._target, Lighting.nightness - step);
+        Lighting._cycleMs = (Lighting._cycleMs + drawsDiffMs) % Lighting.cycleLengthMs;
+        Lighting.applyCycle(Lighting._cycleMs);
+        Lighting._sinceSaveMs += drawsDiffMs;
+        if (Lighting._sinceSaveMs >= Lighting.SAVE_EVERY_MS) {
+            Lighting.saveCycle();
         }
-        DayNight.phase = Lighting._manualPhase ?? (Lighting._target > 0.5
-            ? (Lighting.nightness < 1 ? 'dusk' : 'night')
-            : (Lighting.nightness > 0 ? 'dawn' : 'day'));
     }
 
     // ---------- буфер нормалей ----------
