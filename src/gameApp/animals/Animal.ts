@@ -124,6 +124,14 @@ export class Animal extends AttackedObject {
     protected deadBodyRotationCcw: number = 0; //поворот туши против часовой (градусы) для картинки мордой влево
     private _deadShiftX: number = 0; //текущий сдвиг туши в пикселях (для отрисовки и наведения)
     private _deadShiftY: number = 0;
+    private _pivotShiftX: number = 0; //сдвиг кадра при падении: поворот вокруг центра видимой части картинки, а не рамки
+    private _pivotShiftY: number = 0;
+    protected fallEndScale: number | null = null; //масштаб тела в конце падения; null — по площади туши к телу
+    private _fallScale: number = 1; //уменьшение тела во время падения (к размеру туши)
+    private _fallPivotX: number = 0; //центр тела на экране, вокруг которого идёт уменьшение
+    private _fallPivotY: number = 0;
+    /** Центр и размер непрозрачной части картинки в долях её размера (ключ — src) */
+    private static readonly _contentCenters: Map<string, { cx: number; cy: number; w: number; h: number }> = new Map();
 
     constructor(
         x: number,
@@ -229,7 +237,7 @@ export class Animal extends AttackedObject {
 
     /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает */
     onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number): void {
-        if (this.isDowned || this.isRemoved) {
+        if (this.isDowned || this.isRemoved || this.isTamed) { //на домашних не охотятся
             return;
         }
         // мир → система спрайта: снять поворот, затем отражение
@@ -272,7 +280,7 @@ export class Animal extends AttackedObject {
 
     /** Укус хищника */
     onBitten(damage: number, x: number, y: number): void {
-        if (this.isDowned || this.isRemoved) {
+        if (this.isDowned || this.isRemoved || this.isTamed) { //домашних хищники не добывают
             return;
         }
         this.applyDamage(damage, x, y, null, true);
@@ -459,8 +467,14 @@ export class Animal extends AttackedObject {
                 this.snapStuckArrow(a, lx * cos - a.y * sin, lx * sin + a.y * cos);
             }
             const angle = (flip > 0 ? a.angle : Math.PI - a.angle) + rad;
-            const tipX = this.centerX + a.snapX + Math.cos(angle) * buried;
-            const tipY = this.centerY + a.snapY + Math.sin(angle) * buried;
+            let entryX = this.centerX + this._pivotShiftX + a.snapX;
+            let entryY = this.centerY + this._pivotShiftY + a.snapY;
+            if (this._fallScale !== 1) { //тело уменьшается при падении — точка входа стрелы вместе с ним
+                entryX = this._fallPivotX + (entryX - this._fallPivotX) * this._fallScale;
+                entryY = this._fallPivotY + (entryY - this._fallPivotY) * this._fallScale;
+            }
+            const tipX = entryX + Math.cos(angle) * buried;
+            const tipY = entryY + Math.sin(angle) * buried;
             ctx.globalAlpha = Math.min(1, (Animal.STUCK_ARROW_LIFE_MS - (now - a.bornAt)) / Animal.STUCK_ARROW_FADE_MS);
             Arrows.drawArrow(tipX, tipY, angle, this.isDowned ? 0.45 : 0, Animal.STUCK_ARROW_VISIBLE, ctx);
         });
@@ -481,6 +495,31 @@ export class Animal extends AttackedObject {
     }
 
     /** Картинка туши в натуральном размере (× scale) со сдвигом — общая для убитого животного и позы «Туша» в песочнице */
+    /**
+     * Сдвиг центра туши от центра рамки (px): вниз и назад (против взгляда) в долях её размера
+     * + смещение видимого тела в картинке «стоит» от центра рамки — туша ложится там, где упало тело.
+     * Без размеров — по картинке туши (для плавного сдвига во время падения, до построения canvas)
+     */
+    private getDeadBodyShift(w: number | null = null, h: number | null = null): { x: number; y: number } {
+        const img = this.imageCollection.deadImage;
+        if (w === null || h === null) {
+            if (!img || !img.width) {
+                return { x: 0, y: 0 };
+            }
+            const iw = img.width * this.scale;
+            const ih = img.height * this.scale;
+            const rad = this.deadBodyRotationCcw * Math.PI / 180;
+            w = Math.round(iw * Math.abs(Math.cos(rad)) + ih * Math.abs(Math.sin(rad)));
+            h = Math.round(iw * Math.abs(Math.sin(rad)) + ih * Math.abs(Math.cos(rad)));
+        }
+        const initial = this.imageCollection.initialImage;
+        const bodyShiftX = initial && initial.width ? (Animal.getContentCenter(initial).cx - 0.5) * this.width : 0;
+        return {
+            x: Math.round((w * this.deadBodyShiftBack + bodyShiftX) * (this.isLeft ? 1 : -1)),
+            y: Math.round(h * this.deadBodyShiftDown),
+        };
+    }
+
     protected renderDeadBody(): boolean {
         const img = this.imageCollection.deadImage;
         if (!img || !img.width) {
@@ -513,9 +552,11 @@ export class Animal extends AttackedObject {
             ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
             this._deadCanvas[key] = canvas;
         }
-        // сдвиг туши: вниз и назад (против направления взгляда), в долях её размера
-        this._deadShiftX = Math.round(canvas.width * this.deadBodyShiftBack * (this.isLeft ? 1 : -1));
-        this._deadShiftY = Math.round(canvas.height * this.deadBodyShiftDown);
+        const shift = this.getDeadBodyShift(canvas.width, canvas.height);
+        this._deadShiftX = shift.x;
+        this._deadShiftY = shift.y;
+        this._pivotShiftX = this._pivotShiftY = 0;
+        this._fallScale = 1;
         this.drawObject(0, canvas, 1, this.x + this._deadShiftX, this.y + this._deadShiftY);
         return true;
     }
@@ -582,7 +623,86 @@ export class Animal extends AttackedObject {
         isInvertAnimation: boolean = false,
     ) {
         this.trackMoveDirection();
+        this._pivotShiftX = this._pivotShiftY = 0;
+        this._fallScale = 1;
+        if (this.angle && imageOrAnimation instanceof HTMLImageElement) {
+            // AttackedObject вращает вокруг центра рамки; у картинок с пустыми полями (заяц) видимое тело
+            // смещено от него — поворот вокруг центра тела = поворот вокруг рамки + сдвиг (d - R·d)
+            const c = Animal.getContentCenter(imageOrAnimation);
+            const dx = (c.cx - 0.5) * this.width * (invertSign < 0 ? -1 : 1);
+            const dy = (c.cy - 0.5) * this.height;
+            const rad = this.angle * Math.PI / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+            this._pivotShiftX = dx - (dx * cos - dy * sin);
+            this._pivotShiftY = dy - (dx * sin + dy * cos);
+            const deadImg = this.imageCollection.deadImage;
+            if (this.isDowned && this._fallMs > 0 && deadImg && deadImg.width) {
+                // во время падения центр тела плавно переезжает туда, где ляжет туша, а размер плавно уменьшается до неё
+                const t = 1 - this._fallMs / Animal.FALL_DURATION_MS;
+                const dead = this.getDeadBodyShift();
+                this._pivotShiftX += (dead.x - dx) * t;
+                this._pivotShiftY += (dead.y - dy) * t;
+                // итоговый масштаб — по площади видимого тела: туша (обрезана по содержимому) / картинка «стоит»
+                const bodyArea = c.w * this.width * c.h * this.height;
+                const deadArea = deadImg.width * this.scale * deadImg.height * this.scale;
+                const endScale = this.fallEndScale
+                    ?? (bodyArea > 0 ? Math.min(1, Math.max(0.5, Math.sqrt(deadArea / bodyArea))) : 1);
+                this._fallScale = 1 + (endScale - 1) * t;
+                this._fallPivotX = (x ?? this.x) + this.width / 2 + dx + (dead.x - dx) * t;
+                this._fallPivotY = (y ?? this.y) + this.height / 2 + dy + (dead.y - dy) * t;
+            }
+            x = (x ?? this.x) + this._pivotShiftX;
+            y = (y ?? this.y) + this._pivotShiftY;
+        }
+        if (this._fallScale !== 1) {
+            Draw.ctx.save();
+            Draw.ctx.translate(this._fallPivotX, this._fallPivotY);
+            Draw.ctx.scale(this._fallScale, this._fallScale);
+            Draw.ctx.translate(-this._fallPivotX, -this._fallPivotY);
+            super.drawObject(drawsDiffMs, imageOrAnimation, invertSign, x, y, filter, isInvertAnimation);
+            Draw.ctx.restore();
+            return;
+        }
         super.drawObject(drawsDiffMs, imageOrAnimation, invertSign, x, y, filter, isInvertAnimation);
+    }
+
+    /** Центр непрозрачной части картинки (доли ширины/высоты), считается один раз на картинку */
+    private static getContentCenter(img: HTMLImageElement): { cx: number; cy: number; w: number; h: number } {
+        const cached = Animal._contentCenters.get(img.src);
+        if (cached) {
+            return cached;
+        }
+        let result = { cx: 0.5, cy: 0.5, w: 1, h: 1 };
+        if (img.width && img.height) {
+            const canvas = new OffscreenCanvas(img.width, img.height);
+            const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | null;
+            if (ctx) {
+                ctx.drawImage(img, 0, 0);
+                const data = ctx.getImageData(0, 0, img.width, img.height).data;
+                let minX = img.width, minY = img.height, maxX = -1, maxY = -1;
+                for (let py = 0; py < img.height; py++) {
+                    for (let px = 0; px < img.width; px++) {
+                        if (data[(py * img.width + px) * 4 + 3] > 128) {
+                            if (px < minX) minX = px;
+                            if (px > maxX) maxX = px;
+                            if (py < minY) minY = py;
+                            if (py > maxY) maxY = py;
+                        }
+                    }
+                }
+                if (maxX >= 0) {
+                    result = {
+                        cx: (minX + maxX + 1) / 2 / img.width,
+                        cy: (minY + maxY + 1) / 2 / img.height,
+                        w: (maxX - minX + 1) / img.width,
+                        h: (maxY - minY + 1) / img.height,
+                    };
+                }
+            }
+        }
+        Animal._contentCenters.set(img.src, result);
+        return result;
     }
 
     /**

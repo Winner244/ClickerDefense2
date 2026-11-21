@@ -40,7 +40,7 @@ export class Deer extends Animal {
 
     radius: number;
     protected deadBodyShiftBack: number = 0; //туша лежит на боку поперёк, вид сверху под 45°
-    protected deadBodyShiftDown: number = 0.4; //туша: низ на уровне копыт стоящего оленя
+    protected deadBodyShiftDown: number = 0.695; //туша: низ на уровне копыт стоящего оленя
     protected deadBodyRotationCcw: number = 0; //картинка уже лежит горизонтально
 
     private readonly _spawnX: number;

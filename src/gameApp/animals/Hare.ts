@@ -35,6 +35,8 @@ export class Hare extends Animal {
 
     radius: number;
 
+    protected deadBodyShiftDown: number = 0.5; //туша: низ на уровне лап сидящего зайца (лапы у нижнего края рамки)
+
     private readonly _spawnX: number;
     private readonly _spawnY: number;
 
