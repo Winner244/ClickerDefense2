@@ -51,7 +51,7 @@ export type PetMode = 'follow' | 'stay';
  * Игрок рубит волка мечом: 5 ударов — волк падает, затем его можно разделать на мясо.
  * Приручение: волк кусает жителя с мясом — тот роняет мясо; волк скалится над ним 5 с. Если за это время увести жителей,
  * волк съедает мясо (+1 к приручению). После 5 кормлений волк домашний: следует за жителями, охраняет их и слушается приказов.
- * Домашний волк сам помогает жителям охотиться: загоняет и кусает их добычу, но тушу не ест — её разделывает житель.
+ * Домашний волк сам помогает жителям охотиться: зверя, в которого житель попал стрелой, загоняет и кусает, но тушу не ест — её разделывает житель.
  */
 export class Wolf extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
@@ -936,13 +936,13 @@ export class Wolf extends Animal {
         return best;
     }
 
-    /** Живая добыча, на которую охотится житель поблизости (ближайший к волку охотник) */
+    /** Живая добыча, в которую уже попал стрелой житель поблизости (ближайший к волку охотник). Пока не стрельнули — волк зверя не спугивает */
     private findHuntToHelp(): Animal | null {
         let best: Animal | null = null;
         let bestDist = Wolf.PET_HELP_HUNT_RADIUS;
         for (const a of Animals.all) {
             const hunter = a.huntedBy;
-            if (a === this || a.isDowned || a.isRemoved || a.isTamed || a.isAutoHuntExcluded || !(hunter instanceof Villager) || hunter.isDead) {
+            if (a === this || a.isDowned || a.isRemoved || a.isTamed || a.isAutoHuntExcluded || !a.isArrowHit || !(hunter instanceof Villager) || hunter.isDead) {
                 continue;
             }
             const d = Math.hypot(hunter.footX - this.centerX, hunter.footY - this.centerY);

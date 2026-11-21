@@ -98,6 +98,7 @@ export class Animal extends AttackedObject {
     isRespawnQueued: boolean = false; //гибель уже учтена — таймер респавна запущен (не ставить второй раз)
     butcherClicks: number = 0; //прогресс разделки игроком
     huntedBy: object | null = null; //житель, который охотится/разделывает
+    isArrowHit: boolean = false; //в зверя уже попала стрела жителя — домашний волк помогает его добить
 
     // ---------- хищники ----------
     isPredator: boolean = false; //хищник (волк): игрок бьёт его мечом, а не стреляет из лука
@@ -255,6 +256,7 @@ export class Animal extends AttackedObject {
             snapX: 0,
             snapY: 0,
         });
+        this.isArrowHit = true;
         this.applyDamage(1, hitX, hitY, null, false);
         if (this._health <= 0) {
             this.fallDown();
