@@ -193,7 +193,7 @@ def rotate_about(img, angle, center):
 def leg_frame(piece, leg, t, rig):
     """Нога в фазе t: бедро качается синусом, колено сгибается, пока нога переносится вперёд."""
     a = 2 * math.pi * (t + leg.get("phase", 0))
-    swing = rig.get("swing", 18) * math.sin(a)  # >0 — нога вынесена вперёд (влево)
+    swing = leg.get("swing", rig.get("swing", 18)) * math.sin(a)  # >0 — нога вынесена вперёд (влево)
     # перенос вперёд — когда угол растёт (cos > 0): нога в воздухе, колено согнуто
     lift = max(0.0, math.cos(a))
     knee = leg.get("knee_bend", rig.get("knee_bend", 35)) * lift * leg.get("knee_dir", 1)
