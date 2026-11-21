@@ -1,0 +1,167 @@
+"""Ноги из кадров Qwen под корпус и руки cutout (rig cutout_quadruped.py).
+
+Скриптовые ноги (сдвиг/растяжение) выглядят неестественно, а у Qwen ноги в шаге живые, но корпус дёргается.
+Здесь: корпус и руки — из rig (с покачиванием motion), ноги — из кадра Qwen.
+Кадр Qwen совмещается с картинкой «стоит» по туловищу (подбор масштаба и сдвига по совпадению альфы
+выше бёдер), ноги берутся ниже линии --cut (по умолчанию — самое верхнее бедро rig) с плавным переходом
+и только в полосе ног по X (руки Qwen не попадают). Ноги рисуются под корпусом.
+
+  python scripts/legs_transplant.py scripts/rigs/villager_front.json --name vt_front \
+      --a src/assets/img/temp/vw_front_a_1_cut.png --b src/assets/img/temp/vwm_front_1_cut.png --mirror-b
+  -> temp/vt_front_s.png, _a.png, _b.png (общий холст, как cutout_biped3.py)
+"""
+import argparse
+import copy
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageOps
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cutout_quadruped as cq  # noqa: E402
+
+
+def load_cut(rig):
+    cut_path = cq.PROJECT_ROOT / (str(Path(rig["image"]).with_suffix("")) + "_cut.png")
+    if cut_path.exists():
+        img = Image.open(cut_path).convert("RGBA")
+        img.putalpha(img.getchannel("A").point(lambda v: 0 if v < 40 else v))
+        return img
+    img = cq.load_source(rig)
+    img.save(cut_path)
+    return img
+
+
+def register(stand, frame, cut_y, step=4):
+    """Масштаб и сдвиг кадра Qwen, при которых туловище (выше cut_y) совпадает с «стоит». Поиск на уменьшенных картинках."""
+    w, h = stand.size
+    sa = np.array(stand.getchannel("A").resize((w // step, h // step))) > 100
+    sa[cut_y // step:] = False
+    best = None
+    for s in np.arange(0.86, 1.16, 0.01):
+        fw, fh = int(frame.width * s / step), int(frame.height * s / step)
+        fa = np.array(frame.getchannel("A").resize((fw, fh))) > 100
+        # центр туловища: совмещаем верх фигуры и центр по X, затем уточняем перебором
+        ys, xs = np.where(sa)
+        fys, fxs = np.where(fa)
+        dx0 = int(xs.mean() - fxs[fys < fys.min() + (ys.max() - ys.min())].mean())
+        dy0 = int(ys.min() - fys.min())
+        for dy in range(dy0 - 6, dy0 + 7):
+            for dx in range(dx0 - 8, dx0 + 9):
+                canvas = np.zeros_like(sa)
+                y0, x0 = max(0, dy), max(0, dx)
+                y1, x1 = min(sa.shape[0], dy + fh), min(sa.shape[1], dx + fw)
+                if y1 <= y0 or x1 <= x0:
+                    continue
+                canvas[y0:y1, x0:x1] = fa[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+                canvas[cut_y // step:] = False
+                inter = (canvas & sa).sum()
+                union = (canvas | sa).sum()
+                iou = inter / max(1, union)
+                if best is None or iou > best[0]:
+                    best = (iou, s, dx * step, dy * step)
+    return best
+
+
+def place(frame, size, s, dx, dy):
+    f = frame.resize((round(frame.width * s), round(frame.height * s)), Image.LANCZOS)
+    big = Image.new("RGBA", (size[0] + 2000, size[1] + 2000), (0, 0, 0, 0))
+    big.alpha_composite(f, (dx + 1000, dy + 1000))
+    return big.crop((1000, 1000, 1000 + size[0], 1000 + size[1]))
+
+
+def legs_layer(placed, cut_y, x0, x1, blend):
+    a = np.array(placed.getchannel("A")).astype(np.float32)
+    h, w = a.shape
+    rows = np.arange(h)[:, None].astype(np.float32)
+    cols = np.arange(w)[None, :].astype(np.float32)
+    wy = np.clip((rows - (cut_y - blend)) / blend, 0, 1)  # к линии бёдер ноги уже непрозрачные — без щели
+    wx = np.clip((cols - x0) / 10, 0, 1) * np.clip((x1 - cols) / 10, 0, 1)
+    res = a * wy * wx
+    # кисти Qwen ниже линии бёдер — отдельные мелкие куски: оставляем только крупные связные области (ноги)
+    from scipy import ndimage
+    labels, n = ndimage.label(res > 60)
+    if n > 1:
+        sizes = ndimage.sum(np.ones_like(res), labels, range(1, n + 1))
+        keep = np.isin(labels, 1 + np.where(sizes >= sizes.max() * 0.25)[0])
+        keep = ndimage.binary_dilation(keep, iterations=3)
+        res = res * keep
+    out = placed.copy()
+    out.putalpha(Image.fromarray(res.astype(np.uint8)))
+    return out
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("rig", type=Path)
+    p.add_argument("--name", required=True)
+    p.add_argument("--a", type=Path, required=True, help="кадр Qwen для шага a (вырезанный фон)")
+    p.add_argument("--b", type=Path, required=True)
+    p.add_argument("--mirror-a", action="store_true", help="кадр сгенерирован от отражённого исходника — отразить обратно")
+    p.add_argument("--mirror-b", action="store_true")
+    p.add_argument("--cut", type=int, help="линия, ниже которой ноги берутся из Qwen (px исходника)")
+    p.add_argument("--blend", type=int, default=30)
+    p.add_argument("--pad-x", type=int, default=90, help="запас полосы ног по X за контурами ног rig")
+    p.add_argument("--lag", type=float, default=0.08)
+    p.add_argument("--stub", type=int, default=0, help="обрубок исходных ног ниже бедра, px")
+    p.add_argument("--swap-arms", action="store_true", help="руки в противофазе к ногам Qwen: поменять фазы рук местами")
+    a = p.parse_args()
+
+    rig = json.loads(a.rig.read_text(encoding="utf-8"))
+    src = load_cut(rig)
+    rig_c = dict(rig, cut=False)
+    legs_rig = {k: v for k, v in rig["legs"].items() if k.startswith("leg")}
+    cut_y = a.cut or min(l["hip"][1] for l in legs_rig.values())
+    xs = [pt[0] for l in legs_rig.values() for pt in l["poly"]]
+    x0, x1 = min(xs) - a.pad_x, max(xs) + a.pad_x
+
+    ground = src.getbbox()[3]
+    # обрубок исходных ног (stub) не нужен — под туникой будут ноги Qwen, иначе виден прямой срез
+    rig_c["stub"] = a.stub
+    body, parts = cq.split(src, rig_c)
+    arms_rig = copy.deepcopy(rig_c)
+    arms_rig["legs"] = {k: v for k, v in rig_c["legs"].items() if not k.startswith("leg")}
+    still = copy.deepcopy(arms_rig)
+    still.pop("motion", None)
+    for l in still["legs"].values():
+        l["swing"] = 0
+    still["swing"] = 0
+
+    # «стоит» — исходные ноги как есть
+    stand = cq.render(body, parts, dict(still, legs={**still["legs"], **{k: dict(v, swing=0, knee_bend=0, knee_shorten=0) for k, v in legs_rig.items()}}), 0.0)
+
+    frames = [stand]
+    for path, mirror, t in ((a.a, a.mirror_a, 0.75 + a.lag), (a.b, a.mirror_b, 0.25 + a.lag)):
+        q = Image.open(path).convert("RGBA")
+        if mirror:
+            q = ImageOps.mirror(q)
+        iou, s, dx, dy = register(src, q, cut_y)
+        print(path.name, "iou %.3f scale %.2f dx %d dy %d" % (iou, s, dx, dy))
+        legs = legs_layer(place(q, src.size, s, dx, dy), cut_y, x0, x1, a.blend)
+        # длина ног: опорная стопа на той же земле, что у «стоит» (растяжение только по вертикали от линии бёдер)
+        lb = legs.getbbox()[3]
+        k = (ground - cut_y) / max(1, lb - cut_y)
+        if 0.85 < k < 1.2 and abs(k - 1) > 0.01:
+            lh = legs.height
+            legs = legs.transform(legs.size, Image.AFFINE, (1, 0, 0, 0, 1 / k, cut_y - cut_y / k), resample=Image.BICUBIC)
+        print("   legs stretch %.3f" % k)
+        tt = t if not a.swap_arms else t + 0.5
+        upper = cq.render(body, {k: v for k, v in parts.items() if not k.startswith("leg")}, arms_rig, tt)
+        f = Image.new("RGBA", src.size, (0, 0, 0, 0))
+        f.alpha_composite(legs)
+        f.alpha_composite(upper)
+        frames.append(f)
+
+    box = None
+    for f in frames:
+        b = f.getbbox()
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    for f, k in zip(frames, "sab"):
+        f.crop(box).save(cq.DEFAULT_OUT / f"{a.name}_{k}.png")
+    print("->", cq.DEFAULT_OUT / f"{a.name}_[sab].png")
+
+
+if __name__ == "__main__":
+    main()
