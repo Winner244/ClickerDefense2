@@ -204,7 +204,9 @@ export class Game {
 		// Спящая вкладка (игра открыта и в другой) логику не считает — ждёт переключения на себя.
 		if (Sandbox.isActive) {
 			Resources.logic(drawsDiffMs);
-			SmokeSpiders.logic(drawsDiffMs);
+			if (Sandbox.isLiveNight) {
+				SmokeSpiders.logic(drawsDiffMs); //«Живая ночь» — ночью приходят дымные пауки
+			}
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			Units.logic(drawsDiffMs);
 			Sandbox.logic(drawsDiffMs);

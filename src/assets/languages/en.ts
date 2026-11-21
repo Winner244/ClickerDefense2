@@ -215,6 +215,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         TimeSliderLabel: 'Time of day',
         TimeRunningLabel: 'Time passes',
         TimeSpeedLabel: 'Day speed',
+        LiveNightLabel: 'Living night',
         DeerLabel: 'Deer',
         HareLabel: 'Hare',
         SmokeSpiderLabel: 'Smoke spider',

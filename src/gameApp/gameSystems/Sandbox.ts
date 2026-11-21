@@ -60,6 +60,7 @@ export class Sandbox {
     static timeScale: number = 1;
     static isTimePaused: boolean = false;
     static isRun: boolean = false; //ходить бегом (Shift — наоборот)
+    static isLiveNight: boolean = false; //«Живая ночь»: ночью приходят дымные пауки, как в игре
     static isUiHovered: boolean = false;
 
     static readonly ICONS: Record<SandboxPalette, string> = {
@@ -104,6 +105,7 @@ export class Sandbox {
         Sandbox.tool = 'control';
         Sandbox.timeScale = 1;
         Sandbox.isTimePaused = false;
+        Sandbox.isLiveNight = false;
         Sandbox._keys.clear();
 
         CreatureInfo.close();
@@ -255,6 +257,11 @@ export class Sandbox {
     /** Один кадр вперёд (на паузе) */
     static stepFrame(): void {
         Sandbox._stepMs += Sandbox.STEP_MS;
+    }
+
+    static setLiveNight(isOn: boolean): void {
+        Sandbox.isLiveNight = isOn;
+        Sandbox.notify();
     }
 
     static setRun(isRun: boolean): void {

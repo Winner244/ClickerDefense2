@@ -174,6 +174,10 @@ export class SandboxPage extends React.Component<Props, State> {
                     <span className='sandbox__speedValue'>{Lighting.sandboxSpeed}x</span>
                 </> : null}
             </div>
+            <label className='sandbox__check'>
+                <input type='checkbox' checked={Sandbox.isLiveNight} onChange={e => Sandbox.setLiveNight(e.target.checked)} />
+                {lang.LiveNightLabel}
+            </label>
         </div>;
     }
 
