@@ -124,7 +124,9 @@
    ],
    "near": false,
    "phase": 0.0,
-   "erase_grow": 3
+   "erase_grow": 3,
+   "knee_bend": 8,
+   "knee_shorten": 0.15
   },
   "leg_near": {
    "poly": [
@@ -179,7 +181,9 @@
    ],
    "near": true,
    "phase": 0.5,
-   "erase_grow": 3
+   "erase_grow": 3,
+   "knee_bend": 8,
+   "knee_shorten": 0.15
   },
   "arm_near": {
    "poly": [
