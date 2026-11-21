@@ -95,7 +95,7 @@ export class Wolf extends Animal {
     static readonly BITE_DAMAGE: number = 2;
     static readonly VILLAGER_DETECT_RADIUS: number = 260; //житель ближе — атакует (меньше дальности лука жителя)
     static readonly VILLAGER_BITE_DAMAGE: number = 2;
-    static readonly VILLAGER_BITE_PAUSE_MS: number = 650; //пауза между укусами жителя
+    static readonly VILLAGER_BITE_PAUSE_MS: number = 490; //пауза между укусами жителя (укус 4×130 + пауза ≈ 1 с, как раньше)
     static readonly SNARL_MS: number = 700;
     static readonly EAT_MS: number = 6000;
     static readonly EAT_HEAL_FULL_MS: number = 6000; //пока ест добычу/мясо — от 0 до полного здоровья за столько мс
@@ -119,7 +119,7 @@ export class Wolf extends Animal {
 
     // кадры спрайт-листов
     private static readonly FRAMES = { walking: 4, running: 4, snarl: 4, bite: 4, eating: 3, sleeping: 2 };
-    private static readonly BITE_FRAME_MS: number = 90;
+    private static readonly BITE_FRAME_MS: number = 130; //при 90 рывок мелькал и между укусами был виден в основном оскал
 
     radius: number;
 
@@ -197,7 +197,7 @@ export class Wolf extends Animal {
         this._stageMs = Helper.getRandom(500, 2500);
 
         const f = Wolf.FRAMES;
-        this._animSnarl = new AnimationInfinite(f.snarl, f.snarl * 200, Wolf.extraImages.snarl); //оскал слабее → сильнее → слабее: [слабый, средний, сильный, средний]
+        this._animSnarl = new AnimationInfinite(f.snarl, f.snarl * 200, Wolf.extraImages.snarl); //оскал с закрытой пастью слабее → сильнее: [слабый, сильный, сильный, слабый]
         this._animBite = new Animation(f.bite, f.bite * Wolf.BITE_FRAME_MS, Wolf.extraImages.bite); //[замах, рывок с открытой пастью, пасть захлопнута, возврат]
         this._animSleeping = new AnimationInfinite(f.sleeping, f.sleeping * 1300, Wolf.extraImages.sleeping);
 
