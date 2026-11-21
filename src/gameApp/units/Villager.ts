@@ -44,7 +44,7 @@ type Task =
     | { kind: 'chop'; tree: Tree; phase: 'go' | 'chop' | 'waitLog' | 'toLog' | 'deliver'; hits: number; wood: Wood | null }
     | { kind: 'gather'; source: ResourceMined; phase: 'go' | 'gather' | 'deliver'; picks: number }
     // auto — охота по приказу: после сдачи мяса житель сам ищет следующую добычу
-    | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean }
+    | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean; isOrdered?: boolean } //isOrdered — цель указал игрок: на другую не переключаемся
     | { kind: 'huntWait'; scanMs: number } //охотник ждёт появления добычи
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
     | { kind: 'pickup'; load: ResourceCollected } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш
@@ -549,10 +549,14 @@ export class Villager {
     orderHunt(animal: Animal): void {
         if (this._task.kind === 'hunt' && this._task.animal === animal) {
             this._task.auto = true;
+            this._task.isOrdered = true;
             return;
         }
         this._tameTarget = null;
         this.commandHunt(animal);
+        if (this._task.kind === 'hunt' && this._task.animal === animal) {
+            this._task.isOrdered = true; //указанную цель сперва добиваем, потом — ближайшие
+        }
     }
 
     commandHunt(animal: Animal): void {
@@ -704,6 +708,15 @@ export class Villager {
                 this.resumeDayTask(dayTask);
             }
         }
+    }
+
+    /** Приказ игрока: чинить это строение (потом — другие повреждённые) */
+    commandRepair(building: Building): void {
+        this.dropCarry();
+        this.releaseAnimal();
+        this._tameTarget = null;
+        this._task = { kind: 'repair', building, phase: 'go', then: null };
+        this._actionMs = 0;
     }
 
     /** Ближайшее повреждённое строение, которое можно чинить (null — нет или не хватает древесины) */
@@ -1754,7 +1767,7 @@ export class Villager {
             }
             return;
         }
-        if ((task.phase === 'chase' || task.phase === 'aim') && !animal.isDowned) {
+        if ((task.phase === 'chase' || task.phase === 'aim') && !animal.isDowned && !task.isOrdered) {
             this._retargetMs += drawsDiffMs;
             if (this._retargetMs >= Villager.RETARGET_MS) {
                 this._retargetMs = 0;

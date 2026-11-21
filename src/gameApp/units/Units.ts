@@ -623,6 +623,17 @@ export class Units {
             return true;
         }
 
+        // повреждённое строение после ночи — чинить именно его
+        if (building && Buildings.isRepairTime && Buildings.canRepair(building)) {
+            Cursor.setCustomCursor(Cursor.hammer);
+            if (isClick) {
+                Units.recordOrder();
+                selected.forEach(v => v.commandRepair(building));
+                Units.select(null);
+            }
+            return true;
+        }
+
         const resource = Resources.getMinedAt(worldX, worldY);
         if (resource instanceof FruitTree && resource.isFruitPoint(worldX - resource.x, worldY - resource.y)) {
             Cursor.setCustomCursor(Cursor.hand);

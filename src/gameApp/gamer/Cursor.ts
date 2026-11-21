@@ -10,6 +10,7 @@ import BowImage from '../../assets/img/cursors/bow.png';
 import SwordImage from '../../assets/img/cursors/sword.png';
 import ShieldImage from '../../assets/img/cursors/shield.png';
 import MeatImage from '../../assets/img/resources/food/meat.png';
+import HammerImage from '../../assets/img/cursors/hammer.png';
 
 /** Отображение курсора мыши - единичный статичный класс */
 export class Cursor{
@@ -45,6 +46,13 @@ export class Cursor{
     static readonly shield: HTMLImageElement = (() => {
         const img = new Image();
         img.src = ShieldImage;
+        return img;
+    })();
+
+    /** Молоток — ремонт строения */
+    static readonly hammer: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = HammerImage;
         return img;
     })();
 

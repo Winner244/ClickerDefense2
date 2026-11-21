@@ -10,6 +10,8 @@ import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
 import { Gamer, ResourceCost } from '../gamer/Gamer';
 import { BuildingSettings } from './BuildingSettings';
+import { DayNight } from '../gameSystems/DayNight';
+import { Cursor } from '../gamer/Cursor';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
 export type SavedBuilding = { type: string; col: number; row: number; health?: number }; //health — только у повреждённых
@@ -95,6 +97,29 @@ export class Buildings {
         const b = type.create(col, row);
         Buildings.all.push(b);
         return b;
+    }
+
+    /** Прочности за клик игрока молотком */
+    static readonly PLAYER_REPAIR_PER_CLICK: number = 2;
+
+    /** Чинить можно только после ночи (рассвет и день) */
+    static get isRepairTime(): boolean {
+        return DayNight.phase === 'dawn' || DayNight.phase === 'day';
+    }
+
+    /**
+     * Игрок наводит на повреждённое строение — молоток, клик чинит часть прочности за древесину.
+     * true — курсор над таким строением (событие обработано).
+     */
+    static playerRepairMouse(building: Building | null, isClick: boolean): boolean {
+        if (!building || !Buildings.isRepairTime || !Buildings.canRepair(building)) {
+            return false;
+        }
+        Cursor.setCustomCursor(Cursor.hammer);
+        if (isClick) {
+            Buildings.repair(building, Buildings.PLAYER_REPAIR_PER_CLICK);
+        }
+        return true;
     }
 
     /** Сколько древесины стоит ремонт одной единицы прочности */
