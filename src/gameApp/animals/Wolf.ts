@@ -98,7 +98,8 @@ export class Wolf extends Animal {
     static readonly VILLAGER_DETECT_RADIUS: number = 260; //житель ближе — атакует (меньше дальности лука жителя)
     static readonly VILLAGER_BITE_DAMAGE: number = 2;
     static readonly VILLAGER_BITE_PAUSE_MS: number = 490; //пауза между укусами жителя (укус 4×130 + пауза ≈ 1 с, как раньше)
-    static readonly SNARL_MS: number = 700;
+    static readonly SNARL_MS: number = 700; //скалится на жителя перед нападением (житель с мясом, приручение 0)
+    static readonly SNARL_PER_LEVEL_MS: number = 1500; //+ к этому за каждый уровень приручения (житель с мясом или без)
     static readonly EAT_MS: number = 6000;
     static readonly EAT_HEAL_FULL_MS: number = 6000; //пока ест добычу/мясо — от 0 до полного здоровья за столько мс
 
@@ -646,12 +647,12 @@ export class Wolf extends Animal {
                 const enemy = this.findEnemy();
                 if (enemy) {
                     this._targetX = this._targetY = null;
-                    if (enemy.isCarryingMeat) {
-                        //житель с куском мяса — скалится, прежде чем напасть
+                    if (enemy.isCarryingMeat || this.tameProgress > 0) {
+                        //житель с мясом или волк уже немного приручен — сперва скалится (дольше при большем приручении)
                         this._enemy = enemy;
                         this.isLeft = enemy.footX < this.centerX;
                         this._stage = 'snarling';
-                        this._stageMs = Wolf.SNARL_MS;
+                        this._stageMs = this.snarlBeforeAttackMs;
                         this._animSnarl.restart();
                     }
                     else {
@@ -684,6 +685,13 @@ export class Wolf extends Animal {
                 }
                 if (this._enemy) {
                     this.isLeft = this._enemy.footX < this.centerX;
+                    const e = this._enemy;
+                    if (Wolf.isEnemyGone(e) || Math.hypot(e.footX - this.centerX, (e.footY - e.height * 0.3) - this.centerY) > Wolf.VILLAGER_DETECT_RADIUS * 1.3) {
+                        //житель ушёл, пока волк скалился, — успокаивается
+                        this._enemy = null;
+                        this.toIdle(500, 1500);
+                        break;
+                    }
                 }
                 if (this._stageMs <= 0) {
                     if (this._enemy && !this._enemy.isDead && !AnimalsNight.isLeaving(this)) {
@@ -845,6 +853,11 @@ export class Wolf extends Animal {
     /** Сколько волк ждёт над мясом, прежде чем напасть: чем выше приручение, тем дольше */
     get meatGuardMs(): number {
         return Wolf.MEAT_GUARD_MS + this.tameProgress * Wolf.MEAT_GUARD_PER_LEVEL_MS;
+    }
+
+    /** Сколько волк скалится на жителя, прежде чем напасть: чем выше приручение, тем дольше */
+    get snarlBeforeAttackMs(): number {
+        return Wolf.SNARL_MS + this.tameProgress * Wolf.SNARL_PER_LEVEL_MS;
     }
 
     /** Можно покормить мясом (житель с мясом подходит и оставляет кусок) */
