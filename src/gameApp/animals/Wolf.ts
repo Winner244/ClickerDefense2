@@ -416,9 +416,13 @@ export class Wolf extends Animal {
         if (this._stage === 'sleeping' || this._stage === 'idle' || this._stage === 'walking') {
             this.isLeft = fromX < this.centerX;
             this._targetX = this._targetY = null;
-            this._stage = 'snarling';
-            this._stageMs = Wolf.SNARL_MS;
-            this._animSnarl.restart();
+            const enemy = this.findEnemy();
+            if (enemy) {
+                this.engage(enemy);
+            }
+            else {
+                this.toIdle(0, 300);
+            }
         }
     }
 
@@ -604,23 +608,24 @@ export class Wolf extends Animal {
             case 'walking': {
                 const enemy = this.findEnemy();
                 if (enemy) {
-                    //заметил жителя — скалится и нападает
-                    this._enemy = enemy;
-                    this.isLeft = enemy.footX < this.centerX;
                     this._targetX = this._targetY = null;
-                    this._stage = 'snarling';
-                    this._stageMs = Wolf.SNARL_MS;
-                    this._animSnarl.restart();
+                    if (enemy.isCarryingMeat) {
+                        //житель с куском мяса — скалится, прежде чем напасть
+                        this._enemy = enemy;
+                        this.isLeft = enemy.footX < this.centerX;
+                        this._stage = 'snarling';
+                        this._stageMs = Wolf.SNARL_MS;
+                        this._animSnarl.restart();
+                    }
+                    else {
+                        this.engage(enemy);
+                    }
                     break;
                 }
                 const found = this.findPrey();
                 if (found) {
-                    this._prey = found;
-                    this.isLeft = found.centerX < this.centerX;
                     this._targetX = this._targetY = null;
-                    this._stage = 'snarling';
-                    this._stageMs = Wolf.SNARL_MS;
-                    this._animSnarl.restart();
+                    this.startChase(found);
                     break;
                 }
                 if (this._stage === 'idle') {
