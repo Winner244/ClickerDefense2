@@ -19,10 +19,7 @@ import { Wolf } from '../../../gameApp/animals/Wolf';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
-import villagerImg from '../../../assets/img/units/villager/villager_front_left.png';
-
-const villagerSheet = new Image(); //размеры листа — для пропорций кадра портрета
-villagerSheet.src = villagerImg;
+import villagerImg from '../../../assets/img/units/villager/initial.png';
 
 type Props = SettingsStore.SettingsState;
 
@@ -184,27 +181,13 @@ class ActionsPanel extends React.Component<Props, State> {
         );
     }
 
-    /** Первый кадр листа жителя («стоит») */
-    private renderVillagerSprite(className: string, name: string) {
-        const frames = Villager.SHEET_FRAMES;
-        return (
-            <span
-                role="img"
-                className={clsx(className, s.unitPanel__sheet, 'nodrag')}
-                style={{ backgroundImage: `url(${villagerImg})`, backgroundSize: `${frames * 100}% 100%`, aspectRatio: `${villagerSheet.width / frames || 92} / ${villagerSheet.height || 161}` }}
-                aria-label={name}
-                title={name}
-            />
-        );
-    }
-
     /** Жители без дела, которые не выделены: портрет с Zzz и числом, клик выделяет первого */
     private renderIdleUnits(count: number) {
         const lang = this.props.language.ActionsPanel;
         const label = `${lang.IdleUnitsLabel}: ${count}`;
         return (
             <div className={s.idleUnits} title={label} onClick={() => Units.select(Units.getIdleUnselected()[0] ?? null)}>
-                {this.renderVillagerSprite(s.idleUnits__image, label)}
+                <img className={clsx(s.idleUnits__image, 'nodrag')} src={villagerImg} alt={label} title={label} />
                 <Zzz className={s.idleUnits__zzz} />
                 <span className={s.idleUnits__count}>{count}</span>
             </div>
@@ -216,8 +199,8 @@ class ActionsPanel extends React.Component<Props, State> {
         const lang = this.props.language.ActionsPanel;
         const wolfName = this.props.language.CreatureInfo.Names.Wolf;
         const all = [
-            ...units.map(v => ({ img: villagerImg, name: lang.VillagerName, frames: Villager.SHEET_FRAMES, pick: () => Units.selectMany([v]), activity: v.activity, isIdle: v.isIdle })),
-            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, frames: 1, pick: () => Units.selectMany([], [w]), activity: null, isIdle: false })),
+            ...units.map(v => ({ img: villagerImg, name: lang.VillagerName, pick: () => Units.selectMany([v]), activity: v.activity, isIdle: v.isIdle })),
+            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, pick: () => Units.selectMany([], [w]), activity: null, isIdle: false })),
         ];
         const shown = all.slice(0, ActionsPanel.MAX_PORTRAITS);
         const rest = all.length - shown.length;
@@ -225,10 +208,7 @@ class ActionsPanel extends React.Component<Props, State> {
             <div className={s.unitPanel}>
                 {shown.map((unit, i) => (
                     <div key={i} className={s.unitPanel__unit} onClick={unit.pick}>
-                        {unit.frames > 1
-                            ? this.renderVillagerSprite(s.unitPanel__image, unit.name)
-                            : <img className={clsx(s.unitPanel__image, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
-                        }
+                        <img className={clsx(s.unitPanel__image, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
                         {unit.isIdle && <Zzz className={s.unitPanel__zzz} />}
                         {unit.activity && (unit.activity.icons.length > 0 || unit.activity.target) && (
                             <div className={s.unitPanel__activity}>
