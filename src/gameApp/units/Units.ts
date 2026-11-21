@@ -1,4 +1,4 @@
-import { Villager, SavedVillager } from './Villager';
+import { Villager, SavedVillager, VillagerOrder } from './Villager';
 import { Arrows } from './Arrows';
 
 import { Buildings } from '../buildings/Buildings';
@@ -6,7 +6,7 @@ import { Building } from '../buildings/Building';
 import { BuildingSettings } from '../buildings/BuildingSettings';
 import { Cursor } from '../gamer/Cursor';
 import { Animals } from '../animals/Animals';
-import { Wolf } from '../animals/Wolf';
+import { Wolf, PetOrder } from '../animals/Wolf';
 import { Gamer } from '../gamer/Gamer';
 import { Resources } from '../resources/Resources';
 import { ResourceCollected } from '../resources/collected/ResourceCollected';
@@ -23,10 +23,15 @@ type SavedRespawn = { homeCol: number; homeRow: number; ms: number };
 
 type ScreenPoint = { x: number; y: number };
 
-/** Состояние перед приказом (для отмены): поля жителей и зверей, лежащие ресурсы и выделение */
+/** Состояние перед последним приказом (для отмены) */
 type OrderSnapshot = {
+    /** Время ещё не шло: можно вернуть всё как было (поля жителей и зверей, лежащие ресурсы) */
+    isFresh: boolean;
     objects: { target: object; props: Record<string, unknown> }[];
     collected: ResourceCollected[];
+    /** Прежние задания получивших приказ — если время уже шло, возвращаем только их */
+    villagerOrders: { villager: Villager; order: VillagerOrder; isDropChecked: boolean }[];
+    petOrders: { pet: Wolf; order: PetOrder }[];
     selected: Villager[];
     selectedPets: Wolf[];
 };
@@ -58,19 +63,11 @@ export class Units {
         Units._listeners.forEach(l => l());
     }
 
-    private static _orderHistory: OrderSnapshot[] = []; //состояние перед последним приказом на паузе (отменить можно только один)
-    private static _isOrderHistoryEnabled: boolean = false;
-
-    /** Включить запись приказов (на паузе) или выключить; история при этом очищается */
-    static setOrderHistoryEnabled(isEnabled: boolean): void {
-        Units._isOrderHistoryEnabled = isEnabled;
-        Units._orderHistory = [];
-        Units.notify();
-    }
+    private static _lastOrder: OrderSnapshot | null = null; //отменить можно только один, последний приказ
 
     /** Есть ли приказ, который можно отменить */
     static get canUndoOrder(): boolean {
-        return Units._orderHistory.length > 0;
+        return Units._lastOrder !== null;
     }
 
     /** Копия значения: массивы и простые объекты (задания) копируются вглубь, экземпляры классов — по ссылке */
@@ -95,29 +92,65 @@ export class Units {
         return props;
     }
 
-    /** Запомнить состояние перед приказом (время стоит — меняют мир только сами приказы) */
+    /** Запомнить состояние перед приказом выделенным */
     private static recordOrder(): void {
-        if (!Units._isOrderHistoryEnabled) {
-            return;
-        }
-        Units._orderHistory = [{
+        Units.selected.forEach(v => v.lastDroppedLoad = null);
+        Units._lastOrder = {
+            isFresh: true,
             objects: [...Units.villagers, ...Animals.all].map(target => ({ target, props: Units.copyProps(target) })),
             collected: [...Resources.allCollected],
+            villagerOrders: Units.selected.map(villager => ({ villager, order: villager.getOrder(), isDropChecked: false })),
+            petOrders: Units.selectedPets.map(pet => ({ pet, order: pet.getPetOrder() })),
             selected: [...Units.selected],
             selectedPets: [...Units.selectedPets],
-        }];
+        };
         Units.notify();
     }
 
-    /** Отменить последний приказ: жители и звери возвращаются к прежним заданиям, выделение — как было до приказа */
+    /** Запомнить ношу, брошенную жителями из-за приказа (приказ уже выполнен в этом кадре) */
+    private static checkOrderDrops(order: OrderSnapshot): void {
+        order.villagerOrders.forEach(o => {
+            if (!o.isDropChecked) {
+                o.isDropChecked = true;
+                o.order.droppedLoad = o.villager.lastDroppedLoad;
+            }
+        });
+    }
+
+    /** Время пошло: вернуть всё как было уже нельзя, только прежние задания */
+    private static ageOrder(drawsDiffMs: number): void {
+        const order = Units._lastOrder;
+        if (!order) {
+            return;
+        }
+        Units.checkOrderDrops(order);
+        if (drawsDiffMs > 0 && order.isFresh) {
+            order.isFresh = false;
+            order.objects = [];
+            order.collected = [];
+        }
+    }
+
+    /**
+     * Отменить последний приказ: получившие его возвращаются к прежним заданиям, выделение — как было до приказа.
+     * Время после приказа не шло — всё возвращается как было; шло — жители остаются на месте и продолжают прежнее дело.
+     */
     static undoOrder(): boolean {
-        const snapshot = Units._orderHistory.pop();
-        if (!snapshot) {
+        const order = Units._lastOrder;
+        if (!order) {
             return false;
         }
-        snapshot.objects.forEach(o => Object.assign(o.target, o.props));
-        Resources.allCollected = snapshot.collected; //брошенная при приказе ноша снова в руках
-        Units.selectMany(snapshot.selected.filter(v => !v.isDead), snapshot.selectedPets);
+        Units._lastOrder = null;
+        Units.checkOrderDrops(order);
+        if (order.isFresh) {
+            order.objects.forEach(o => Object.assign(o.target, o.props));
+            Resources.allCollected = order.collected; //брошенная при приказе ноша снова в руках
+        }
+        else {
+            order.villagerOrders.filter(o => !o.villager.isDead).forEach(o => o.villager.restoreOrder(o.order));
+            order.petOrders.filter(o => Units.isPetAlive(o.pet)).forEach(o => o.pet.restorePetOrder(o.order));
+        }
+        Units.selectMany(order.selected.filter(v => !v.isDead), order.selectedPets.filter(p => Units.isPetAlive(p)));
         return true;
     }
 
@@ -136,7 +169,7 @@ export class Units {
         Units.selectedPets = [];
         Units.boxStart = null;
         Units.isBoxDragging = false;
-        Units._orderHistory = [];
+        Units._lastOrder = null;
         Units.notify();
         Units.respawnMs = {};
         Units.saveMs = 0;
@@ -267,6 +300,7 @@ export class Units {
     }
 
     static logic(drawsDiffMs: number): void {
+        Units.ageOrder(drawsDiffMs);
         Object.keys(Units.respawnMs).forEach(id => {
             Units.respawnMs[id] -= drawsDiffMs;
         });

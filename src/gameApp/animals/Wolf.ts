@@ -52,6 +52,9 @@ type Heart = { x: number; y: number; ms: number; drift: number; isPlus?: boolean
 
 export type PetMode = 'follow' | 'stay';
 
+/** Задание домашнего волка до приказа игрока (для отмены приказа) */
+export type PetOrder = { petMode: PetMode; stayX: number; stayY: number; guarded: Villager | null; followed: Villager | null; petTarget: Animal | null; isPetEat: boolean };
+
 /**
  * Хищник: Волк.
  * Бродит в небольшом радиусе. Заметив зайца/оленя — скалится и бесконечно преследует (бегает быстрее жертвы),
@@ -62,6 +65,7 @@ export type PetMode = 'follow' | 'stay';
  * волк съедает мясо (+1 к приручению). После 5 кормлений волк домашний: следует за жителями, охраняет их и слушается приказов.
  * Домашний волк сам помогает жителям охотиться: зверя, в которого житель попал стрелой, загоняет и кусает, но тушу не ест — её разделывает житель.
  */
+
 export class Wolf extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
     /** Ходьба и бег по ракурсам: листы ходьбы [шаг, стоит, шаг, стоит], бега [фаза, фаза]; правая сторона зеркалится */
@@ -993,6 +997,34 @@ export class Wolf extends Animal {
     }
 
     // ---------- домашний волк ----------
+
+    /** Текущее задание — запомнить перед приказом игрока */
+    getPetOrder(): PetOrder {
+        return { petMode: this._petMode, stayX: this._stayX, stayY: this._stayY, guarded: this._guarded, followed: this._followed, petTarget: this._petTarget, isPetEat: this._isPetEat };
+    }
+
+    /** Отмена приказа игрока: вернуться к прежнему заданию (цель ещё жива — снова к ней) */
+    restorePetOrder(prev: PetOrder): void {
+        if (!this.isTamed || this.isDowned) {
+            return;
+        }
+        this.stopPetFight();
+        this._petMode = prev.petMode;
+        this._stayX = prev.stayX;
+        this._stayY = prev.stayY;
+        this._guarded = prev.guarded && !prev.guarded.isDead ? prev.guarded : null;
+        this._followed = prev.followed && !prev.followed.isDead ? prev.followed : null;
+        this.toIdle(0, 0);
+        const target = prev.petTarget;
+        if (target && !target.isRemoved) {
+            if (prev.isPetEat) {
+                this.commandEat(target);
+            }
+            else if (!target.isDowned) {
+                this.commandAttack(target);
+            }
+        }
+    }
 
     /** Приказ идти в точку (ноги) — волк остаётся там и охраняет место */
     commandWalk(x: number, y: number): void {

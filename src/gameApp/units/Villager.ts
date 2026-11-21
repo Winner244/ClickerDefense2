@@ -52,6 +52,9 @@ type Task =
 
 type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
 
+/** Задание жителя до приказа игрока (для отмены приказа) */
+export type VillagerOrder = { task: Task; carry: Carry | null; droppedLoad: DroppedLoad | null };
+
 /** Сохранённое состояние жителя (цели — по координатам/индексу, т.к. id объектов меняются после перезагрузки) */
 export type SavedVillager = {
     homeCol: number | null; //null — бездомный (жилище снесено)
@@ -134,6 +137,7 @@ export class Villager {
     footY: number;
 
     isSelected: boolean = false;
+    lastDroppedLoad: DroppedLoad | null = null; //последняя брошенная ноша (вернуть в руки при отмене приказа)
 
     private _task: Task = { kind: 'idle' };
     private _carry: Carry | null = null;
@@ -434,6 +438,42 @@ export class Villager {
         this.dropCarry();
         this.releaseAnimal();
         this._task = { kind: 'gather', source, phase: 'go', picks: 0 };
+    }
+
+    /** Текущее задание — запомнить перед приказом игрока */
+    getOrder(): VillagerOrder {
+        return { task: { ...this._task }, carry: this._carry, droppedLoad: null };
+    }
+
+    /** Отмена приказа игрока: вернуть брошенную из-за него ношу (если ещё лежит) и продолжить прежнее дело с того места, где стоит */
+    restoreOrder(prev: VillagerOrder): void {
+        this.releaseAnimal();
+        this._task = { kind: 'idle' };
+        this._tameTarget = null;
+        const load = prev.droppedLoad;
+        if (load && !this._carry && Resources.allCollected.includes(load)) {
+            Resources.DestroyResource(load.id);
+            this._carry = prev.carry;
+        }
+        const t = prev.task;
+        if (t.kind === 'feed') {
+            if (this.isCarryingMeat && !t.animal.isRemoved && !t.animal.isTamed && !t.animal.isDowned) {
+                this.commandFeed(t.animal);
+            }
+        }
+        else if (t.kind === 'deliver' && t.building && this._carry && Buildings.all.includes(t.building)) {
+            this._task = { kind: 'deliver', building: t.building };
+        }
+        else {
+            this.resumeDayTask(t);
+        }
+        this._actionMs = 0;
+        this._isAiming = false;
+        this._isMeleeReady = false;
+        this._path = [];
+        this._pathGoalX = this._pathGoalY = Infinity;
+        this._moveTask = null;
+        this._gaveUp = false;
     }
 
     /** Несёт ли житель какую-нибудь ношу */
@@ -984,6 +1024,7 @@ export class Villager {
         const load = new DroppedLoad(carry.kind, carry.amount, carry.icon, carry.count, this.carrySize(carry),
             this.footX, this.footY - this.height * 0.5, this.footY);
         Resources.AddResource(load);
+        this.lastDroppedLoad = load;
         return load;
     }
 
