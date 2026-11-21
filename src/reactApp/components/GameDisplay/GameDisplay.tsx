@@ -190,6 +190,11 @@ class GameDisplay extends React.Component<Props, State> {
                     </button>
                 </div>
             )}
+            {this.props.hideTopHeader ? (
+                <div className={s.gameDisplay__standaloneIndicator}>
+                    <DayNightIndicator isStandalone />
+                </div>
+            ) : null}
             {this.props.hideTopHeader ? null : <ActionsPanel />}
             {this.props.hideTopHeader ? null : <BuildingDialog />}
             {this.props.hideTopHeader ? null : <CreatureDialog />}

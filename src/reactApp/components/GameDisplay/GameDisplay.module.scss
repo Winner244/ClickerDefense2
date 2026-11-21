@@ -17,6 +17,15 @@
         box-sizing: border-box;
     }
 
+    &__standaloneIndicator{
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 0;
+        z-index: 20;
+    }
+
     &__resources{
         display: flex;
         align-items: center;

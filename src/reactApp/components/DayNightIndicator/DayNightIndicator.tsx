@@ -6,17 +6,23 @@ import { ApplicationState } from '../../store';
 import * as SettingsStore from '../../store/SettingsStore';
 
 import { DayNight } from '../../../gameApp/gameSystems/DayNight';
+import { Lighting } from '../../../gameApp/gameSystems/Lighting';
+import { Sandbox } from '../../../gameApp/gameSystems/Sandbox';
 
 import sunImg from '../../../assets/img/ui/sun.png';
 import moonImg from '../../../assets/img/ui/moon.png';
 
 import s from './DayNightIndicator.module.scss';
 
-type Props = SettingsStore.SettingsState;
+type Props = SettingsStore.SettingsState & {
+    /** Верхней панели нет (песочница): показывать только пока в песочнице идёт время */
+    isStandalone?: boolean;
+};
 
 type State = {
     cycleMs: number;
     nightness: number;
+    isVisible: boolean;
 };
 
 /** За сколько до ночи солнце начинает превращаться в луну */
@@ -30,7 +36,7 @@ const TO_MORNING_MS = 60 * 1000;
  * за TO_MORNING_MS до утра луна так же перетекает обратно в солнце. Подсказка — сколько осталось до ночи/утра.
  */
 class DayNightIndicator extends React.Component<Props, State> {
-    state: State = { cycleMs: DayNight.cycleMs, nightness: DayNight.nightness };
+    state: State = { cycleMs: DayNight.cycleMs, nightness: DayNight.nightness, isVisible: this.getIsVisible() };
 
     private timer: number = 0;
 
@@ -42,11 +48,16 @@ class DayNightIndicator extends React.Component<Props, State> {
         window.clearInterval(this.timer);
     }
 
+    private getIsVisible(): boolean {
+        return !this.props.isStandalone || (Sandbox.isActive && Lighting.isSandboxTimeRunning);
+    }
+
     private tick = () => {
         const cycleMs = Math.round(DayNight.cycleMs / 200) * 200;
         const nightness = Math.round(DayNight.nightness * 100) / 100;
-        if (cycleMs !== this.state.cycleMs || nightness !== this.state.nightness) {
-            this.setState({ cycleMs, nightness });
+        const isVisible = this.getIsVisible();
+        if (cycleMs !== this.state.cycleMs || nightness !== this.state.nightness || isVisible !== this.state.isVisible) {
+            this.setState({ cycleMs, nightness, isVisible });
         }
     };
 
@@ -73,6 +84,9 @@ class DayNightIndicator extends React.Component<Props, State> {
     }
 
     render() {
+        if (!this.state.isVisible) {
+            return null;
+        }
         const { cycleMs } = this.state;
         const dayMs = DayNight.dayMs;
         const moon = this.moonShare;
