@@ -77,7 +77,7 @@ class ActionsPanel extends React.Component<Props, State> {
     componentDidMount() {
         // задания жителей меняются без событий — обновляем значки активности и блок «без дела» по таймеру
         this.activityTimer = window.setInterval(() => {
-            if (this.state.selectedUnits.length > 0 || Units.getIdleUnselected().length !== this.idleCount) {
+            if (this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0 || Units.getIdleUnselected().length !== this.idleCount) {
                 this.forceUpdate();
             }
         }, ActionsPanel.ACTIVITY_REFRESH_MS);
@@ -200,7 +200,7 @@ class ActionsPanel extends React.Component<Props, State> {
         const wolfName = this.props.language.CreatureInfo.Names.Wolf;
         const all = [
             ...units.map(v => ({ img: villagerImg, name: lang.VillagerName, pick: () => Units.selectMany([v]), activity: v.activity, isIdle: v.isIdle })),
-            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, pick: () => Units.selectMany([], [w]), activity: null, isIdle: false })),
+            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, pick: () => Units.selectMany([], [w]), activity: w.activity, isIdle: false })),
         ];
         const shown = all.slice(0, ActionsPanel.MAX_PORTRAITS);
         const rest = all.length - shown.length;

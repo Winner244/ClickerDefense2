@@ -8,6 +8,7 @@ import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
 import { Units } from "../units/Units";
 import { Villager } from "../units/Villager";
+import { Cursor } from "../gamer/Cursor";
 import { AnimalsNight } from "./AnimalsNight";
 import { Resources } from "../resources/Resources";
 import { DroppedLoad } from "../resources/collected/DroppedLoad";
@@ -1576,52 +1577,14 @@ export class Wolf extends Animal {
         }
     }
 
-    /** Кольцо под выделенным домашним волком */
+    /** Кольцо под выделенным домашним волком (как у жителей) */
     private drawSelectionRing(): void {
-        const ctx = Draw.ctx;
-        const rx = this.width * 0.42;
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(this.centerX, this.y + this.height * 0.88, rx, rx * 0.35, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 230, 140, 0.18)';
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(255, 230, 140, 0.95)';
-        ctx.stroke();
-        ctx.restore();
-        if (this._guarded) {
-            Wolf.drawShield(this.centerX, this.y + this.height * 0.88 + rx * 0.35 + 12, 22); //приказ «охранять жителя»
-        }
+        Villager.drawSelectionRing(this.centerX, this.y + this.height * 0.88, this.width * 0.42);
     }
 
-    /** Щит (метка приказа «охранять»): центр (x, y), высота size */
-    private static drawShield(x: number, y: number, size: number): void {
-        const ctx = Draw.ctx;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(size / 20, size / 20);
-        ctx.beginPath();
-        ctx.moveTo(0, -10);
-        ctx.quadraticCurveTo(4, -7, 8, -7);
-        ctx.lineTo(8, -1);
-        ctx.quadraticCurveTo(8, 6, 0, 10);
-        ctx.quadraticCurveTo(-8, 6, -8, -1);
-        ctx.lineTo(-8, -7);
-        ctx.quadraticCurveTo(-4, -7, 0, -10);
-        ctx.closePath();
-        ctx.fillStyle = '#4f86d9';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffe68c';
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, -7);
-        ctx.lineTo(0, 7.5);
-        ctx.moveTo(-5.5, -2);
-        ctx.lineTo(5.5, -2);
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.restore();
+    /** Чем занят — для портрета в панели выделенных: щит при приказе «охранять жителя» */
+    get activity(): { icons: { src: string; tall?: boolean }[]; target: null } {
+        return { icons: this._guarded ? [{ src: Cursor.shield.src }] : [], target: null };
     }
 
 }

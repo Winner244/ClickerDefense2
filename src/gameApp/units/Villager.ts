@@ -1909,6 +1909,9 @@ export class Villager {
 
         const carryBehind = this.isBackView;
 
+        if (this.isSelected && !this.isDead) {
+            Villager.drawSelectionRing(this.footX, this.footY, this.width * 0.42);
+        }
         if (this._carry && carryBehind) {
             this.drawCarry(bob);
         }
@@ -2053,6 +2056,20 @@ export class Villager {
     }
 
     /** Пульсирующий кругляш точки приказа на земле (общий для жителей и домашних волков) */
+    /** Жёлтое кольцо под выделенным юнитом (жители, домашний волк): центр (x, y), полуось rx */
+    static drawSelectionRing(x: number, y: number, rx: number): void {
+        const ctx = Draw.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, rx * 0.35, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 230, 140, 0.18)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255, 230, 140, 0.95)';
+        ctx.stroke();
+        ctx.restore();
+    }
+
     static drawTargetMarker(timeMs: number, target: Point): void {
         const ctx = Draw.ctx;
         const lineScale = 1 / Math.max(0.3, Camera.zoom);
