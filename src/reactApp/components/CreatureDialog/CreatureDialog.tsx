@@ -11,15 +11,11 @@ import { Wolf } from '../../../gameApp/animals/Wolf';
 import { Hare } from '../../../gameApp/animals/Hare';
 import { Deer } from '../../../gameApp/animals/Deer';
 
-import villagerImg from '../../../assets/img/units/villager/villager_front.png';
+import villagerImg from '../../../assets/img/units/villager/initial.png';
 
 import s from './CreatureDialog.module.scss';
 
 type Props = SettingsStore.SettingsState;
-
-/** Лист жителя [стоит, шаг, шаг] — в окне показываем только первый кадр */
-const villagerSheet = new Image();
-villagerSheet.src = villagerImg;
 
 type State = {
     target: CreatureInfoTarget | null;
@@ -63,22 +59,10 @@ class CreatureDialog extends React.Component<Props, State> {
         return '';
     }
 
-    /** Первый кадр листа жителя: картинка выше рамки на ширину кадра, лишние кадры обрезаны */
-    private renderVillagerImage() {
-        const h = 150;
-        const isReady = villagerSheet.complete && villagerSheet.naturalHeight > 0;
-        const frameW = isReady ? villagerSheet.naturalWidth / Villager.SHEET_FRAMES * h / villagerSheet.naturalHeight : 0;
-        return (
-            <div className={s.dialog__image}>
-                <div
-                    className={s.dialog__sheetFrame}
-                    style={{ width: frameW, height: h, backgroundImage: `url(${villagerImg})`, backgroundSize: `auto ${h}px` }}
-                />
-            </div>
-        );
-    }
-
     private static imageUrl(target: CreatureInfoTarget): string {
+        if (target instanceof Villager) {
+            return villagerImg;
+        }
         if (target instanceof Wolf) {
             return Wolf.EDITOR_IMAGE_URL;
         }
@@ -144,9 +128,7 @@ class CreatureDialog extends React.Component<Props, State> {
                     <div className={s.dialog}>
                         <button className={s.dialog__close} onClick={this.close} aria-label={lang.CloseLabel}>×</button>
                         <div className={s.dialog__body}>
-                            {target instanceof Villager
-                                ? this.renderVillagerImage()
-                                : <img className={clsx(s.dialog__image, 'nodrag')} src={CreatureDialog.imageUrl(target)} alt="" />}
+                            <img className={clsx(s.dialog__image, 'nodrag')} src={CreatureDialog.imageUrl(target)} alt="" />
                             <div className={s.dialog__info}>
                                 <div className={s.dialog__title}>{lang.Names[key] ?? key}</div>
                                 <div className={s.dialog__text}>{lang.Descriptions[key] ?? ''}</div>

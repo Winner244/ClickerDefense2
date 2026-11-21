@@ -12,7 +12,7 @@ import s from './GameDisplay.module.scss';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
-import populationImg from '../../../assets/img/population/villager.png';
+import populationImg from '../../../assets/img/units/villager/initial.png';
 import { Menu } from '../Menu/Menu';
 import ActionsPanel from '../ActionsPanel/ActionsPanel';
 import BuildingDialog from '../BuildingDialog/BuildingDialog';

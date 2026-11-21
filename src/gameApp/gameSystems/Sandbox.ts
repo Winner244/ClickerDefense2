@@ -21,7 +21,7 @@ import { Cursor } from '../gamer/Cursor';
 import { Gamer } from '../gamer/Gamer';
 import { CreatureInfo } from '../gamer/CreatureInfo';
 
-import villagerIcon from '../../assets/img/population/villager.png';
+import villagerIcon from '../../assets/img/units/villager/initial.png';
 
 export type SandboxPalette = 'deer' | 'hare' | 'wolf' | 'villager';
 export type SandboxTarget = Animal | Villager;
@@ -463,7 +463,12 @@ export class Sandbox {
             return;
         }
 
-        const creature = Units.getAt(worldX, worldY) ?? Animals.getAt(worldX, worldY);
+        const s = Sandbox.selected;
+        const unit = Units.getAt(worldX, worldY);
+        const animal = Animals.getAt(worldX, worldY);
+        // у выделенного жителя клик по зверю (кроме живого ручного волка) — приказ охотиться/разделывать/кормить, а не выделение
+        const isOrderTarget = s instanceof Villager && !unit && !!animal && !(animal.isTamed && !animal.isDowned);
+        const creature = isOrderTarget ? null : (unit ?? animal);
         if (creature) {
             Cursor.setPointer();
             if (isLeftClick) {
@@ -472,9 +477,11 @@ export class Sandbox {
             return;
         }
 
-        const s = Sandbox.selected;
         if (s instanceof Villager) {
-            Units.handleMouse(worldX, worldY, isLeftClick); //приказы: рубить, собирать, охотиться, идти
+            Units.handleMouse(worldX, worldY, isLeftClick); //приказы как в игре: рубить, собирать, охотиться, нести, идти
+            if (!s.isDead && !Units.selected.includes(s)) {
+                Units.select(s); //в игре после приказа выделение снимается, а в песочнице житель остаётся выделенным (видно стадию)
+            }
             return;
         }
         if (s && !s.isDowned && isLeftClick) {
