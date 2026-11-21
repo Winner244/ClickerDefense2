@@ -206,6 +206,11 @@ export class Animal extends AttackedObject {
         return false;
     }
 
+    /** Хищник сейчас дерётся с жителем (переопределяется у хищников): остальные жители не бросают его ради другой добычи */
+    get isAttackingVillager(): boolean {
+        return false;
+    }
+
     /** Урон в секунду в ближнем бою (для окна информации; у мирных — 0) */
     get attackPerSecond(): number {
         return 0;

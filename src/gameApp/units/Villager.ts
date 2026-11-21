@@ -463,7 +463,7 @@ export class Villager {
                 next = this.findNearestAlive(true, dist);
             }
         }
-        else if (current.isChasingOther(this)) {
+        else if (current.isChasingOther(this) && !current.isAttackingVillager) {
             next = this.findNearestAlive(false, dist);
         }
         if (!next) {
@@ -1280,8 +1280,8 @@ export class Villager {
                     break;
                 }
                 const dist = this.distanceTo(animal);
-                if (dist > Villager.MELEE_RANGE * 1.6) {
-                    task.phase = 'chase'; //хищник отбежал — снова лук
+                if (dist > Villager.MELEE_RANGE * 1.6 && !animal.isAttackingVillager) {
+                    task.phase = 'chase'; //хищник отбежал — снова лук (пока он кусает жителя, бежим на помощь вплотную)
                     break;
                 }
                 // встаём сбоку от хищника

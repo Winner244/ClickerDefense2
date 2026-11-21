@@ -271,6 +271,10 @@ export class Wolf extends Animal {
         }
     }
 
+    get isAttackingVillager(): boolean {
+        return this._stage === 'fighting' && this._enemy instanceof Villager && !this._enemy.isDead;
+    }
+
     /** Гонится за добычей или дерётся с другим жителем (не с hunter) */
     isChasingOther(hunter: object): boolean {
         if (this._stage === 'chasing' || this._stage === 'biting') {
