@@ -4,6 +4,7 @@ import { NormalMaps } from './NormalMaps';
 import { Mouse } from '../gamer/Mouse';
 import { Buildings } from '../buildings/Buildings';
 import { Units } from '../units/Units';
+import { Sandbox } from './Sandbox';
 
 type RGB = [number, number, number];
 
@@ -31,7 +32,7 @@ export type LightSource = {
  * Альфа мира для выбора объекта мышью сохраняется в отдельный холст (Draw.getPickAlpha).
  * Смена дня и ночи по циклу: DAY_MS день, затем NIGHT_MS ночь (вместе с сумерками и рассветом), положение в цикле сохраняется.
  * В редакторе карты всегда день, в песочнице — день/ночь вручную.
- * Клавиши: N — перейти к следующей фазе (день/ночь), L — фонарь у курсора.
+ * Клавиши (только в песочнице): N — день/ночь, L — фонарь у курсора. В игре фонарь у курсора всегда горит.
  */
 export class Lighting {
     /** 0 — день, 1 — глубокая ночь */
@@ -83,8 +84,8 @@ export class Lighting {
         if (!Lighting._isKeyBound) {
             Lighting._isKeyBound = true;
             document.addEventListener('keydown', (e: KeyboardEvent) => {
-                if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-                    return;
+                if (!Sandbox.isActive || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+                    return; // клавиши освещения — только для проверки в песочнице
                 }
                 if (e.code === 'KeyN') {
                     Lighting.skipPhase();
@@ -248,7 +249,7 @@ export class Lighting {
 
     private static collectLights(): LightSource[] {
         const lights: LightSource[] = [];
-        if (Lighting.isCursorLight && Number.isFinite(Mouse.canvasX) && Number.isFinite(Mouse.canvasY)) {
+        if ((Lighting.isCursorLight || !Sandbox.isActive) && Number.isFinite(Mouse.canvasX) && Number.isFinite(Mouse.canvasY)) {
             lights.push({
                 x: Camera.screenToWorldX(Mouse.canvasX),
                 y: Camera.screenToWorldY(Mouse.canvasY),
