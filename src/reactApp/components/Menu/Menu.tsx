@@ -160,6 +160,7 @@ export class Menu extends React.Component<Props, IState> {
                       this.props.language.Menu.Help.TextInteract,
                       this.props.language.Menu.Help.TextSelectUnits,
                       this.props.language.Menu.Help.TextUnitOrders,
+                      this.props.language.Menu.Help.TextUnitKeyControl,
                       this.props.language.Menu.Help.TextCreatureInfo,
                       this.props.language.Menu.Help.TextPause
                     ].map((text, i) => <li key={i} className='menu__helpItem'>{text}</li>)}

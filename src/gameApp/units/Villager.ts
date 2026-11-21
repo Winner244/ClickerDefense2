@@ -768,7 +768,7 @@ export class Villager {
     // ---------- песочница (/sandbox) ----------
 
     /** Шаг под ручным управлением (клавиши): задание сбрасывается, препятствия не учитываются. Вызывать после logic() */
-    manualMove(dirX: number, dirY: number, drawsDiffMs: number, isRun: boolean): void {
+    manualMove(dirX: number, dirY: number, drawsDiffMs: number, isRun: boolean, isSolid: boolean = false): void {
         const len = Math.hypot(dirX, dirY);
         if (len < 0.001 || this.isDead) {
             return;
@@ -778,8 +778,25 @@ export class Villager {
             this._task = { kind: 'idle' };
         }
         const step = Villager.SPEED * (isRun ? 2 : 1) * drawsDiffMs / 1000;
-        this.footX += dirX / len * step;
-        this.footY += dirY / len * step;
+        const sx = dirX / len * step;
+        const sy = dirY / len * step;
+        if (isSolid && !this.isStaticBlocked(this.footX, this.footY)) {
+            // в игре строения, основания деревьев и других жителей не проходим — скользим вдоль
+            const tries: [number, number][] = [[sx, sy], [sx, 0], [0, sy]];
+            const free = tries.find(([mx, my]) => (mx || my) && !this.isBlocked(this.footX + mx, this.footY + my));
+            this._faceX = dirX;
+            this._faceY = dirY;
+            if (!free) {
+                this._isMoving = false;
+                return;
+            }
+            this.footX += free[0];
+            this.footY += free[1];
+        }
+        else {
+            this.footX += sx;
+            this.footY += sy;
+        }
         this._faceX = dirX;
         this._faceY = dirY;
         this._isMoving = true;

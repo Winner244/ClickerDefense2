@@ -179,6 +179,9 @@ export class Game {
 		}
 
 		///** logics **//
+		if (!Sandbox.isActive && !MapEditor.isActive) {
+			Units.updateCameraKeys(); //при выделении WASD ведут юнитов, а не камеру
+		}
 		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive);
 		if (Sandbox.isActive) {
 			drawsDiffMs = Sandbox.scaleTime(drawsDiffMs); //скорость/пауза времени песочницы (камера — по реальному)
@@ -217,6 +220,7 @@ export class Game {
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			AnimalsStorage.logic(drawsDiffMs);
 			Units.logic(drawsDiffMs);
+			Units.keyControl(drawsDiffMs, !Game.isPaused && !Game.isTimePaused);
 			CreatureInfo.logic();
 		}
 

@@ -229,6 +229,11 @@ export class Camera {
         }
     }
 
+    /** Зажата ли клавиша (буквы — по физической клавише в нижнем регистре: 'w', 'a'...; 'Shift') */
+    static isKeyDown(key: string): boolean {
+        return Camera._keysDown.has(key);
+    }
+
     private static normalizeKey(key: string): string {
         return key.length === 1 ? key.toLowerCase() : key;
     }

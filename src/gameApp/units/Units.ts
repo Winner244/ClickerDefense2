@@ -221,6 +221,58 @@ export class Units {
         }
     }
 
+    /** Клавиши управления выделенными (пока что-то выделено, камеру ими не двигаем) */
+    static readonly CONTROL_KEYS: Set<string> = new Set(['w', 'a', 's', 'd']);
+    private static readonly NO_KEYS: Set<string> = new Set();
+    /** Домашние волки, которых сейчас ведут с клавиатуры */
+    private static keyDrivenPets: Wolf[] = [];
+
+    /** До Camera.update: при выделении WASD управляют юнитами, а не камерой */
+    static updateCameraKeys(): void {
+        Camera.ignoredKeys = Units.hasSelection ? Units.CONTROL_KEYS : Units.NO_KEYS;
+    }
+
+    /**
+     * Управление выделенными жителями и домашними волками клавишами WASD (Shift — бегом),
+     * камера держит их в центре. Вызывать после Units.logic.
+     */
+    static keyControl(drawsDiffMs: number, isEnabled: boolean): void {
+        const isKey = (k: string) => isEnabled && Camera.isKeyDown(k);
+        const dx = (isKey('d') ? 1 : 0) - (isKey('a') ? 1 : 0);
+        const dy = (isKey('s') ? 1 : 0) - (isKey('w') ? 1 : 0);
+        const isRun = isKey('Shift');
+        const villagers = Units.selected.filter(v => !v.isDead);
+        const pets = (dx || dy) ? Units.selectedPets.filter(p => Units.isPetAlive(p)) : [];
+        // отпустили клавиши или сняли выделение — волк остаётся там, куда его привели
+        Units.keyDrivenPets.filter(p => !pets.includes(p)).forEach(p => {
+            p.setManual(false);
+            if (Units.isPetAlive(p)) {
+                p.commandWalk(p.centerX, p.centerY + p.height * 0.35);
+            }
+        });
+        Units.keyDrivenPets = pets;
+        if (!dx && !dy) {
+            return;
+        }
+        villagers.forEach(v => v.manualMove(dx, dy, drawsDiffMs, isRun, true));
+        pets.forEach(p => {
+            p.setManual(true);
+            p.manual!.keyDX = dx;
+            p.manual!.keyDY = dy;
+            p.manual!.isRun = isRun;
+        });
+        const points = [
+            ...villagers.map(v => ({ x: v.x + v.width / 2, y: v.y + v.height / 2 })),
+            ...pets.map(p => ({ x: p.centerX, y: p.centerY })),
+        ];
+        if (points.length) {
+            Camera.followPoint(
+                points.reduce((s, p) => s + p.x, 0) / points.length,
+                points.reduce((s, p) => s + p.y, 0) / points.length,
+                drawsDiffMs);
+        }
+    }
+
     static getAt(worldX: number, worldY: number): Villager | null {
         const hits = Units.villagers.filter(v => v.containsPoint(worldX, worldY));
         hits.sort((a, b) => b.footY - a.footY);

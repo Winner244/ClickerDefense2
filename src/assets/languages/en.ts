@@ -19,10 +19,11 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Help: {
             HeaderLabel: 'Help',
             TextEscMenu: 'ESC - opens menu',
-            TextMoveCamera: 'WASD, arrows, hold left mouse button - move camera',
+            TextMoveCamera: 'Arrows, WASD (when nothing is selected), hold left mouse button - move camera',
             TextInteract: 'Left mouse click - interact with objects on map',
             TextSelectUnits: 'Ctrl + hold left mouse button - drag a frame to select several units, right mouse button - clear selection',
             TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point',
+            TextUnitKeyControl: 'WASD - steer the selected unit or animal directly (hold Shift to run); the camera follows it',
             TextCreatureInfo: 'Right-click an animal or unit - window with information about it',
             TextPause: 'Space - pause: the world and the day/night cycle stop; you can still select units, give them orders, view information about objects and move the map'
         }
