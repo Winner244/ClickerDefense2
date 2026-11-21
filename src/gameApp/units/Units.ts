@@ -357,6 +357,15 @@ export class Units {
      */
     static handleMouse(worldX: number, worldY: number, isClick: boolean): boolean {
         const hovered = Units.getAt(worldX, worldY);
+        if (hovered && Units.selectedPets.length && !Units.selected.length) {
+            // выделены только волки + клик по жителю — охранять его и следовать за ним
+            Cursor.setCustomCursor(Cursor.shield);
+            if (isClick) {
+                Units.selectedPets.forEach(p => p.commandGuard(hovered));
+                Units.select(null); //задание выдано — выделение снимаем
+            }
+            return true;
+        }
         if (hovered) {
             Cursor.setPointer();
             if (isClick) {

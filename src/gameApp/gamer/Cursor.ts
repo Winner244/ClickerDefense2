@@ -8,6 +8,7 @@ import HandImage from '../../assets/cursors/Hand.png';
 import HandActiveImage from '../../assets/cursors/HandActive.png';
 import BowImage from '../../assets/img/cursors/bow.png';
 import SwordImage from '../../assets/img/cursors/sword.png';
+import ShieldImage from '../../assets/img/cursors/shield.png';
 import MeatImage from '../../assets/img/resources/food/meat.png';
 
 /** Отображение курсора мыши - единичный статичный класс */
@@ -37,6 +38,13 @@ export class Cursor{
     static readonly sword: HTMLImageElement = (() => {
         const img = new Image();
         img.src = SwordImage;
+        return img;
+    })();
+
+    /** Щит — домашний волк охраняет жителя */
+    static readonly shield: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = ShieldImage;
         return img;
     })();
 

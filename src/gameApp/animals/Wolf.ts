@@ -125,6 +125,7 @@ export class Wolf extends Animal {
     private _petTarget: Animal | null = null; //кого атаковать по приказу
     private _isPetEat: boolean = false; //_petTarget — туша, которую волк идёт есть по приказу (лечится)
     private _followed: Villager | null = null;
+    private _guarded: Villager | null = null; //житель, которого волк охраняет по приказу (следует только за ним)
     private _followScanMs: number = 0;
 
     private readonly _animSnarl: AnimationInfinite;
@@ -880,6 +881,7 @@ export class Wolf extends Animal {
             return;
         }
         this.stopPetFight();
+        this._guarded = null;
         this._petMode = 'stay';
         this._stayX = x;
         this._stayY = y - this.height * 0.35;
@@ -925,7 +927,22 @@ export class Wolf extends Animal {
             return;
         }
         this._petMode = 'follow';
+        this._guarded = null;
         this._followScanMs = 0;
+    }
+
+    /** Приказ охранять жителя: следовать за ним и защищать */
+    commandGuard(villager: Villager): void {
+        if (!this.isTamed || this.isDowned || villager.isDead) {
+            return;
+        }
+        if (this._isPetEat) {
+            this.stopPetFight(); //бросает тушу и идёт к жителю
+            this.toIdle(0, 0);
+        }
+        this._petMode = 'follow';
+        this._guarded = villager;
+        this._followed = villager;
     }
 
     private stopPetFight(): void {
@@ -1023,8 +1040,14 @@ export class Wolf extends Animal {
             ay = this._stayY;
         }
         else {
+            if (this._guarded?.isDead) {
+                this._guarded = null; //охраняемый погиб — снова за ближайшим
+            }
             this._followScanMs -= drawsDiffMs;
-            if (!this._followed || this._followed.isDead || this._followScanMs <= 0) {
+            if (this._guarded) {
+                this._followed = this._guarded;
+            }
+            else if (!this._followed || this._followed.isDead || this._followScanMs <= 0) {
                 this._followScanMs = 1000;
                 this._followed = this.nearestVillager(Infinity);
             }
