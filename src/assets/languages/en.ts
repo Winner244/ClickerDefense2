@@ -83,7 +83,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         SpeedLabel: 'Speed',
         RunLabel: 'run',
         AttackLabel: 'Damage per second',
-        TameHint: 'A wolf can be tamed if you bring it meat. When a wolf attacks a villager carrying meat, the villager drops it and the wolf snarls for 5 seconds. Lead the villager away and the wolf will eat the meat. Feed it like this 5 times and it becomes a pet.',
+        TameHint: 'A wolf can be tamed if you bring it meat. Select a hunter villager who has already got meat, send them with a piece of meat to the wolf and give them a task — feed the wolf (click on the wolf). The villager will then tame the wolf on their own.',
         TameProgressLabel: 'Taming',
         TamedText: 'Pet wolf: follows villagers and protects them from predators. Select it to give orders.',
         FollowLabel: 'Follow villagers',
