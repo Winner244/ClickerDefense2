@@ -601,6 +601,9 @@ export class Sandbox {
         const k = Sandbox._keys;
         const dx = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
         const dy = (k.has('KeyS') ? 1 : 0) - (k.has('KeyW') ? 1 : 0);
+        if (dx || dy) { //управляем с клавиатуры — камера держит существо в центре
+            Camera.followPoint(s.x + s.width / 2, s.y + s.height / 2, drawsDiffMs);
+        }
         if (s instanceof Villager) {
             s.manualMove(dx, dy, drawsDiffMs, Sandbox.isRunNow);
             if (!dx && !dy) {

@@ -295,6 +295,22 @@ export class Camera {
         }
     }
 
+    /** Плавно ведёт камеру так, чтобы точка мира (x, y) оказалась в центре экрана */
+    static followPoint(worldX: number, worldY: number, drawsDiffMs: number): void {
+        if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) {
+            return;
+        }
+        const z = Camera._clampZoom(Camera.zoom);
+        const targetX = worldX - Draw.canvas.width / 2 / z;
+        const targetY = worldY - Draw.canvas.height / 2 / z;
+        const k = 1 - Math.exp(-Math.max(0, drawsDiffMs) / Camera.FOLLOW_SMOOTH_MS);
+        Camera.x += (targetX - Camera.x) * k;
+        Camera.y += (targetY - Camera.y) * k;
+    }
+
+    /** Постоянная времени плавного следования камеры за существом, мс */
+    private static readonly FOLLOW_SMOOTH_MS: number = 120;
+
     static beginWorld(): void {
         Camera.beginWorldFor(Draw.ctx);
     }
