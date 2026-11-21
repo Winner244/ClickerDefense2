@@ -25,15 +25,10 @@ type State = {
     isVisible: boolean;
 };
 
-/** За сколько до ночи солнце начинает превращаться в луну */
-const TO_NIGHT_MS = 3 * 60 * 1000;
-/** За сколько до утра луна начинает превращаться в солнце */
-const TO_MORNING_MS = 60 * 1000;
-
 /**
  * Показатель дня и ночи сверху по центру: днём солнце, ночью луна, без фона.
- * За TO_NIGHT_MS до ночи солнце плавно краснеет и перетекает в луну (чем больше луны — тем ближе ночь),
- * за TO_MORNING_MS до утра луна так же перетекает обратно в солнце. Подсказка — сколько осталось до ночи/утра.
+ * Солнце перетекает в луну ровно во время заката (пока не наступит полная ночь), луна обратно в солнце — ровно во время рассвета.
+ * Подсказка — сколько осталось до ночи/утра.
  */
 class DayNightIndicator extends React.Component<Props, State> {
     state: State = { cycleMs: DayNight.cycleMs, nightness: DayNight.nightness, isVisible: this.getIsVisible() };
@@ -68,19 +63,9 @@ class DayNightIndicator extends React.Component<Props, State> {
         return `${m}:${sec < 10 ? '0' : ''}${sec}`;
     }
 
-    /** Доля луны 0..1 */
+    /** Доля луны 0..1: совпадает с затемнением (растёт весь закат, падает весь рассвет) */
     private get moonShare(): number {
-        const { cycleMs, nightness } = this.state;
-        if (!DayNight.isCycle) {
-            return nightness; //песочница: день/ночь вручную
-        }
-        const dayMs = DayNight.dayMs;
-        const morningMs = dayMs + DayNight.nightMs;
-        const k = cycleMs < dayMs
-            ? 1 - (dayMs - cycleMs) / TO_NIGHT_MS
-            : (morningMs - cycleMs) / TO_MORNING_MS;
-        const t = Math.min(1, Math.max(0, k));
-        return t * t * (3 - 2 * t); //плавно
+        return this.state.nightness;
     }
 
     render() {
