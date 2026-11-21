@@ -103,6 +103,8 @@ export class Animal extends AttackedObject {
     // ---------- хищники ----------
     isPredator: boolean = false; //хищник (волк): игрок бьёт его мечом, а не стреляет из лука
     predator: Animal | null = null; //хищник, который сейчас гонится за этим животным
+    static readonly PREDATOR_NOTICE_RADIUS: number = 300; //хищник ближе — зверь замечает погоню и убегает
+    private _noticedPredator: Animal | null = null; //хищник, которого зверь уже заметил (дальше бежит от него, пока погоня не кончится)
     isTamed: boolean = false; //приручён (домашний волк): не охотится на жителей, игрок и жители его не трогают
     readonly walkSpeed: number; //обычная скорость передвижения (для окна информации)
 
@@ -190,7 +192,12 @@ export class Animal extends AttackedObject {
     protected onFleeEnd(): void { }
 
     get isFleeing(): boolean {
-        return this._fleeX !== null || this.predator !== null;
+        return this._fleeX !== null || this.isPredatorNoticed;
+    }
+
+    /** Хищник гонится и уже подбежал достаточно близко, чтобы зверь его заметил */
+    private get isPredatorNoticed(): boolean {
+        return this.predator !== null && this._noticedPredator === this.predator;
     }
 
     /** Хищник гонится/дерётся не с этим охотником, а с кем-то другим (переопределяется у хищников) */
@@ -339,14 +346,35 @@ export class Animal extends AttackedObject {
         }
         if (this.predator) {
             if (this.predator.isDowned || this.predator.isRemoved) {
+                const wasNoticed = this._noticedPredator === this.predator;
                 this.predator = null;
-                this._fleeX = this._fleeY = null;
-                this.onFleeEnd();
+                this._noticedPredator = null;
+                if (wasNoticed || this._fleeX !== null) {
+                    this._fleeX = this._fleeY = null;
+                    this.onFleeEnd();
+                }
                 return false;
             }
-            this._fleeX = this._fleeY = null;
-            this.fleeFromPredator(this.predator, drawsDiffMs);
-            return true;
+            if (this._noticedPredator !== this.predator) {
+                const d = Math.hypot(this.predator.centerX - this.centerX, this.predator.centerY - this.centerY);
+                if (d > Animal.PREDATOR_NOTICE_RADIUS) {
+                    //хищник ещё далеко — зверь его не видит и занимается своим (или убегает от стрелы)
+                    if (this._fleeX === null) {
+                        return false;
+                    }
+                }
+                else {
+                    this._noticedPredator = this.predator;
+                }
+            }
+            if (this._noticedPredator === this.predator) {
+                this._fleeX = this._fleeY = null;
+                this.fleeFromPredator(this.predator, drawsDiffMs);
+                return true;
+            }
+        }
+        else if (this._noticedPredator) {
+            this._noticedPredator = null; //погоня кончилась
         }
         if (this._fleeX === null || this._fleeY === null) {
             return false;
