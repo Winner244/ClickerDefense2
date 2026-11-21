@@ -72,7 +72,7 @@ def place(frame, size, s, dx, dy):
     return big.crop((1000, 1000, 1000 + size[0], 1000 + size[1]))
 
 
-def legs_layer(placed, cut_y, x0, x1, blend):
+def legs_layer(placed, cut_y, x0, x1, blend, keep_x=None):
     a = np.array(placed.getchannel("A")).astype(np.float32)
     h, w = a.shape
     rows = np.arange(h)[:, None].astype(np.float32)
@@ -80,16 +80,38 @@ def legs_layer(placed, cut_y, x0, x1, blend):
     wy = np.clip((rows - (cut_y - blend)) / blend, 0, 1)  # к линии бёдер ноги уже непрозрачные — без щели
     wx = np.clip((cols - x0) / 10, 0, 1) * np.clip((x1 - cols) / 10, 0, 1)
     res = a * wy * wx
-    # кисти Qwen ниже линии бёдер — отдельные мелкие куски: оставляем только крупные связные области (ноги)
+    # кисти Qwen ниже линии бёдер — отдельные куски сбоку от ног: оставляем крупные области (ноги)
+    # и любые куски над ногами по X (носок задней ноги, выглядывающий из-за передней)
     from scipy import ndimage
     labels, n = ndimage.label(res > 60)
     if n > 1:
-        sizes = ndimage.sum(np.ones_like(res), labels, range(1, n + 1))
-        keep = np.isin(labels, 1 + np.where(sizes >= sizes.max() * 0.25)[0])
+        idx = range(1, n + 1)
+        sizes = ndimage.sum(np.ones_like(res), labels, idx)
+        cx = [c[1] for c in ndimage.center_of_mass(np.ones_like(res), labels, idx)]
+        ok = [i for i in range(n) if sizes[i] >= sizes.max() * 0.25 or (keep_x and keep_x[0] <= cx[i] <= keep_x[1])]
+        keep = np.isin(labels, 1 + np.array(ok, dtype=int))
         keep = ndimage.binary_dilation(keep, iterations=3)
         res = res * keep
     out = placed.copy()
     out.putalpha(Image.fromarray(res.astype(np.uint8)))
+    return out
+
+
+def soften_hem(body, legs_rig, fade):
+    """Низ корпуса над ногами (полоса fade px ниже бедра) плавно растворяется в ногах Qwen под ним, без прямого среза."""
+    from PIL import ImageDraw
+    a = np.array(body.getchannel("A")).astype(np.float32)
+    h, w = a.shape
+    rows = np.arange(h)[:, None].astype(np.float32)
+    for leg in legs_rig.values():
+        m = Image.new("L", body.size, 0)
+        ImageDraw.Draw(m).polygon([tuple(p) for p in leg["poly"]], fill=255)
+        mm = np.array(m) > 0
+        hip = leg["hip"][1]
+        k = np.clip((hip + fade - rows) / fade, 0, 1)  # ниже бедра, где ноги Qwen уже непрозрачные
+        a = np.where(mm, a * np.broadcast_to(k, a.shape), a)
+    out = body.copy()
+    out.putalpha(Image.fromarray(a.astype(np.uint8)))
     return out
 
 
@@ -106,6 +128,7 @@ def main():
     p.add_argument("--pad-x", type=int, default=90, help="запас полосы ног по X за контурами ног rig")
     p.add_argument("--lag", type=float, default=0.08)
     p.add_argument("--stub", type=int, default=0, help="обрубок исходных ног ниже бедра, px")
+    p.add_argument("--hem", type=int, default=28, help="плавный переход низа корпуса в ноги Qwen, px")
     p.add_argument("--swap-arms", action="store_true", help="руки в противофазе к ногам Qwen: поменять фазы рук местами")
     a = p.parse_args()
 
@@ -119,8 +142,9 @@ def main():
 
     ground = src.getbbox()[3]
     # обрубок исходных ног (stub) не нужен — под туникой будут ноги Qwen, иначе виден прямой срез
-    rig_c["stub"] = a.stub
+    rig_c["stub"] = a.stub + a.hem  # корпус до бедра + полоса перехода, дальше стирается
     body, parts = cq.split(src, rig_c)
+    body = soften_hem(body, legs_rig, a.hem)
     arms_rig = copy.deepcopy(rig_c)
     arms_rig["legs"] = {k: v for k, v in rig_c["legs"].items() if not k.startswith("leg")}
     still = copy.deepcopy(arms_rig)
@@ -139,7 +163,7 @@ def main():
             q = ImageOps.mirror(q)
         iou, s, dx, dy = register(src, q, cut_y)
         print(path.name, "iou %.3f scale %.2f dx %d dy %d" % (iou, s, dx, dy))
-        legs = legs_layer(place(q, src.size, s, dx, dy), cut_y, x0, x1, a.blend)
+        legs = legs_layer(place(q, src.size, s, dx, dy), cut_y, x0, x1, a.blend, keep_x=(min(xs), max(xs)))
         # длина ног: опорная стопа на той же земле, что у «стоит» (растяжение только по вертикали от линии бёдер)
         lb = legs.getbbox()[3]
         k = (ground - cut_y) / max(1, lb - cut_y)
