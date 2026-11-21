@@ -51,6 +51,7 @@ export type PetMode = 'follow' | 'stay';
  * Игрок рубит волка мечом: 5 ударов — волк падает, затем его можно разделать на мясо.
  * Приручение: волк кусает жителя с мясом — тот роняет мясо; волк скалится над ним 5 с. Если за это время увести жителей,
  * волк съедает мясо (+1 к приручению). После 5 кормлений волк домашний: следует за жителями, охраняет их и слушается приказов.
+ * Домашний волк сам помогает жителям охотиться: загоняет и кусает их добычу, но тушу не ест — её разделывает житель.
  */
 export class Wolf extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
@@ -89,6 +90,7 @@ export class Wolf extends Animal {
     static readonly PET_RUN_DISTANCE: number = 450; //дальше — бежит
     static readonly PET_WALK_SPEED: number = 160; //чуть быстрее жителя
     static readonly PET_GUARD_RADIUS: number = 900; //на каком расстоянии замечает дикого волка, напавшего на своих
+    static readonly PET_HELP_HUNT_RADIUS: number = 900; //житель-охотник ближе — волк помогает ему загнать добычу
 
     // кадры спрайт-листов
     private static readonly FRAMES = { walking: 4, running: 4, snarl: 3, bite: 4, eating: 3, sleeping: 2 };
@@ -934,6 +936,24 @@ export class Wolf extends Animal {
         return best;
     }
 
+    /** Живая добыча, на которую охотится житель поблизости (ближайший к волку охотник) */
+    private findHuntToHelp(): Animal | null {
+        let best: Animal | null = null;
+        let bestDist = Wolf.PET_HELP_HUNT_RADIUS;
+        for (const a of Animals.all) {
+            const hunter = a.huntedBy;
+            if (a === this || a.isDowned || a.isRemoved || a.isTamed || a.isAutoHuntExcluded || !(hunter instanceof Villager) || hunter.isDead) {
+                continue;
+            }
+            const d = Math.hypot(hunter.footX - this.centerX, hunter.footY - this.centerY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = a;
+            }
+        }
+        return best;
+    }
+
     private petLogic(drawsDiffMs: number): void {
         if (this._stage === 'fighting') {
             this.fightLogic(drawsDiffMs);
@@ -953,6 +973,20 @@ export class Wolf extends Animal {
         if (threat) {
             this.engage(threat);
             return;
+        }
+        if (this._petMode === 'follow') {
+            const help = this.findHuntToHelp();
+            if (help) {
+                //помогает жителю охотиться: догоняет и кусает добычу, тушу оставляет жителю
+                this._petTarget = help;
+                if (help instanceof Wolf) {
+                    this.engage(help);
+                }
+                else {
+                    this.startChase(help);
+                }
+                return;
+            }
         }
 
         // куда идти: в режиме «следовать» — к ближайшему жителю, иначе — в точку приказа
