@@ -66,8 +66,8 @@ export class Animal extends AttackedObject {
     isDead: boolean = false; //мертв?
     isLeft: boolean = true; //последняя сторона взгляда/движения
 
-    /** Ходьба/бег по ракурсам (если есть — вместо боковых animationWalking/animationRunning) */
-    directional: { walking?: DirectionalAnimations; running?: DirectionalAnimations } = {};
+    /** Ходьба/бег по ракурсам (если есть — вместо боковых animationWalking/animationRunning); idle — стоит на месте с анимацией */
+    directional: { walking?: DirectionalAnimations; running?: DirectionalAnimations; idle?: DirectionalAnimations } = {};
     private _moveDirX: number = -1; //куда двигалось животное в последний раз (вектор)
     private _moveDirY: number = 0;
     private _prevCenterX: number | null = null;
@@ -818,12 +818,16 @@ export class Animal extends AttackedObject {
     }
 
     /** Рисует ходьбу/бег: по ракурсам, если они есть, иначе боковую анимацию */
-    protected drawMoving(drawsDiffMs: number, kind: 'walking' | 'running'): void {
+    protected drawMoving(drawsDiffMs: number, kind: 'walking' | 'running' | 'idle'): void {
         const set = this.directional[kind];
         if (set) {
             const { animation, invertSign } = this.pickDirectional(set);
             this.isLeft = invertSign > 0; //для отражения стрел и поз после остановки
             this.drawObject(drawsDiffMs, animation, invertSign);
+            return;
+        }
+        if (kind === 'idle') {
+            this.drawObject(drawsDiffMs, this.imageCollection.initialImage, this.isLeft ? 1 : -1);
             return;
         }
         const animation = kind === 'walking' ? this.animationsCollection.animationWalking : this.animationsCollection.animationRunning;

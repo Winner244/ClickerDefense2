@@ -87,13 +87,15 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             Villager: 'Житель',
             Wolf: 'Волк',
             Hare: 'Заяц',
-            Deer: 'Олень'
+            Deer: 'Олень',
+            SmokeSpider: 'Дымный паук'
         },
         Descriptions: {
             Villager: 'Может собирать урожай, рубить деревья, охотиться.',
             Wolf: 'Хищник. Охотится на зайцев и оленей, нападает на жителей, оказавшихся рядом.',
             Hare: 'Пугливый и быстрый. Даёт немного мяса.',
-            Deer: 'Мирное животное. При опасности убегает. Даёт много мяса.'
+            Deer: 'Мирное животное. При опасности убегает. Даёт много мяса.',
+            SmokeSpider: 'Монстр из чёрного дыма. Быстро перебегает с места на место. Убитый рассеивается.'
         }
     },
     BuildingDialog: {
@@ -212,6 +214,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         TimeSpeedLabel: 'Скорость дня',
         DeerLabel: 'Олень',
         HareLabel: 'Заяц',
+        SmokeSpiderLabel: 'Дымный паук',
         WolfLabel: 'Волк',
         VillagerLabel: 'Житель',
         SectionSelectedLabel: 'Выбрано',

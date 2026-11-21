@@ -20,7 +20,7 @@ type State = {
     revision: number;
 };
 
-const PALETTE: SandboxPalette[] = ['deer', 'hare', 'wolf', 'villager'];
+const PALETTE: SandboxPalette[] = ['deer', 'hare', 'wolf', 'smokespider', 'villager'];
 
 /** Фазы суток по порядку: день, закат, ночь, рассвет */
 const PHASES: DayPhase[] = ['day', 'dusk', 'night', 'dawn'];
@@ -67,6 +67,7 @@ export class SandboxPage extends React.Component<Props, State> {
         switch (kind) {
             case 'deer': return lang.DeerLabel;
             case 'hare': return lang.HareLabel;
+            case 'smokespider': return lang.SmokeSpiderLabel;
             case 'wolf': return lang.WolfLabel;
             default: return lang.VillagerLabel;
         }

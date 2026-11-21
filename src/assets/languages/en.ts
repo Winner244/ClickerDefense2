@@ -87,13 +87,15 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             Villager: 'Villager',
             Wolf: 'Wolf',
             Hare: 'Hare',
-            Deer: 'Deer'
+            Deer: 'Deer',
+            SmokeSpider: 'Smoke spider'
         },
         Descriptions: {
             Villager: 'Can gather crops, chop trees and hunt.',
             Wolf: 'Predator. Hunts hares and deer, attacks villagers who come close.',
             Hare: 'Shy and fast. Gives a little meat.',
-            Deer: 'Peaceful animal. Runs away from danger. Gives a lot of meat.'
+            Deer: 'Peaceful animal. Runs away from danger. Gives a lot of meat.',
+            SmokeSpider: 'A monster made of black smoke. Scuttles quickly from place to place. Dissipates when killed.'
         }
     },
     BuildingDialog: {
@@ -212,6 +214,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         TimeSpeedLabel: 'Day speed',
         DeerLabel: 'Deer',
         HareLabel: 'Hare',
+        SmokeSpiderLabel: 'Smoke spider',
         WolfLabel: 'Wolf',
         VillagerLabel: 'Villager',
         SectionSelectedLabel: 'Selected',

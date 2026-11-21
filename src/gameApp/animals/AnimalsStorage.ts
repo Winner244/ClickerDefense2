@@ -2,6 +2,7 @@ import { Animal } from './Animal';
 import { Animals } from './Animals';
 import { Deer } from './Deer';
 import { Hare } from './Hare';
+import { SmokeSpider } from './SmokeSpider';
 import { Wolf } from './Wolf';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { ObjectScale } from '../../models/objects/ObjectScale';
@@ -9,7 +10,7 @@ import { TabSync } from '../gameSystems/TabSync';
 import { DayNight } from '../gameSystems/DayNight';
 import { AnimalsNight } from './AnimalsNight';
 
-type SavedAnimalType = 'deer' | 'hare' | 'wolf';
+type SavedAnimalType = 'deer' | 'hare' | 'wolf' | 'smokespider';
 
 /** Сохранённое состояние животного в игре (не путать с картой редактора) */
 export interface SavedAnimal {
@@ -141,7 +142,7 @@ export class AnimalsStorage {
             type,
             spawnX: Math.round(animal.spawnX),
             spawnY: Math.round(animal.spawnY),
-            radius: (animal as Hare | Deer | Wolf).radius,
+            radius: (animal as Hare | Deer | Wolf | SmokeSpider).radius,
             scale: animal.scale,
             at,
         };
@@ -181,7 +182,7 @@ export class AnimalsStorage {
                 spawnY: Math.round(a.spawnY),
                 x: Math.round(a.x),
                 y: Math.round(a.y),
-                radius: (a as Hare | Deer | Wolf).radius,
+                radius: (a as Hare | Deer | Wolf | SmokeSpider).radius,
                 scale: a.scale,
                 isLeft: a.isLeft,
                 health: Math.round(a.health * 100) / 100,
@@ -244,6 +245,9 @@ export class AnimalsStorage {
         if (animal instanceof Deer) {
             return 'deer';
         }
+        if (animal instanceof SmokeSpider) {
+            return 'smokespider';
+        }
         return null;
     }
 
@@ -258,6 +262,9 @@ export class AnimalsStorage {
             case 'deer':
                 Deer.init();
                 return new Deer(spawnX, spawnY, Number.isFinite(radius) ? radius : Deer.DEFAULT_RADIUS);
+            case 'smokespider':
+                SmokeSpider.init();
+                return new SmokeSpider(spawnX, spawnY, Number.isFinite(radius) ? radius : SmokeSpider.DEFAULT_RADIUS);
             default:
                 return null;
         }

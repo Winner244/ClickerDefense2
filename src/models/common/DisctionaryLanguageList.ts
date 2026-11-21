@@ -148,6 +148,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         TimeSpeedLabel: string;
         DeerLabel: string;
         HareLabel: string;
+        SmokeSpiderLabel: string;
         WolfLabel: string;
         VillagerLabel: string;
         SectionSelectedLabel: string;

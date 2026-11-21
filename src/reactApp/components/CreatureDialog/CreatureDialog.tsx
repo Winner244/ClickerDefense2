@@ -9,6 +9,7 @@ import { CreatureInfo, CreatureInfoTarget } from '../../../gameApp/gamer/Creatur
 import { Villager } from '../../../gameApp/units/Villager';
 import { Wolf } from '../../../gameApp/animals/Wolf';
 import { Hare } from '../../../gameApp/animals/Hare';
+import { SmokeSpider } from '../../../gameApp/animals/SmokeSpider';
 import { Deer } from '../../../gameApp/animals/Deer';
 
 import villagerImg from '../../../assets/img/units/villager/initial.png';
@@ -56,6 +57,9 @@ class CreatureDialog extends React.Component<Props, State> {
         if (target instanceof Deer) {
             return 'Deer';
         }
+        if (target instanceof SmokeSpider) {
+            return 'SmokeSpider';
+        }
         return '';
     }
 
@@ -71,6 +75,9 @@ class CreatureDialog extends React.Component<Props, State> {
         }
         if (target instanceof Deer) {
             return Deer.EDITOR_IMAGE_URL;
+        }
+        if (target instanceof SmokeSpider) {
+            return SmokeSpider.EDITOR_IMAGE_URL;
         }
         return '';
     }

@@ -6,6 +6,7 @@ import { Animals } from '../animals/Animals';
 import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Deer } from '../animals/Deer';
 import { Hare } from '../animals/Hare';
+import { SmokeSpider } from '../animals/SmokeSpider';
 import { Wolf } from '../animals/Wolf';
 import { Villager } from '../units/Villager';
 import { Units } from '../units/Units';
@@ -24,7 +25,7 @@ import { CreatureInfo } from '../gamer/CreatureInfo';
 
 import villagerIcon from '../../assets/img/units/villager/initial.png';
 
-export type SandboxPalette = 'deer' | 'hare' | 'wolf' | 'villager';
+export type SandboxPalette = 'deer' | 'hare' | 'wolf' | 'smokespider' | 'villager';
 export type SandboxTarget = Animal | Villager;
 /** control — выделять существ и управлять ими; player — клики игрока как в игре (лук, меч, разделка, рубка) */
 export type SandboxTool = 'control' | 'player';
@@ -65,6 +66,7 @@ export class Sandbox {
         deer: Deer.EDITOR_IMAGE_URL,
         hare: Hare.EDITOR_IMAGE_URL,
         wolf: Wolf.EDITOR_IMAGE_URL,
+        smokespider: SmokeSpider.EDITOR_IMAGE_URL,
         villager: villagerIcon,
     };
     private static readonly STEP_MS: number = 1000 / 60; //шаг кадра на паузе
@@ -116,6 +118,7 @@ export class Sandbox {
         Deer.init();
         Hare.init();
         Wolf.init();
+        SmokeSpider.init();
         Resources.clear();
         Floor.clear();
         MapStorage.loadSavedToResources();
@@ -396,7 +399,7 @@ export class Sandbox {
         }
         const debug = s as unknown as { _stage?: string; _isWalking?: boolean };
         return {
-            kind: s instanceof Wolf ? 'wolf' : s instanceof Hare ? 'hare' : 'deer',
+            kind: s instanceof Wolf ? 'wolf' : s instanceof Hare ? 'hare' : s instanceof SmokeSpider ? 'smokespider' : 'deer',
             health: s.health, healthMax: s.healthMax, x: s.centerX, y: s.centerY,
             stage: debug._stage ?? s.currentState?.name ?? '-',
             isManual: !!s.manual, isDowned: s.isDowned, isTamed: s.isTamed,
@@ -560,6 +563,9 @@ export class Sandbox {
             case 'hare':
                 creature = new Hare(x - Hare.DISPLAY_WIDTH_PX / 2, y - Hare.DISPLAY_WIDTH_PX / 2);
                 break;
+            case 'smokespider':
+                creature = new SmokeSpider(x - SmokeSpider.DISPLAY_WIDTH_PX / 2, y - SmokeSpider.DISPLAY_WIDTH_PX / 2);
+                break;
             default:
                 creature = new Wolf(x - Wolf.DISPLAY_WIDTH_PX / 2, y - Wolf.DISPLAY_WIDTH_PX / 2);
         }
@@ -668,6 +674,7 @@ export class Sandbox {
         const width = palette === 'deer' ? Deer.DISPLAY_WIDTH_PX
             : palette === 'hare' ? Hare.DISPLAY_WIDTH_PX
             : palette === 'wolf' ? Wolf.DISPLAY_WIDTH_PX
+            : palette === 'smokespider' ? SmokeSpider.DISPLAY_WIDTH_PX
             : Villager.HEIGHT / img.height * img.width;
         const height = width / img.width * img.height;
         const ctx = Draw.ctx;
