@@ -27,6 +27,11 @@ import ImageWalkFrontLeft from '../../assets/img/animals/wolf/walk_front_left.pn
 import ImageWalkFront from '../../assets/img/animals/wolf/walk_front.png';
 import ImageWalkBackLeft from '../../assets/img/animals/wolf/walk_back_left.png';
 import ImageWalkBack from '../../assets/img/animals/wolf/walk_back.png';
+import ImageRunLeft from '../../assets/img/animals/wolf/run_left.png';
+import ImageRunFrontLeft from '../../assets/img/animals/wolf/run_front_left.png';
+import ImageRunFront from '../../assets/img/animals/wolf/run_front.png';
+import ImageRunBackLeft from '../../assets/img/animals/wolf/run_back_left.png';
+import ImageRunBack from '../../assets/img/animals/wolf/run_back.png';
 import ImageDead from '../../assets/img/animals/wolf/dead.png';
 
 import AnimationInfinite from '../../models/animations/AnimationInfinite';
@@ -58,9 +63,17 @@ export type PetMode = 'follow' | 'stay';
  */
 export class Wolf extends Animal {
     static readonly imageHandler: ImageHandler = new ImageHandler();
-    /** Ходьба по ракурсам: листы [шаг, стоит, шаг, стоит], правая сторона зеркалится */
-    private static readonly DIRECTIONAL_URLS = { walking: { left: ImageWalkLeft, frontLeft: ImageWalkFrontLeft, front: ImageWalkFront, backLeft: ImageWalkBackLeft, back: ImageWalkBack } };
-    private static readonly directionalImages: { walking: DirectionalImages } = { walking: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() } };
+    /** Ходьба и бег по ракурсам: листы ходьбы [шаг, стоит, шаг, стоит], бега [фаза, фаза]; правая сторона зеркалится */
+    private static readonly DIRECTIONAL_URLS = {
+        walking: { left: ImageWalkLeft, frontLeft: ImageWalkFrontLeft, front: ImageWalkFront, backLeft: ImageWalkBackLeft, back: ImageWalkBack },
+        running: { left: ImageRunLeft, frontLeft: ImageRunFrontLeft, front: ImageRunFront, backLeft: ImageRunBackLeft, back: ImageRunBack },
+    };
+    private static readonly directionalImages: { walking: DirectionalImages; running: DirectionalImages } = {
+        walking: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() },
+        running: { left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() },
+    };
+    private static readonly RUN_FRAMES: number = 2;
+    private static readonly RUN_FRAME_MS: number = 130;
     private static readonly WALK_FRAMES: number = 4;
     private static readonly WALK_FRAME_MS: number = 160;
     static readonly EDITOR_IMAGE_URL: string = ImageInitial;
@@ -189,6 +202,7 @@ export class Wolf extends Animal {
             frontLeft: { frames: 8, frameMs: Wolf.WALK_FRAME_MS / 2 }, // из частей: scripts/rigs/wolf_frontleft.json
             backLeft: { frames: 8, frameMs: Wolf.WALK_FRAME_MS / 2 }, // из частей: scripts/rigs/wolf_backleft.json
         });
+        this.directional.running = Animal.makeDirectional(Wolf.directionalImages.running, Wolf.RUN_FRAMES, Wolf.RUN_FRAME_MS);
         this.states['eating'] = new State('eating', this.animationsCollection.animationEating);
     }
 
