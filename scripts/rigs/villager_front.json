@@ -253,5 +253,15 @@
    "knee_shorten": 0,
    "erase_grow": 1
   }
+ },
+ "motion": {
+  "bob": 18,
+  "bob_phase": 0,
+  "tilt": 3,
+  "tilt_pivot": [
+   520,
+   640
+  ],
+  "tilt_lag": 0
  }
 }
