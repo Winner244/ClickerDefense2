@@ -59,6 +59,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         DeselectUnitLabel: string,
         IdleUnitsLabel: string,
         NightNoBuildHint: string,
+        NightNoScienceHint: string,
         Buildings: { [key: string]: string }
     },
     CreatureInfo: {

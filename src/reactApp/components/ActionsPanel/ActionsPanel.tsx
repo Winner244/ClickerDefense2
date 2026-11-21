@@ -189,7 +189,8 @@ class ActionsPanel extends React.Component<Props, State> {
 
     private renderButton(key: ActionKey, label: string, icon: React.ReactNode) {
         const isDisabled = this.state.isNight;
-        const title = isDisabled ? `${label}: ${this.props.language.ActionsPanel.NightNoBuildHint}` : label;
+        const lang = this.props.language.ActionsPanel;
+        const title = isDisabled ? (key === 'build' ? lang.NightNoBuildHint : lang.NightNoScienceHint) : label;
         // подсказку держит обёртка: на disabled-кнопке события мыши не везде срабатывают
         return (
             <span className={s.actionsPanel__buttonWrap} title={title}>
