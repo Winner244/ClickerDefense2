@@ -120,6 +120,7 @@ export class AnimalsNight {
                     a.huntedBy = null;
                     a.predator = null;
                     a.setManual(false);
+                    a.onHiddenForNight();
                     DayNight.fadeAlpha.delete(a);
                     AnimalsNight.setStage(e, 'hidden');
                     e.delayMs = Math.random() * AnimalsNight.START_SPREAD_MS;
@@ -177,12 +178,12 @@ export class AnimalsNight {
     }
 
     private static canHide(a: Animal): boolean {
-        return !a.isDowned && !a.isDead && !a.isRemoved && !a.isAutoHuntExcluded && !a.manual && !AnimalsNight.isDisturbed(a);
+        return !a.isDowned && !a.isDead && !a.isRemoved && !a.isTamed && !a.manual && !AnimalsNight.isDisturbed(a);
     }
 
-    /** Приручённый (или приручаемый) волк остаётся с жителями, даже если приручили уже после начала ухода */
+    /** Приручённый волк остаётся с жителями, даже если приручили уже после начала ухода */
     private static isDisturbed(a: Animal): boolean {
-        return a.isDowned || a.isDead || a.isFleeing || a.isInCombat || a.isAutoHuntExcluded;
+        return a.isDowned || a.isDead || a.isFleeing || a.isInCombat || a.isTamed;
     }
 
     /** Видимая область мира */

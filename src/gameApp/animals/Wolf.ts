@@ -266,6 +266,18 @@ export class Wolf extends Animal {
     /** Гонится за добычей или дерётся с другим жителем (не с hunter) */
     isChasingOther(hunter: object): boolean {
         if (this._stage === 'chasing' || this._stage === 'biting') {
+    /** Ушёл на ночь — дикий волк забывает, что его кормили, и мясо над которым стоял */
+    onHiddenForNight(): void {
+        if (this.isTamed) {
+            return;
+        }
+        this.tameProgress = 0;
+        this._meat = null;
+        this._enemy = null;
+        this.releasePrey();
+        this.toIdle(500, 1500);
+    }
+
             return this._prey !== null;
         }
         if (this._stage === 'fighting') {

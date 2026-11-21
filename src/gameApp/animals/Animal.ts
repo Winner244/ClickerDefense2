@@ -215,6 +215,9 @@ export class Animal extends AttackedObject {
         return this.isTamed && !this.isDowned;
     }
 
+    /** Зверь спрятался на ночь (переопределяется там, где есть состояние, которое ночью сбрасывается) */
+    onHiddenForNight(): void { }
+
     /** Житель выронил мясо от укуса этого хищника. true — хищник занялся мясом (житель не отбивается) */
     onMeatDropped(load: object, villager: object): boolean {
         return false;
