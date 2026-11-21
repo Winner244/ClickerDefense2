@@ -4,6 +4,7 @@ import { ResourceMined } from '../resources/mined/ResourceMined';
 import { Villager } from '../units/Villager';
 import { AttackedObject } from '../../models/objects/AttackedObject';
 import { DayNight } from './DayNight';
+import { AnimalsNight } from '../animals/AnimalsNight';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -51,6 +52,9 @@ export class Occlusion {
 		const objBottom = obj.y + obj.height;
 		const objBase = obj instanceof Building ? obj.sortY : objBottom;
 		for (const m of movers) {
+			if (AnimalsNight.isHiding(m)) {
+				continue; //зверь прячется за укрытием на закате — укрытие остаётся плотным
+			}
 			//объект рисуется поверх только тех, кто стоит выше его основания
 			if (m.y + m.height >= objBase) {
 				continue;

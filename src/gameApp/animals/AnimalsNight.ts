@@ -18,7 +18,7 @@ type Entry = {
 type Cover = { x: number; y: number; width: number; height: number };
 
 /**
- * Звери на ночь прячутся: когда темнеет, каждый пешком уходит к ближнему дереву/кусту или за край экрана
+ * Звери на ночь прячутся: когда темнеет, каждый пешком уходит за своё ближайшее дерево/куст (или за край экрана, если укрытий рядом нет)
  * и там плавно исчезает; на рассвете плавно появляется на том же месте и возвращается, где был.
  * Спрятанные убираются из Animals.all (isRemoved = true — жители и волки их не видят), но сохраняются.
  * Туши, домашние звери и звери под ручным управлением песочницы не прячутся; раненый/убегающий — позже.
@@ -29,8 +29,8 @@ export class AnimalsNight {
     private static readonly START_SPREAD_MS: number = 6000; //разброс начала ухода/появления
     private static readonly LEAVE_TIMEOUT_MS: number = 30000; //не дошёл — исчезает где стоит
     private static readonly RETURN_TIMEOUT_MS: number = 30000;
-    private static readonly COVER_DISTANCE: number = 700; //дальше — уходит за край экрана
-    private static readonly COVER_CHANCE: number = 0.7; //если укрытие рядом — с такой вероятностью к нему
+    private static readonly COVER_DISTANCE: number = 700; //ближайшее укрытие дальше — уходит за край экрана
+    private static readonly COVER_BEHIND_PX: number = 6; //на сколько низ зверя выше низа укрытия
     private static readonly SCREEN_MARGIN: number = 200; //насколько за край экрана уходить
 
     private static _entries: Map<Animal, Entry> = new Map();
@@ -208,21 +208,30 @@ export class AnimalsNight {
         AnimalsNight.setStage(e, 'leaving');
     }
 
-    /** Точка у основания ближнего дерева/куста (одного из трёх ближних, чтобы не толпились) */
+    /** Точка позади ближайшего к зверю дерева/куста: центр зверя, чтобы его низ был чуть выше основания укрытия (рисуется за ним) */
     private static pickCover(a: Animal, covers: Cover[]): Point | null {
-        if (Math.random() > AnimalsNight.COVER_CHANCE) {
+        let best: Cover | null = null;
+        let bestDist = AnimalsNight.COVER_DISTANCE;
+        for (const c of covers) {
+            const d = Math.hypot(c.x + c.width / 2 - a.centerX, c.y + c.height - a.centerY);
+            if (d < bestDist) {
+                best = c;
+                bestDist = d;
+            }
+        }
+        if (!best) {
             return null;
         }
-        const near = covers
-            .map(c => {
-                // чуть выше низа картинки: зверь оказывается позади ствола/куста
-                const p = { x: c.x + c.width / 2 + (Math.random() - 0.5) * c.width * 0.3, y: c.y + c.height * 0.72 };
-                return { p, d: Math.hypot(p.x - a.centerX, p.y - a.centerY) };
-            })
-            .filter(c => c.d < AnimalsNight.COVER_DISTANCE)
-            .sort((c1, c2) => c1.d - c2.d)
-            .slice(0, 3);
-        return near.length ? near[Math.floor(Math.random() * near.length)].p : null;
+        return {
+            x: best.x + best.width / 2 + (Math.random() - 0.5) * best.width * 0.15, //небольшой разброс, чтобы несколько зверей не слипались
+            y: best.y + best.height - AnimalsNight.COVER_BEHIND_PX - a.height / 2,
+        };
+    }
+
+    /** Зверь уходит прятаться (идёт к укрытию или тает за ним): укрытие его не просвечивает */
+    static isHiding(obj: object): boolean {
+        const stage = AnimalsNight._entries.get(obj as Animal)?.stage;
+        return stage === 'leaving' || stage === 'fadingOut';
     }
 
     /** Точка за краем экрана в направлении от центра экрана к зверю */
