@@ -1,4 +1,4 @@
-"""Факел: статичная основа + спрайт-лист анимированного огня (покачивание и вытягивание пламени).
+"""Факел: статичная основа + спрайт-лист огня: разные по высоте, наклону и изгибу кадры (в игре идут в случайном порядке).
 python scripts/make_torch_flame.py <исходник.png> --split <y среза в px исходника> --height <высота в игре>
 """
 import argparse, math, os
@@ -9,7 +9,7 @@ p = argparse.ArgumentParser()
 p.add_argument('src')
 p.add_argument('--split', type=int, required=True, help='строка исходника (после обрезки по альфе), выше — огонь')
 p.add_argument('--height', type=int, default=180)
-p.add_argument('--frames', type=int, default=8)
+p.add_argument('--frames', type=int, default=16)
 p.add_argument('--out', default='src/assets/img/buildings/torch')
 a = p.parse_args()
 
@@ -27,18 +27,32 @@ fh = flame.shape[0]
 base = src.copy()
 base[:S] = 0
 
-MX, MY = 24, 40  # поля под покачивание и вытягивание (px исходника)
+MX, MY = 44, 90  # поля под наклон и вытягивание (px исходника)
 frames = []
 yy, xx = np.mgrid[0:fh + MY, 0:W + 2 * MX].astype(np.float32)
+rng = np.random.default_rng(7)
+
+
+def spread(lo, hi):
+    """Значения равномерно по диапазону в случайном порядке: кадры сильно отличаются друг от друга"""
+    return rng.permutation(np.linspace(lo, hi, a.frames))
+
+
+STRETCH = spread(0.78, 1.32)   # высота пламени: от низкого и пышного до длинного языка
+LEAN = spread(-1, 1) * 16      # наклон кончика влево/вправо
+CURL = spread(-1, 1) * 11      # загиб самого кончика
+WAVE = rng.uniform(2, 8, a.frames)
+WAVE_PHASE = rng.uniform(0, 2 * math.pi, a.frames)
+BRIGHT = rng.uniform(0.94, 1.1, a.frames)
 for k in range(a.frames):
-    t = 2 * math.pi * k / a.frames
-    sy = 1 + 0.09 * math.sin(t) + 0.04 * math.sin(2 * t + 1.3)   # вытягивание вверх
-    sx = 1 - 0.05 * math.sin(t + 0.4)
+    sy = STRETCH[k]
+    sx = 1 + (1.06 - sy) * 0.35        # низкое пламя шире, высокое уже
     # координата в огне: низ огня (fh) неподвижен
     oy = (yy - MY)                      # 0..fh+.. в кадре
     fy = fh - (fh - oy) / sy            # обратное вытягивание вокруг низа
     h = np.clip((fh - fy) / fh, 0, 1)   # 0 у основания, 1 у кончика
-    sway = (10 * np.sin(t + fy * 0.025) + 5 * np.sin(2 * t + fy * 0.06 + 0.7)) * h ** 1.4
+    sway = (LEAN[k] * h ** 1.5 + CURL[k] * h ** 3
+            + WAVE[k] * np.sin(fy * 0.035 + WAVE_PHASE[k]) * h)
     cx = W / 2
     fx = cx + (xx - MX - cx - sway) / sx
     xi = np.clip(fx, 0, W - 1.001); yi = np.clip(fy, 0, fh - 1.001)
@@ -48,8 +62,7 @@ for k in range(a.frames):
            + g(y0 + 1, x0) * ((1 - dx) * dy)[..., None] + g(y0 + 1, x0 + 1) * (dx * dy)[..., None])
     inside = (fx >= 0) & (fx <= W - 1) & (fy >= 0) & (fy <= fh - 1)
     out[~inside] = 0
-    # лёгкое мерцание яркости
-    b = 1 + 0.06 * math.sin(3 * t + 0.5)
+    b = BRIGHT[k]
     out[..., :3] = np.clip(out[..., :3] * b, 0, 255)
     frames.append(Image.fromarray(out.astype(np.uint8), 'RGBA'))
 
