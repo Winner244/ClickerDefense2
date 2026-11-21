@@ -1583,6 +1583,39 @@ export class Wolf extends Animal {
         ctx.strokeStyle = 'rgba(255, 230, 140, 0.95)';
         ctx.stroke();
         ctx.restore();
+        if (this._guarded) {
+            Wolf.drawShield(this.centerX, this.y + this.height * 0.88 + rx * 0.35 + 12, 22); //приказ «охранять жителя»
+        }
+    }
+
+    /** Щит (метка приказа «охранять»): центр (x, y), высота size */
+    private static drawShield(x: number, y: number, size: number): void {
+        const ctx = Draw.ctx;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(size / 20, size / 20);
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.quadraticCurveTo(4, -7, 8, -7);
+        ctx.lineTo(8, -1);
+        ctx.quadraticCurveTo(8, 6, 0, 10);
+        ctx.quadraticCurveTo(-8, 6, -8, -1);
+        ctx.lineTo(-8, -7);
+        ctx.quadraticCurveTo(-4, -7, 0, -10);
+        ctx.closePath();
+        ctx.fillStyle = '#4f86d9';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffe68c';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(0, 7.5);
+        ctx.moveTo(-5.5, -2);
+        ctx.lineTo(5.5, -2);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
     }
 
 }
