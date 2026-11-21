@@ -3,6 +3,7 @@ import { Camera } from '../gameSystems/Camera';
 import { AudioSystem } from '../gameSystems/AudioSystem';
 import { Helper } from '../helpers/Helper';
 import { Gamer } from '../gamer/Gamer';
+import { GameLog } from '../gamer/GameLog';
 import { Cursor } from '../gamer/Cursor';
 import { Labels } from '../labels/Labels';
 import { Buildings } from '../buildings/Buildings';
@@ -156,6 +157,9 @@ export class Villager {
 
     health: number = Villager.HEALTH_MAX;
     isDead: boolean = false;
+
+    readonly logKey: string = 'Villager';
+    readonly isOurs: boolean = true;
     private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
 
     constructor(homeId: string | null, footX: number, footY: number) {
@@ -571,6 +575,7 @@ export class Villager {
         Labels.createDamageLabel(this.footX, this.y + this.height * 0.3, '-' + damage.toFixed(1), 3000);
         if (this.health <= 0) {
             this.isDead = true;
+            GameLog.logKill(predator, this);
             this.stop();
             return;
         }
@@ -1034,6 +1039,7 @@ export class Villager {
             this.health = Math.max(0, this.health - Villager.STARVE_DAMAGE_PER_SEC * drawsDiffMs / 1000);
             if (this.health <= 0) {
                 this.isDead = true;
+                GameLog.logStarved(this);
                 this.stop();
             }
         }
@@ -1200,7 +1206,7 @@ export class Villager {
                 this._actionMs += drawsDiffMs;
                 if (this._isAiming && this._actionMs >= Villager.AIM_MS) {
                     const from = this.bowPoint;
-                    Arrows.shoot(from.x, from.y, animal);
+                    Arrows.shoot(from.x, from.y, animal, this);
                     this._isAiming = false;
                     this._actionMs = 0;
                 }

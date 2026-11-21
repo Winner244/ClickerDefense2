@@ -1,0 +1,53 @@
+/** Журнал событий (правый нижний угол) */
+.gameLog{
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 20;
+    width: 300px;
+    max-width: calc(100% - 20px);
+    padding: 6px 10px 8px;
+    border-radius: 8px;
+    font-family: 'Calibri', sans-serif;
+    font-size: 14px;
+    line-height: 1.3;
+    color: #fbf3d6;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    background: linear-gradient(to bottom, rgba(58, 40, 22, 0.8), rgba(34, 23, 12, 0.86));
+    border: 2px solid #9c7a43;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+
+    &__title{
+        margin-bottom: 3px;
+        color: #f3dfae;
+        font-weight: bold;
+    }
+
+    &__row{
+        display: flex;
+        gap: 8px;
+
+        &_loss{
+            color: #ff8a7a;
+        }
+
+        &_tame{
+            color: #a8e08a;
+        }
+    }
+
+    &__time{
+        flex: none;
+        color: #cdb98a;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__row_loss &__time{
+        color: #d9887a;
+    }
+
+    &__row_tame &__time{
+        color: #86b870;
+    }
+}

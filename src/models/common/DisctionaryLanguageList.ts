@@ -32,6 +32,16 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         TimeToNight: string,
         TimeToMorning: string
     },
+    GameLog: {
+        Title: string,
+        KillText: string,
+        TameText: string,
+        StarvedText: string,
+        /** Кто (именительный падеж): ключи Villager, Wolf, TamedWolf, Hare, Deer, Player */
+        Actors: { [key: string]: string },
+        /** Кого (винительный падеж) */
+        Victims: { [key: string]: string }
+    },
     ActionsPanel: {
         BuildButtonLabel: string,
         ScienceButtonLabel: string,

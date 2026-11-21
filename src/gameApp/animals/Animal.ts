@@ -12,6 +12,7 @@ import { State } from '../../models/State';
 import { Buildings } from '../buildings/Buildings';
 import { Arrows } from '../units/Arrows';
 import { Draw } from '../gameSystems/Draw';
+import { GameLog } from '../gamer/GameLog';
 
 /**
  * Стрела, застрявшая в животном: x, y — точка входа в тело (видимое древко кончается здесь, наконечник внутри),
@@ -246,8 +247,24 @@ export class Animal extends AttackedObject {
         this._health = Math.min(this.healthMax, this._health + this.healthMax * drawsDiffMs / Animal.REGEN_FULL_MS);
     }
 
-    /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает */
-    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number): void {
+    /** Ключ для журнала событий (локаль GameLog.Actors) */
+    get logKey(): string {
+        return this.name;
+    }
+
+    /** На нашей стороне (для журнала событий) */
+    get isOurs(): boolean {
+        return this.isTamed;
+    }
+
+    /** Погибло от рук killer (null — игрок): запись в журнал и падение тушей */
+    protected die(killer: object | null): void {
+        GameLog.logKill(GameLog.actorOf(killer), this);
+        this.fallDown();
+    }
+
+    /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает. shooter — стрелок (null — игрок) */
+    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number, shooter: object | null = null): void {
         if (this.isDowned || this.isRemoved || this.isTamed) { //на домашних не охотятся
             return;
         }
@@ -269,7 +286,7 @@ export class Animal extends AttackedObject {
         this.isArrowHit = true;
         this.applyDamage(1, hitX, hitY, null, false);
         if (this._health <= 0) {
-            this.fallDown();
+            this.die(shooter);
             return;
         }
         this.onHuntHit(fromX, fromY);
@@ -291,13 +308,13 @@ export class Animal extends AttackedObject {
     }
 
     /** Укус хищника */
-    onBitten(damage: number, x: number, y: number): void {
+    onBitten(damage: number, x: number, y: number, biter: object | null = null): void {
         if (this.isDowned || this.isRemoved || this.isTamed) { //домашних хищники не добывают
             return;
         }
         this.applyDamage(damage, x, y, null, true);
         if (this._health <= 0) {
-            this.fallDown();
+            this.die(biter);
         }
     }
 

@@ -34,6 +34,27 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         TimeToNight: 'До ночи: {0}',
         TimeToMorning: 'До утра: {0}'
     },
+    GameLog: {
+        Title: 'События',
+        KillText: '{0} убил {1}',
+        TameText: '{0} приручил {1}',
+        StarvedText: '{0} умер от голода',
+        Actors: {
+            Player: 'Игрок',
+            Villager: 'Житель',
+            Wolf: 'Волк',
+            TamedWolf: 'Прирученный волк',
+            Hare: 'Заяц',
+            Deer: 'Олень'
+        },
+        Victims: {
+            Villager: 'жителя',
+            Wolf: 'волка',
+            TamedWolf: 'прирученного волка',
+            Hare: 'зайца',
+            Deer: 'оленя'
+        }
+    },
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',
         ScienceButtonLabel: 'Наука',

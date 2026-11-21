@@ -34,6 +34,27 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         TimeToNight: 'Night in {0}',
         TimeToMorning: 'Morning in {0}'
     },
+    GameLog: {
+        Title: 'Events',
+        KillText: '{0} killed {1}',
+        TameText: '{0} tamed {1}',
+        StarvedText: '{0} starved to death',
+        Actors: {
+            Player: 'Player',
+            Villager: 'Villager',
+            Wolf: 'Wolf',
+            TamedWolf: 'Tamed wolf',
+            Hare: 'Hare',
+            Deer: 'Deer'
+        },
+        Victims: {
+            Villager: 'villager',
+            Wolf: 'wolf',
+            TamedWolf: 'tamed wolf',
+            Hare: 'hare',
+            Deer: 'deer'
+        }
+    },
     ActionsPanel: {
         BuildButtonLabel: 'Building',
         ScienceButtonLabel: 'Science',

@@ -1,0 +1,77 @@
+import * as React from 'react';
+import { connect } from 'react-redux';
+import clsx from 'clsx';
+
+import { ApplicationState } from '../../store';
+import * as SettingsStore from '../../store/SettingsStore';
+
+import { GameLog as GameLogStore, GameLogEntry } from '../../../gameApp/gamer/GameLog';
+
+import s from './GameLog.module.scss';
+
+type Props = SettingsStore.SettingsState;
+
+type State = {
+    entries: GameLogEntry[];
+};
+
+/** Сколько последних событий показываем */
+const VISIBLE_ENTRIES = 8;
+
+/** Журнал событий справа внизу: кто кого убил, кто кого приручил, время с секундами */
+class GameLog extends React.Component<Props, State> {
+    state: State = { entries: GameLogStore.entries };
+
+    private unsubscribe?: () => void;
+
+    componentDidMount() {
+        this.unsubscribe = GameLogStore.subscribe(() => this.setState({ entries: GameLogStore.entries }));
+    }
+
+    componentWillUnmount() {
+        this.unsubscribe?.();
+    }
+
+    private static formatTime(time: number): string {
+        const d = new Date(time);
+        const two = (n: number) => (n < 10 ? '0' : '') + n;
+        return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+    }
+
+    private text(entry: GameLogEntry): string {
+        const lang = this.props.language.GameLog;
+        const actor = lang.Actors[entry.actor] ?? entry.actor;
+        const victim = lang.Victims[entry.victim] ?? entry.victim;
+        switch (entry.type) {
+            case 'tame':
+                return lang.TameText.replace('{0}', actor).replace('{1}', victim);
+            case 'starve':
+                return lang.StarvedText.replace('{0}', actor);
+            default:
+                return lang.KillText.replace('{0}', actor).replace('{1}', victim);
+        }
+    }
+
+    render() {
+        const entries = this.state.entries.slice(-VISIBLE_ENTRIES);
+        if (!entries.length) {
+            return null;
+        }
+        return (
+            <div className={clsx(s.gameLog, 'noselect')}>
+                <div className={s.gameLog__title}>{this.props.language.GameLog.Title}</div>
+                {entries.map(e => (
+                    <div key={e.id} className={clsx(s.gameLog__row, e.isLoss && s.gameLog__row_loss, e.type === 'tame' && s.gameLog__row_tame)}>
+                        <span className={s.gameLog__time}>{GameLog.formatTime(e.time)}</span>
+                        <span>{this.text(e)}</span>
+                    </div>
+                ))}
+            </div>
+        );
+    }
+}
+
+export default connect(
+    (state: ApplicationState) => ({ ...state.settings }),
+    SettingsStore.actionCreators
+)(GameLog);

@@ -11,6 +11,7 @@ type FlyingArrow = {
     fromX: number; //откуда выстрелили (животное убегает прочь от стрелка)
     fromY: number;
     angle: number; //радианы
+    shooter: object | null; //кто стрелял (житель); null — игрок
 };
 
 type GroundArrow = {
@@ -48,12 +49,12 @@ export class Arrows {
      * Выпустить стрелу в животное: летит в точку на его теле (непрозрачный пиксель текущего кадра, а не пустое место рамки),
      * где оно сейчас, и не доворачивает за ним
      */
-    static shoot(fromX: number, fromY: number, target: Animal): void {
+    static shoot(fromX: number, fromY: number, target: Animal, shooter: object | null = null): void {
         const aim = target.randomBodyPoint() ?? { x: target.centerX, y: target.centerY };
         const aimX = aim.x;
         const aimY = aim.y;
         const angle = Math.atan2(aimY - fromY, aimX - fromX);
-        Arrows._all.push({ x: fromX, y: fromY, aimX, aimY, fromX, fromY, angle });
+        Arrows._all.push({ x: fromX, y: fromY, aimX, aimY, fromX, fromY, angle, shooter });
     }
 
     static logic(drawsDiffMs: number): void {
@@ -69,7 +70,7 @@ export class Arrows {
                 const py = a.y + dirY * d;
                 const animal = Arrows.getHitAnimal(px, py);
                 if (animal) {
-                    animal.onArrowHit(px, py, a.angle, a.fromX, a.fromY);
+                    animal.onArrowHit(px, py, a.angle, a.fromX, a.fromY, a.shooter);
                     return false;
                 }
                 if (d >= move) {

@@ -19,6 +19,7 @@ import BuildingDialog from '../BuildingDialog/BuildingDialog';
 import CreatureDialog from '../CreatureDialog/CreatureDialog';
 import MapMoveHint from '../MapMoveHint/MapMoveHint';
 import DayNightIndicator from '../DayNightIndicator/DayNightIndicator';
+import GameLog from '../GameLog/GameLog';
 
 type OwnProps = {
     hideTopHeader?: boolean;
@@ -193,6 +194,7 @@ class GameDisplay extends React.Component<Props, State> {
             {this.props.hideTopHeader ? null : <BuildingDialog />}
             {this.props.hideTopHeader ? null : <CreatureDialog />}
             {this.props.hideTopHeader ? null : <MapMoveHint />}
+            {this.props.hideTopHeader ? null : <GameLog />}
             <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
                 <canvas className={s.gameDisplay__backgroundCanvas} ref={this.backgroundCanvas}></canvas>
                 <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>
