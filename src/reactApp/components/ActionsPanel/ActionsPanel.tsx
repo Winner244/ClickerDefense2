@@ -10,6 +10,7 @@ import s from './ActionsPanel.module.scss';
 import hammerImg from '../../../assets/img/ui/actions/hammer.png';
 
 import { Buildings } from '../../../gameApp/buildings/Buildings';
+import { DayNight } from '../../../gameApp/gameSystems/DayNight';
 import { BuildingType } from '../../../gameApp/buildings/Building';
 import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
 import { Gamer } from '../../../gameApp/gamer/Gamer';
@@ -30,6 +31,8 @@ type State = {
     isPlacing: boolean;
     selectedUnits: Villager[];
     selectedPets: Wolf[];
+    /** Темнеет или ночь: строить и изучать нельзя */
+    isNight: boolean;
 };
 
 /** Иконка молотка (строительство) */
@@ -64,7 +67,7 @@ class ActionsPanel extends React.Component<Props, State> {
     private static readonly MAX_PORTRAITS: number = 6;
     private static readonly ACTIVITY_REFRESH_MS: number = 250;
 
-    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected, selectedPets: Units.selectedPets };
+    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected, selectedPets: Units.selectedPets, isNight: DayNight.isNight };
 
     private unsubscribe?: () => void;
 
@@ -77,6 +80,7 @@ class ActionsPanel extends React.Component<Props, State> {
     componentDidMount() {
         // задания жителей меняются без событий — обновляем значки активности и блок «без дела» по таймеру
         this.activityTimer = window.setInterval(() => {
+            this.checkNight();
             if (this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0 || Units.getIdleUnselected().length !== this.idleCount) {
                 this.forceUpdate();
             }
@@ -98,7 +102,22 @@ class ActionsPanel extends React.Component<Props, State> {
         this.unsubscribeResources.forEach(u => u());
     }
 
+    /** С наступлением ночи кнопки блокируются, открытые меню закрываются, размещение нового строения отменяется */
+    private checkNight() {
+        const isNight = DayNight.isNight;
+        if (isNight === this.state.isNight) {
+            return;
+        }
+        if (isNight && Buildings.isPlacing && !Buildings.moving) {
+            Buildings.cancelPlacing();
+        }
+        this.setState(prev => ({ isNight, active: isNight ? null : prev.active }));
+    }
+
     private onClick(key: ActionKey) {
+        if (this.state.isNight) {
+            return;
+        }
         // TODO: окно науки
         Buildings.cancelPlacing();
         this.setState(prev => ({ active: prev.active === key ? null : key }));
@@ -106,7 +125,7 @@ class ActionsPanel extends React.Component<Props, State> {
 
     /** Выбор строения: закрываем меню и переходим в режим размещения на карте */
     private onSelectBuilding(type: BuildingType) {
-        if (!Gamer.canAfford(BuildingSettings.get(type).cost)) {
+        if (this.state.isNight || !Gamer.canAfford(BuildingSettings.get(type).cost)) {
             return;
         }
         this.setState({ active: null });
@@ -169,15 +188,20 @@ class ActionsPanel extends React.Component<Props, State> {
     }
 
     private renderButton(key: ActionKey, label: string, icon: React.ReactNode) {
+        const isDisabled = this.state.isNight;
+        const title = isDisabled ? `${label}: ${this.props.language.ActionsPanel.NightNoBuildHint}` : label;
+        // подсказку держит обёртка: на disabled-кнопке события мыши не везде срабатывают
         return (
-            <button
-                className={clsx(s.actionsPanel__button, (this.state.active === key || (key === 'build' && this.state.isPlacing)) && s.actionsPanel__button_active)}
-                title={label}
-                aria-label={label}
-                onClick={() => this.onClick(key)}
-            >
-                {icon}
-            </button>
+            <span className={s.actionsPanel__buttonWrap} title={title}>
+                <button
+                    className={clsx(s.actionsPanel__button, !isDisabled && (this.state.active === key || (key === 'build' && this.state.isPlacing)) && s.actionsPanel__button_active)}
+                    aria-label={title}
+                    disabled={isDisabled}
+                    onClick={() => this.onClick(key)}
+                >
+                    {icon}
+                </button>
+            </span>
         );
     }
 

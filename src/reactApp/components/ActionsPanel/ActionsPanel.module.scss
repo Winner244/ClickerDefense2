@@ -39,9 +39,15 @@
             filter: brightness(1.15);
         }
 
-        &:active{
+        &:active:not(:disabled){
             filter: brightness(0.9);
             transform: translateY(1px);
+        }
+
+        &:disabled{
+            cursor: default;
+            pointer-events: none;
+            filter: grayscale(0.85) brightness(0.6);
         }
 
         &_active{
@@ -52,6 +58,10 @@
                 inset 0 -3px 4px rgba(60, 25, 0, 0.5),
                 0 0 6px 1px rgba(255, 215, 120, 0.8);
         }
+    }
+
+    &__buttonWrap{
+        display: flex;
     }
 
     &__icon{

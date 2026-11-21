@@ -73,6 +73,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         VillagerName: 'Villager',
         DeselectUnitLabel: 'Deselect',
         IdleUnitsLabel: 'Idle villagers',
+        NightNoBuildHint: 'no building or research at night',
         Buildings: {
             shalash: 'Hut',
             torch: 'Torch'

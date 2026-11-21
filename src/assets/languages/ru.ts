@@ -73,6 +73,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         VillagerName: 'Житель',
         DeselectUnitLabel: 'Снять выделение',
         IdleUnitsLabel: 'Жители без дела',
+        NightNoBuildHint: 'ночью не строят и не изучают',
         Buildings: {
             shalash: 'Шалаш',
             torch: 'Факел'
