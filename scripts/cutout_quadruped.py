@@ -241,16 +241,78 @@ def leg_frame_axis(upper, lower, leg, a, lift, rig):
     return shear_about(out, leg["hip"][1], ax * swing, ay * swing)
 
 
+def smoothstep(x):
+    import numpy as np
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def animate_body(body, rig, t):
+    """
+    Живое туловище одной картинкой (без швов): плавная деформация вокруг шарниров.
+    rig["motion"]:
+      bob      — подъём/опускание корпуса, px (дважды за цикл: каждая диагональная пара ног)
+      bob_phase— сдвиг фазы подпрыгивания (доли цикла)
+      tilt     — наклон корпуса вперёд/назад, градусы, pivot — "tilt_pivot"
+      head     — {pivot, amp, freq, lag, x0, x1, y0, y1}: кивок головы; вес 1 левее x0 и выше y0, 0 правее x1 / ниже y1
+      tail     — {pivot, amp, freq, lag, x0, x1}: покачивание хвоста; вес 0 левее x0, 1 правее x1
+    Углы положительные — по часовой стрелке на экране.
+    """
+    import numpy as np
+    from scipy import ndimage
+    m = rig.get("motion")
+    w, h = body.size
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    sx, sy = xs.copy(), ys.copy()  # откуда брать исходный пиксель для каждого выходного (обратное отображение)
+
+    def rotate(px, py, ang_deg, weight):
+        nonlocal sx, sy
+        a = -math.radians(ang_deg) * weight
+        dx, dy = sx - px, sy - py
+        sx, sy = px + dx * np.cos(a) - dy * np.sin(a), py + dx * np.sin(a) + dy * np.cos(a)
+
+    if m:
+        tail = m.get("tail")
+        if tail:
+            wt = smoothstep((xs - tail["x0"]) / (tail["x1"] - tail["x0"]))
+            ang = tail["amp"] * math.sin(2 * math.pi * (tail.get("freq", 1) * t + tail.get("lag", 0)))
+            rotate(tail["pivot"][0], tail["pivot"][1], ang, wt)
+        head = m.get("head")
+        if head:
+            wx = 1 - smoothstep((xs - head["x0"]) / (head["x1"] - head["x0"]))
+            wy = 1 - smoothstep((ys - head["y0"]) / (head["y1"] - head["y0"]))
+            ang = head["amp"] * math.sin(2 * math.pi * (head.get("freq", 2) * t + head.get("lag", 0)))
+            rotate(head["pivot"][0], head["pivot"][1], ang, wx * wy)
+        if m.get("tilt"):
+            ang = m["tilt"] * math.sin(2 * math.pi * (t + m.get("tilt_lag", 0)))
+            rotate(m["tilt_pivot"][0], m["tilt_pivot"][1], ang, np.ones_like(xs))
+        bob = m.get("bob", 0) * abs(math.sin(2 * math.pi * (t + m.get("bob_phase", 0))))
+        sy = sy - bob
+    arr = np.array(body, dtype=np.float32)
+    a = arr[..., 3:4] / 255.0
+    pre = np.concatenate([arr[..., :3] * a, arr[..., 3:4]], axis=2)
+    out = np.empty_like(pre)
+    for c in range(4):
+        out[..., c] = ndimage.map_coordinates(pre[..., c], [sy, sx], order=1, mode="constant", cval=0)
+    al = out[..., 3:4]
+    rgb = np.where(al > 0.5, out[..., :3] / np.maximum(al / 255.0, 1e-3), 0)
+    res = np.concatenate([np.clip(rgb, 0, 255), np.clip(al, 0, 255)], axis=2).astype(np.uint8)
+    return Image.fromarray(res, "RGBA")
+
+
 def render(body, legs, rig, t):
     w, h = body.size
     frame = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    bob = rig.get("bob", 3) * abs(math.sin(2 * math.pi * t))  # туловище чуть ниже, когда ноги расставлены
     far = [n for n, l in rig["legs"].items() if not l.get("near")]
     near = [n for n, l in rig["legs"].items() if l.get("near")]
     for n in far:
         frame.alpha_composite(leg_frame(legs[n], rig["legs"][n], t, rig))
-    shifted = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shifted.alpha_composite(body, (0, int(round(bob))))
+    if rig.get("motion"):
+        shifted = animate_body(body, rig, t)
+    else:
+        bob = rig.get("bob", 3) * abs(math.sin(2 * math.pi * t))  # туловище чуть ниже, когда ноги расставлены
+        shifted = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        shifted.alpha_composite(body, (0, int(round(bob))))
     frame.alpha_composite(shifted)
     for n in near:
         frame.alpha_composite(leg_frame(legs[n], rig["legs"][n], t, rig))
