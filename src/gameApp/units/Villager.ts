@@ -93,7 +93,7 @@ export class Villager {
     static readonly HEALTH_REGEN_PER_SEC: number = 0.2; //восстановление здоровья вне боя
     static readonly HEALTH_REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
     static readonly MELEE_RANGE: number = 115; //хищник ближе (от центра до ног) — бьём топором
-    static readonly HELP_RADIUS: number = 1500; //жители ближе — бегут на помощь, когда на жителя напал хищник
+    static readonly HELP_RADIUS: number = 1000; //жители ближе — бегут на помощь, когда на жителя напал хищник
     static readonly HUNT_SEARCH_RADIUS: number = 10000; //в каком радиусе охотник ищет следующую добычу
     static readonly EAT_INTERVAL_MS: number = 60000; //раз в сколько мс житель съедает 1 еды
     static readonly EAT_AMOUNT: number = 1; //сколько еды съедает за раз

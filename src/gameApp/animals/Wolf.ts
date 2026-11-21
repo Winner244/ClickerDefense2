@@ -71,7 +71,7 @@ export class Wolf extends Animal {
     static readonly RUN_SPEED: number = 400; //быстрее зайца (320) и оленя (260)
     static readonly DETECT_RADIUS: number = 380; //на каком расстоянии замечает добычу
     static readonly PLAYER_HITS: number = 5; //ударов мечом, чтобы убить
-    static readonly PACK_HELP_RADIUS: number = 1500; //волки ближе — бегут на помощь, когда на волка напали
+    static readonly PACK_HELP_RADIUS: number = 1000; //волки ближе — бегут на помощь, когда на волка напали
     static readonly BITE_DAMAGE: number = 2;
     static readonly VILLAGER_DETECT_RADIUS: number = 260; //житель ближе — атакует (меньше дальности лука жителя)
     static readonly VILLAGER_BITE_DAMAGE: number = 2;
