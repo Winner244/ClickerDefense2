@@ -46,9 +46,9 @@ export const TorchType: BuildingType = {
     acceptsResources: false,
     lights: [
         // свет на земле вокруг факела
-        { dx: 0, dy: -4, height: 170, radius: 380, color: [1.0, 0.58, 0.24], intensity: 1.3, flicker: 0.16, glow: 0 },
-        // ореол у огня (сверху на столбе)
-        { dx: 0, dy: -158, height: 40, radius: 260, color: [1.0, 0.6, 0.25], intensity: 0.35, flicker: 0.2, glow: 0.9 },
+        { dx: 0, dy: -4, height: 118, radius: 380, color: [1.0, 0.58, 0.24], intensity: 1.3, flicker: 0.16, glow: 0 },
+        // ореол в основании огня (низ кадра пламени — на 112.6 px выше низа основания)
+        { dx: 0, dy: -116, height: 40, radius: 260, color: [1.0, 0.6, 0.25], intensity: 0.35, flicker: 0.2, glow: 0.9 },
     ],
     drawOverlay: (left: number, top: number, width: number, height: number, seed: number) => {
         const power = flamePower();
