@@ -56,7 +56,7 @@ export class SandboxStorage {
         const time = state.time;
         if (time && Number.isFinite(time.ms)) {
             Lighting.setSandboxMs(time.ms);
-            Lighting.isSandboxTimeRunning = !!time.isRunning;
+            Lighting.isSandboxTimeRunning = false; //при входе в песочницу время всегда стоит
             Lighting.sandboxSpeed = Math.max(1, Math.min(Lighting.SANDBOX_MAX_SPEED, Number(time.speed) || 1));
         }
 
