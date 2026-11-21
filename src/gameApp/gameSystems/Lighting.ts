@@ -1,9 +1,7 @@
 import { Draw } from './Draw';
 import { Camera } from './Camera';
 import { NormalMaps } from './NormalMaps';
-import { Mouse } from '../gamer/Mouse';
 import { Buildings } from '../buildings/Buildings';
-import { Units } from '../units/Units';
 import { Sandbox } from './Sandbox';
 import { DayNight, DayPhase } from './DayNight';
 
@@ -33,7 +31,7 @@ export type LightSource = {
  * Альфа мира для выбора объекта мышью сохраняется в отдельный холст (Draw.getPickAlpha).
  * Смена дня и ночи по циклу: DAY_MS день, затем NIGHT_MS ночь (вместе с сумерками и рассветом), положение в цикле сохраняется.
  * В редакторе карты всегда день, в песочнице — день/ночь вручную.
- * Клавиши (только в песочнице): N — день/ночь, L — фонарь у курсора. В игре фонарь у курсора всегда горит.
+ * Клавиша N (только в песочнице) — день/ночь. Источники света дают только строения с `lights` (факел).
  */
 export class Lighting {
     /** 0 — день, 1 — глубокая ночь */
@@ -52,15 +50,10 @@ export class Lighting {
     private static _isCycleLoaded: boolean = false;
     /** Цикл дня и ночи идёт (в игре); иначе — ручной режим */
     static isCycle: boolean = true;
-    static isCursorLight: boolean = true;
 
     private static readonly NIGHT_AMBIENT: RGB = [0.09, 0.12, 0.24];
     private static readonly DUSK_AMBIENT: RGB = [0.8, 0.55, 0.5];
     private static readonly MOON_DIR: [number, number, number] = [-0.45, -0.55, 0.7]; //луна сверху-слева
-
-    private static readonly FIRE: RGB = [1.0, 0.62, 0.3];
-    private static readonly TORCH: RGB = [1.0, 0.7, 0.4];
-    private static readonly LANTERN: RGB = [1.0, 0.86, 0.62];
 
     static readonly MAX_LIGHTS: number = 32;
 
@@ -90,9 +83,6 @@ export class Lighting {
                 }
                 if (e.code === 'KeyN') {
                     Lighting.skipPhase();
-                }
-                if (e.code === 'KeyL') {
-                    Lighting.isCursorLight = !Lighting.isCursorLight;
                 }
             });
         }
@@ -281,32 +271,10 @@ export class Lighting {
 
     private static collectLights(): LightSource[] {
         const lights: LightSource[] = [];
-        if ((Lighting.isCursorLight || !Sandbox.isActive) && Number.isFinite(Mouse.canvasX) && Number.isFinite(Mouse.canvasY)) {
-            lights.push({
-                x: Camera.screenToWorldX(Mouse.canvasX),
-                y: Camera.screenToWorldY(Mouse.canvasY),
-                height: 90, radius: 560, color: Lighting.LANTERN, intensity: 2.0, flicker: 0.03, glow: 0.5, seed: 0,
-            });
-        }
         Buildings.all.forEach((b, i) => {
             const f = b.footprint;
             const cx = (f.left + f.right) / 2;
-            if (b.type.lights) {
-                b.type.lights.forEach((l, j) => lights.push({ ...l, x: cx + l.dx, y: f.bottom + l.dy, seed: i * 7.3 + j * 0.37 }));
-                return;
-            }
-            // огонь у входа (низ основания)
-            lights.push({
-                x: cx, y: f.bottom + 20,
-                height: 60, radius: 480, color: Lighting.FIRE, intensity: 1.4, flicker: 0.14, glow: 1, seed: i * 7.3,
-            });
-        });
-        Units.villagers.forEach((v, i) => {
-            // факел в руке
-            lights.push({
-                x: v.x + v.width * 0.7, y: v.y + v.height * 0.4,
-                height: 50, radius: 260, color: Lighting.TORCH, intensity: 1.1, flicker: 0.2, glow: 0.7, seed: 100 + i * 3.1,
-            });
+            b.type.lights?.forEach((l, j) => lights.push({ ...l, x: cx + l.dx, y: f.bottom + l.dy, seed: i * 7.3 + j * 0.37 }));
         });
         return lights.concat(Lighting.extraLights);
     }
