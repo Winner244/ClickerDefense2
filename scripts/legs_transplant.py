@@ -117,6 +117,45 @@ def drop_arms(legs, arm_mask):
     return out
 
 
+def swap_legs(legs, legs_rig, body):
+    """Шаг b из шага a: ноги меняются местами (левая часть слоя ног уходит на место правой ноги и наоборот).
+    Для ракурсов, где Qwen всегда отводит назад одну и ту же ногу. Ближняя нога (near в rig) рисуется поверх."""
+    (n1, l1), (n2, l2) = sorted(legs_rig.items(), key=lambda kv: kv[1]["hip"][0])
+    split_x = (max(p[0] for p in l1["poly"]) + min(p[0] for p in l2["poly"])) // 2
+    a = np.array(legs)
+    left = a.copy(); left[:, split_x:] = 0
+    right = a.copy(); right[:, :split_x] = 0
+    w = a.shape[1]
+    # сдвиг — по фактическому положению верха ног в кадре (полоса чуть ниже бёдер), а не по бёдрам rig
+    hip_y = max(l1["hip"][1], l2["hip"][1])
+    band = slice(hip_y + 20, hip_y + 90)
+
+    def center(arr):
+        ys, xs = np.where(arr[band, :, 3] > 100)
+        return xs.mean()
+    dx = int(round(center(right) - center(left)))
+    # край туники Qwen выше бёдер при сдвиге даёт полоски — оставляем только ноги
+    top = min(l1["hip"][1], l2["hip"][1])
+    left[:top] = 0
+    right[:top] = 0
+    # у бёдер ноги не шире туники корпуса (иначе торчит сдвинутый край туники Qwen)
+    ba = np.array(body.getchannel("A"))[top - 5] > 100
+    bxs = np.where(ba)[0]
+    moved_left = np.zeros_like(a); moved_left[:, dx:] = left[:, :w - dx]     # левая нога -> на место правой
+    moved_right = np.zeros_like(a); moved_right[:, :w - dx] = right[:, dx:]  # правая нога -> на место левой
+    if len(bxs):
+        for arr in (moved_left, moved_right):
+            arr[top:top + 45, :bxs[0]] = 0
+            arr[top:top + 45, bxs[-1]:] = 0
+    out = Image.new("RGBA", legs.size, (0, 0, 0, 0))
+    # снизу — та, что окажется на месте дальней ноги
+    if l1.get("near"):
+        out.alpha_composite(Image.fromarray(moved_left)); out.alpha_composite(Image.fromarray(moved_right))
+    else:
+        out.alpha_composite(Image.fromarray(moved_right)); out.alpha_composite(Image.fromarray(moved_left))
+    return out
+
+
 def soften_hem(body, legs_rig, fade):
     """Низ корпуса над ногами (полоса fade px ниже бедра) плавно растворяется в ногах Qwen под ним, без прямого среза."""
     from PIL import ImageDraw
@@ -140,7 +179,8 @@ def main():
     p.add_argument("rig", type=Path)
     p.add_argument("--name", required=True)
     p.add_argument("--a", type=Path, required=True, help="кадр Qwen для шага a (вырезанный фон)")
-    p.add_argument("--b", type=Path, required=True)
+    p.add_argument("--b", type=Path, help="кадр Qwen для шага b (или --b-swap)")
+    p.add_argument("--b-swap", action="store_true", help="шаг b — ноги шага a, поменянные местами")
     p.add_argument("--ha", type=Path, help="кадр Qwen полшага перед шагом a (необязательно) -> _ha.png")
     p.add_argument("--hb", type=Path, help="кадр Qwen полшага перед шагом b -> _hb.png")
     p.add_argument("--mirror-ha", action="store_true")
@@ -193,7 +233,19 @@ def main():
     jobs = [(a.a, a.mirror_a, 0.75 + a.lag, arms_rig), (a.b, a.mirror_b, 0.25 + a.lag, arms_rig)]
     if a.ha and a.hb:
         jobs += [(a.ha, a.mirror_ha, 0.75 + a.lag, half_rig), (a.hb, a.mirror_hb, 0.25 + a.lag, half_rig)]
+    if a.b_swap:
+        jobs[1] = ("swap", False, 0.25 + a.lag, arms_rig)
+    legs_a = None
     for path, mirror, t, upper_rig in jobs:
+        if path == "swap":
+            legs = swap_legs(legs_a, legs_rig, body)
+            upper = cq.render(body, {k: v for k, v in parts.items() if not k.startswith("leg")}, upper_rig, t if not a.swap_arms else t + 0.5)
+            f = Image.new("RGBA", src.size, (0, 0, 0, 0))
+            f.alpha_composite(legs)
+            f.alpha_composite(upper)
+            frames.append(f)
+            print("b: ноги из шага a поменяны местами")
+            continue
         q = Image.open(path).convert("RGBA")
         if mirror:
             q = ImageOps.mirror(q)
@@ -208,6 +260,8 @@ def main():
             lh = legs.height
             legs = legs.transform(legs.size, Image.AFFINE, (1, 0, 0, 0, 1 / k, cut_y - cut_y / k), resample=Image.BICUBIC)
         print("   legs stretch %.3f" % k)
+        if legs_a is None:
+            legs_a = legs
         tt = t if not a.swap_arms else t + 0.5
         upper = cq.render(body, {k: v for k, v in parts.items() if not k.startswith("leg")}, upper_rig, tt)
         f = Image.new("RGBA", src.size, (0, 0, 0, 0))
