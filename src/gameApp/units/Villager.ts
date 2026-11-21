@@ -1939,8 +1939,8 @@ export class Villager {
         if (isGathering && task.kind === 'gather') {
             this.drawGatherFruit(task.source);
         }
-        if (task.kind === 'hunt' && (task.phase === 'aim' || task.phase === 'chase')) {
-            this.drawBow(task.animal, task.phase === 'aim');
+        if (task.kind === 'hunt' && task.phase === 'aim') {
+            this.drawBow(task.animal); //лук в руках только когда целится и стреляет, по пути к цели — нет
         }
         if (this.isIdle && !this.isDead) {
             this.drawZzz();
@@ -2182,7 +2182,7 @@ export class Villager {
     }
 
     /** Лук в руках; при прицеливании на тетиве лежит стрела */
-    private drawBow(target: Animal, isAiming: boolean): void {
+    private drawBow(target: Animal): void {
         const img = Cursor.bow;
         if (!img.complete || img.width <= 0) {
             return;
@@ -2205,7 +2205,7 @@ export class Villager {
         const bowWidth = size * img.width / img.height; //файл обрезан по содержимому; ширина — как у прежнего квадратного файла
         ctx.drawImage(img, -bowWidth / 2, -size, bowWidth, size * 2); //лук вытянут по высоте в 2 раза
         ctx.restore();
-        if (isAiming && this._isAiming) {
+        if (this._isAiming) {
             const pull = Math.min(1, this._actionMs / Villager.AIM_MS);
             const offset = Arrows.LENGTH * 0.6 - pull * 15;
             Arrows.drawArrow(p.x + Math.cos(angle) * offset, p.y + Math.sin(angle) * offset, angle);
