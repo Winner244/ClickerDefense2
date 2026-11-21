@@ -454,6 +454,7 @@ export class Game {
 			return;
 		}
 		Game.isTimePaused = isPaused;
+		Units.setOrderHistoryEnabled(isPaused); //на паузе последний приказ жителям можно отменить
 		Game._timePauseListeners.forEach(listener => listener(isPaused));
 	}
 

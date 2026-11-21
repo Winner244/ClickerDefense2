@@ -34,7 +34,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         MapMoveHint: string,
         TimeToNight: string,
         TimeToMorning: string,
-        TimePauseLabel: string
+        TimePauseLabel: string,
+        UndoOrderButton: string
     },
     GameLog: {
         Title: string,

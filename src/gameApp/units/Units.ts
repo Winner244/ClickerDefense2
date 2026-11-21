@@ -9,6 +9,7 @@ import { Animals } from '../animals/Animals';
 import { Wolf } from '../animals/Wolf';
 import { Gamer } from '../gamer/Gamer';
 import { Resources } from '../resources/Resources';
+import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
@@ -21,6 +22,14 @@ import { TabSync } from '../gameSystems/TabSync';
 type SavedRespawn = { homeCol: number; homeRow: number; ms: number };
 
 type ScreenPoint = { x: number; y: number };
+
+/** Состояние перед приказом (для отмены): поля жителей и зверей, лежащие ресурсы и выделение */
+type OrderSnapshot = {
+    objects: { target: object; props: Record<string, unknown> }[];
+    collected: ResourceCollected[];
+    selected: Villager[];
+    selectedPets: Wolf[];
+};
 
 /** Жители (юниты игрока): появление у строений, выделение (кликом или рамкой) и приказы мышью - единичный статичный класс */
 export class Units {
@@ -49,6 +58,69 @@ export class Units {
         Units._listeners.forEach(l => l());
     }
 
+    private static _orderHistory: OrderSnapshot[] = []; //состояние перед последним приказом на паузе (отменить можно только один)
+    private static _isOrderHistoryEnabled: boolean = false;
+
+    /** Включить запись приказов (на паузе) или выключить; история при этом очищается */
+    static setOrderHistoryEnabled(isEnabled: boolean): void {
+        Units._isOrderHistoryEnabled = isEnabled;
+        Units._orderHistory = [];
+        Units.notify();
+    }
+
+    /** Есть ли приказ, который можно отменить */
+    static get canUndoOrder(): boolean {
+        return Units._orderHistory.length > 0;
+    }
+
+    /** Копия значения: массивы и простые объекты (задания) копируются вглубь, экземпляры классов — по ссылке */
+    private static copyValue(value: unknown, depth: number): unknown {
+        if (depth <= 0 || !value || typeof value !== 'object') {
+            return value;
+        }
+        if (Array.isArray(value)) {
+            return value.map(v => Units.copyValue(v, depth - 1));
+        }
+        if (Object.getPrototypeOf(value) !== Object.prototype) {
+            return value;
+        }
+        const copy: Record<string, unknown> = {};
+        Object.keys(value as object).forEach(key => copy[key] = Units.copyValue((value as Record<string, unknown>)[key], depth - 1));
+        return copy;
+    }
+
+    private static copyProps(obj: object): Record<string, unknown> {
+        const props: Record<string, unknown> = {};
+        Object.keys(obj).forEach(key => props[key] = Units.copyValue((obj as Record<string, unknown>)[key], 4));
+        return props;
+    }
+
+    /** Запомнить состояние перед приказом (время стоит — меняют мир только сами приказы) */
+    private static recordOrder(): void {
+        if (!Units._isOrderHistoryEnabled) {
+            return;
+        }
+        Units._orderHistory = [{
+            objects: [...Units.villagers, ...Animals.all].map(target => ({ target, props: Units.copyProps(target) })),
+            collected: [...Resources.allCollected],
+            selected: [...Units.selected],
+            selectedPets: [...Units.selectedPets],
+        }];
+        Units.notify();
+    }
+
+    /** Отменить последний приказ: жители и звери возвращаются к прежним заданиям, выделение — как было до приказа */
+    static undoOrder(): boolean {
+        const snapshot = Units._orderHistory.pop();
+        if (!snapshot) {
+            return false;
+        }
+        snapshot.objects.forEach(o => Object.assign(o.target, o.props));
+        Resources.allCollected = snapshot.collected; //брошенная при приказе ноша снова в руках
+        Units.selectMany(snapshot.selected.filter(v => !v.isDead), snapshot.selectedPets);
+        return true;
+    }
+
     static readonly RESPAWN_MS: number = 60000; //через сколько строение даёт нового жителя взамен погибшего (по одному)
     private static respawnMs: { [homeId: string]: number } = {}; //таймеры восстановления жителей по строениям
     private static readonly _savedRespawn = new ObservableSavedValue<SavedRespawn[]>('villagers_respawn', []);
@@ -64,6 +136,7 @@ export class Units {
         Units.selectedPets = [];
         Units.boxStart = null;
         Units.isBoxDragging = false;
+        Units._orderHistory = [];
         Units.notify();
         Units.respawnMs = {};
         Units.saveMs = 0;
@@ -423,6 +496,7 @@ export class Units {
             // выделены только волки + клик по жителю — охранять его и следовать за ним
             Cursor.setCustomCursor(Cursor.shield);
             if (isClick) {
+                Units.recordOrder();
                 Units.selectedPets.forEach(p => p.commandGuard(hovered));
                 Units.select(null); //задание выдано — выделение снимаем
             }
@@ -460,6 +534,7 @@ export class Units {
             }
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
+                Units.recordOrder();
                 selected.forEach(v => v.commandPickup(collected));
                 Units.select(null);
             }
@@ -472,6 +547,7 @@ export class Units {
         if (animal instanceof Wolf && animal.canBeFed && feeders.length) {
             Cursor.setCustomCursor(Cursor.meat);
             if (isClick) {
+                Units.recordOrder();
                 feeders.forEach(v => v.commandFeed(animal));
                 Units.select(null);
             }
@@ -480,6 +556,7 @@ export class Units {
         if (animal && !(animal.isTamed && !animal.isDowned)) {
             Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (selected.length && !animal.isNocturnal ? Cursor.bow : Cursor.sword)); //на ночного монстра — меч
             if (isClick) {
+                Units.recordOrder();
                 selected.forEach(v => v.orderHunt(animal));
                 pets.forEach(p => p.commandAttack(animal));
                 Units.select(null); //задание выдано — выделение снимаем
@@ -493,6 +570,7 @@ export class Units {
             }
             Cursor.setCursor(Cursor.default);
             if (isClick) {
+                Units.recordOrder();
                 Units.commandWalkGroup(worldX, worldY);
             }
             return true;
@@ -504,6 +582,7 @@ export class Units {
         if (building && carriers.length) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
+                Units.recordOrder();
                 carriers.forEach(v => v.commandDeliver(building));
                 Units.select(null);
             }
@@ -514,6 +593,7 @@ export class Units {
         if (resource instanceof FruitTree && resource.isFruitPoint(worldX - resource.x, worldY - resource.y)) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
+                Units.recordOrder();
                 selected.forEach(v => v.commandGather(resource));
                 Units.select(null);
             }
@@ -522,6 +602,7 @@ export class Units {
         if (resource instanceof Tree) {
             Cursor.setCustomCursor(Tree.cursorAxe);
             if (isClick) {
+                Units.recordOrder();
                 selected.forEach(v => v.commandChop(resource));
                 Units.select(null);
             }
@@ -530,6 +611,7 @@ export class Units {
         if (resource instanceof Bush && resource.isBerry) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {
+                Units.recordOrder();
                 selected.forEach(v => v.commandGather(resource));
                 Units.select(null);
             }
@@ -543,6 +625,7 @@ export class Units {
 
         Cursor.setCursor(Cursor.default);
         if (isClick) {
+            Units.recordOrder();
             Units.commandWalkGroup(worldX, worldY);
         }
         return true;

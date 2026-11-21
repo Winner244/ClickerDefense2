@@ -23,6 +23,14 @@
         left: 50%;
         transform: translateX(-50%);
         z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        pointer-events: none;
+    }
+
+    &__timePauseLabel{
         padding: 4px 14px;
         font-family: "FortunataCYR";
         font-size: 22px;
@@ -31,6 +39,28 @@
         border: 3px dotted #460d0d;
         pointer-events: none;
         white-space: nowrap;
+    }
+
+    &__undoOrderButton{
+        pointer-events: auto;
+        padding: 3px 12px;
+        font-family: "FortunataCYR";
+        font-size: 18px;
+        color: #3b0000;
+        background-color: rgba(219, 165, 0, 0.9);
+        border: 2px solid #460d0d;
+        border-radius: 4px;
+        cursor: pointer;
+        outline: none;
+
+        &:hover:not(:disabled){
+            background-color: rgba(240, 190, 30, 0.95);
+        }
+
+        &:disabled{
+            opacity: 0.5;
+            cursor: default;
+        }
     }
 
     &__standaloneIndicator{

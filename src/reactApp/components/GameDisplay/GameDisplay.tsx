@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { ApplicationState } from '../../store';
 import { Game } from '../../../gameApp/gameSystems/Game';
 import { Gamer } from '../../../gameApp/gamer/Gamer';
+import { Units } from '../../../gameApp/units/Units';
 
 import * as SettingsStore from '../../store/SettingsStore';
 
@@ -32,6 +33,7 @@ type State = {
     foodCount: number;
     populationCount: number;
     isTimePaused: boolean;
+    canUndoOrder: boolean;
 };
 
 class GameDisplay extends React.Component<Props, State> {
@@ -43,6 +45,7 @@ class GameDisplay extends React.Component<Props, State> {
     private unsubscribeFoodCount?: () => void;
     private unsubscribePopulationCount?: () => void;
     private unsubscribeTimePause?: () => void;
+    private unsubscribeUnits?: () => void;
     private boundOnResize?: () => void;
 
     constructor(props: any) {
@@ -57,6 +60,7 @@ class GameDisplay extends React.Component<Props, State> {
             foodCount: Gamer.foodCount.value,
             populationCount: Gamer.populationCount.value,
             isTimePaused: Game.isTimePaused,
+            canUndoOrder: Units.canUndoOrder,
         };
     }
 
@@ -85,6 +89,12 @@ class GameDisplay extends React.Component<Props, State> {
             this.setState({ isTimePaused });
         });
 
+        this.unsubscribeUnits = Units.subscribe(() => {
+            if (this.state.canUndoOrder !== Units.canUndoOrder) {
+                this.setState({ canUndoOrder: Units.canUndoOrder });
+            }
+        });
+
         this.applyCanvasSize();
         this.boundOnResize = () => this.applyCanvasSize();
         window.addEventListener('resize', this.boundOnResize, { passive: true });
@@ -104,6 +114,7 @@ class GameDisplay extends React.Component<Props, State> {
         this.unsubscribeFoodCount?.();
         this.unsubscribePopulationCount?.();
         this.unsubscribeTimePause?.();
+        this.unsubscribeUnits?.();
         Game.setTimePaused(false);
 
         if (this.boundOnResize) {
@@ -211,7 +222,16 @@ class GameDisplay extends React.Component<Props, State> {
             {this.props.hideTopHeader ? null : <GameLog />}
             {!this.props.hideTopHeader && this.state.isTimePaused ? (
                 <div className={clsx(s.gameDisplay__timePause, 'noselect')}>
-                    {this.props.language.TopHeader.TimePauseLabel}
+                    <div className={s.gameDisplay__timePauseLabel}>
+                        {this.props.language.TopHeader.TimePauseLabel}
+                    </div>
+                    <button
+                        className={s.gameDisplay__undoOrderButton}
+                        disabled={!this.state.canUndoOrder}
+                        onClick={() => Units.undoOrder()}
+                    >
+                        {this.props.language.TopHeader.UndoOrderButton}
+                    </button>
                 </div>
             ) : null}
             <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
