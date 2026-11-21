@@ -12,6 +12,8 @@ type Props = {
     soundsVolumePercent: number;
     setLanguageCode: (languageCode: LanguageCode) => void;
     setSoundsVolumePercent: (soundsVolumePercent: number) => void;
+    showGameLog: boolean;
+    setShowGameLog: (showGameLog: boolean) => void;
 };
 
 export class SettingsModal extends React.Component<Props> {
@@ -54,6 +56,17 @@ export class SettingsModal extends React.Component<Props> {
                         value={this.props.soundsVolumePercent}
                         onChange={(e) => this.onChangeSoundsVolume(e)}
                     />
+                </div>
+
+                <div className='settings__row'>
+                    <label className='settings__checkbox'>
+                        <input
+                            type='checkbox'
+                            checked={this.props.showGameLog}
+                            onChange={(e) => this.props.setShowGameLog(e.target.checked)}
+                        />
+                        <span className='settings__label'>{this.props.language.Menu.Settings.ShowGameLogLabel}</span>
+                    </label>
                 </div>
             </div>
         );

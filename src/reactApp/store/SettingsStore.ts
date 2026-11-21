@@ -8,6 +8,7 @@ export type LanguageCode = 'ru' | 'en';
 
 const LS_LANGUAGE_CODE_KEY = 'SettingsStore.languageCode';
 const LS_SOUNDS_VOLUME_PERCENT_KEY = 'SettingsStore.soundsVolumePercent';
+const LS_SHOW_GAME_LOG_KEY = 'SettingsStore.showGameLog';
 
 function clampInt(value: number, min: number, max: number): number {
     return Math.max(min, Math.min(max, Math.round(value)));
@@ -41,11 +42,17 @@ function loadSoundsVolumePercent(): number {
     return clampInt(parsed, 0, 100);
 }
 
+function loadShowGameLog(): boolean {
+    return localStorage.getItem(LS_SHOW_GAME_LOG_KEY) !== '0';
+}
+
 // STATE
 export interface SettingsState {
     language: DisctionaryLanguageList;
     languageCode: LanguageCode;
     soundsVolumePercent: number;
+    /** Показывать окно событий (журнал) */
+    showGameLog: boolean;
 }
 
 // ACTIONS
@@ -53,13 +60,16 @@ interface SetAction { type: 'SETTINGS__SET_LANGUAGE'; payload: DisctionaryLangua
 interface SetLanguageCodeAction { type: 'SETTINGS__SET_LANGUAGE_CODE'; payload: LanguageCode; }
 interface SetSoundsVolumePercentAction { type: 'SETTINGS__SET_SOUNDS_VOLUME_PERCENT'; payload: number; }
 
-type KnownSettingsAction = SetAction | SetLanguageCodeAction | SetSoundsVolumePercentAction;
+interface SetShowGameLogAction { type: 'SETTINGS__SET_SHOW_GAME_LOG'; payload: boolean; }
+
+type KnownSettingsAction = SetAction | SetLanguageCodeAction | SetSoundsVolumePercentAction | SetShowGameLogAction;
 
 // ACTION CREATORS
 export interface SettingsAction {
     setLanguage: (language: DisctionaryLanguageList) => SetAction;
     setLanguageCode: (languageCode: LanguageCode) => SetLanguageCodeAction;
     setSoundsVolumePercent: (soundsVolumePercent: number) => SetSoundsVolumePercentAction;
+    setShowGameLog: (showGameLog: boolean) => SetShowGameLogAction;
 }
 export const actionCreators = {
     setLanguage: (language: DisctionaryLanguageList): SetAction => ({
@@ -90,6 +100,14 @@ export const actionCreators = {
             payload: clamped,
         };
     },
+
+    setShowGameLog: (showGameLog: boolean): SetShowGameLogAction => {
+        localStorage.setItem(LS_SHOW_GAME_LOG_KEY, showGameLog ? '1' : '0');
+        return {
+            type: 'SETTINGS__SET_SHOW_GAME_LOG',
+            payload: showGameLog,
+        };
+    },
 };
 
 const defaultLanguageCode = loadLanguageCode();
@@ -100,6 +118,7 @@ const defaultSettingsState: SettingsState = {
     languageCode: defaultLanguageCode,
     language: getLanguageByCode(defaultLanguageCode),
     soundsVolumePercent: defaultSoundsVolumePercent,
+    showGameLog: loadShowGameLog(),
 };
 
 // REDUCER 
@@ -127,6 +146,11 @@ export const reducer: Reducer<SettingsState, KnownSettingsAction> = (state: Sett
         case 'SETTINGS__SET_SOUNDS_VOLUME_PERCENT':
             return Object.assign({}, state, {
                 soundsVolumePercent: action.payload,
+            });
+
+        case 'SETTINGS__SET_SHOW_GAME_LOG':
+            return Object.assign({}, state, {
+                showGameLog: action.payload,
             });
     }
 

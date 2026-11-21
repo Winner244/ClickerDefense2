@@ -13,7 +13,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             LanguageLabel: 'Language',
             LanguageEnglishLabel: 'English',
             LanguageRussianLabel: 'Russian',
-            SoundsVolumeLabel: 'Sounds volume'
+            SoundsVolumeLabel: 'Sounds volume',
+            ShowGameLogLabel: 'Show events'
         },
         Help: {
             HeaderLabel: 'Help',
@@ -37,6 +38,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
     GameLog: {
         Title: 'Events',
         Collapse: 'Collapse',
+        Close: 'Hide (restore: menu → settings)',
         KillText: '{0} killed {1}',
         TameText: '{0} tamed {1}',
         StarvedText: '{0} starved to death',

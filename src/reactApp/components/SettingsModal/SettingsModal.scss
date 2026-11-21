@@ -29,4 +29,15 @@
 	&__range{
 		width: 100%;
 	}
+
+	&__checkbox{
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		cursor: pointer;
+
+		.settings__label{
+			margin-bottom: 0;
+		}
+	}
 }

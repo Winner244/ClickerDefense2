@@ -134,6 +134,8 @@ export class Menu extends React.Component<Props, IState> {
                     soundsVolumePercent={this.props.soundsVolumePercent}
                     setLanguageCode={this.props.setLanguageCode}
                     setSoundsVolumePercent={this.props.setSoundsVolumePercent}
+                    showGameLog={this.props.showGameLog}
+                    setShowGameLog={this.props.setShowGameLog}
                   />
                 </div>
               </div>

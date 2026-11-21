@@ -11,7 +11,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
             LanguageLabel: string,
             LanguageEnglishLabel: string,
             LanguageRussianLabel: string,
-            SoundsVolumeLabel: string
+            SoundsVolumeLabel: string,
+            ShowGameLogLabel: string
         },
         Help: {
             HeaderLabel: string,
@@ -35,6 +36,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
     GameLog: {
         Title: string,
         Collapse: string,
+        Close: string,
         KillText: string,
         TameText: string,
         StarvedText: string,

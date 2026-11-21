@@ -9,7 +9,7 @@ import { GameLog as GameLogStore, GameLogEntry } from '../../../gameApp/gamer/Ga
 
 import s from './GameLog.module.scss';
 
-type Props = SettingsStore.SettingsState;
+type Props = SettingsStore.SettingsState & SettingsStore.SettingsAction;
 
 type State = {
     entries: GameLogEntry[];
@@ -81,10 +81,22 @@ class GameLog extends React.Component<Props, State> {
     render() {
         const entries = this.state.entries.slice(-VISIBLE_ENTRIES);
         const lang = this.props.language.GameLog;
+        if (!this.props.showGameLog) {
+            return null;
+        }
         if (this.state.collapsed) {
             return (
-                <div className={clsx(s.gameLog, s.gameLog_collapsed, 'noselect')} onClick={() => this.setCollapsed(false)}>
-                    {lang.Title}
+                <div className={clsx(s.gameLog, s.gameLog_collapsed, 'noselect')}>
+                    <span className={s.gameLog__expand} onClick={() => this.setCollapsed(false)}>{lang.Title}</span>
+                    <button
+                        type="button"
+                        className={s.gameLog__close}
+                        title={lang.Close}
+                        aria-label={lang.Close}
+                        onClick={() => this.props.setShowGameLog(false)}
+                    >
+                        ×
+                    </button>
                 </div>
             );
         }

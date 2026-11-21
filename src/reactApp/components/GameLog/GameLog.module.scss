@@ -19,16 +19,39 @@
     pointer-events: none;
 
     &_collapsed{
+        display: flex;
+        align-items: center;
+        gap: 8px;
         width: auto;
-        padding: 4px 12px;
+        padding: 4px 8px 4px 12px;
         font-weight: bold;
         color: #f3dfae;
-        cursor: pointer;
         pointer-events: auto;
+    }
+
+    &__expand{
+        cursor: pointer;
 
         &:hover{
             color: #fff;
-            border-color: #d4ad63;
+        }
+    }
+
+    &__close{
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        border: none;
+        background: none;
+        font-family: inherit;
+        font-size: 18px;
+        line-height: 18px;
+        color: #cdb98a;
+        text-shadow: inherit;
+        cursor: pointer;
+
+        &:hover{
+            color: #ff8a7a;
         }
     }
 
