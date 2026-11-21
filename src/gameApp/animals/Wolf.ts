@@ -118,7 +118,7 @@ export class Wolf extends Animal {
     static readonly PET_HELP_HUNT_RADIUS: number = 900; //житель-охотник ближе — волк помогает ему загнать добычу
 
     // кадры спрайт-листов
-    private static readonly FRAMES = { walking: 4, running: 4, snarl: 3, bite: 4, eating: 3, sleeping: 2 };
+    private static readonly FRAMES = { walking: 4, running: 4, snarl: 4, bite: 4, eating: 3, sleeping: 2 };
     private static readonly BITE_FRAME_MS: number = 90;
 
     radius: number;
@@ -197,8 +197,8 @@ export class Wolf extends Animal {
         this._stageMs = Helper.getRandom(500, 2500);
 
         const f = Wolf.FRAMES;
-        this._animSnarl = new AnimationInfinite(f.snarl, f.snarl * 140, Wolf.extraImages.snarl);
-        this._animBite = new Animation(f.bite, f.bite * Wolf.BITE_FRAME_MS, Wolf.extraImages.bite);
+        this._animSnarl = new AnimationInfinite(f.snarl, f.snarl * 200, Wolf.extraImages.snarl); //оскал слабее → сильнее → слабее: [слабый, средний, сильный, средний]
+        this._animBite = new Animation(f.bite, f.bite * Wolf.BITE_FRAME_MS, Wolf.extraImages.bite); //[замах, рывок с открытой пастью, пасть захлопнута, возврат]
         this._animSleeping = new AnimationInfinite(f.sleeping, f.sleeping * 1300, Wolf.extraImages.sleeping);
 
         this.states['walking'] = new State('walking', this.animationsCollection.animationWalking);
