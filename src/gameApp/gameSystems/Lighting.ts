@@ -4,6 +4,7 @@ import { NormalMaps } from './NormalMaps';
 import { Buildings } from '../buildings/Buildings';
 import { Sandbox } from './Sandbox';
 import { DayNight, DayPhase } from './DayNight';
+import { DayNightSettings } from './DayNightSettings';
 
 type RGB = [number, number, number];
 
@@ -29,7 +30,7 @@ export type LightSource = {
  * Результат выводится в отдельный WebGL-холст между фоном и основным холстом; основной холст после этого
  * очищается и на нём рисуются только интерфейсные элементы (курсор, рамка, подписи) — они не затемняются.
  * Альфа мира для выбора объекта мышью сохраняется в отдельный холст (Draw.getPickAlpha).
- * Смена дня и ночи по циклу: DAY_MS день, затем NIGHT_MS ночь (вместе с сумерками и рассветом), положение в цикле сохраняется.
+ * Смена дня и ночи по циклу: день, закат, ночь, рассвет (длительности — в DayNightSettings), положение в цикле сохраняется.
  * В редакторе карты всегда день, в песочнице — своя позиция в цикле (ползунок и «время идёт»).
  * Клавиша N (только в песочнице) — день/ночь. Источники света дают только строения с `lights` (факел).
  */
@@ -41,9 +42,9 @@ export class Lighting {
     /** Песочница: время идёт */
     static isSandboxTimeRunning: boolean = false;
 
-    static readonly DAY_MS: number = 10 * 60 * 1000;
-    static readonly NIGHT_MS: number = 2 * 60 * 1000;
-    private static readonly TWILIGHT_MS: number = 20 * 1000; //сумерки и рассвет (входят в ночь)
+    static readonly DAY_MS: number = DayNightSettings.DAY_MS;
+    /** Вся тёмная часть цикла: закат + ночь + рассвет */
+    static readonly NIGHT_MS: number = DayNightSettings.DUSK_MS + DayNightSettings.NIGHT_MS + DayNightSettings.DAWN_MS;
     private static readonly CYCLE_KEY: string = 'dayNight_cycleMs';
     private static readonly SAVE_EVERY_MS: number = 5000;
     /** Позиция в цикле: 0..DAY_MS — день, дальше — ночь */
@@ -120,11 +121,10 @@ export class Lighting {
     /** Песочница: поставить середину фазы суток. Закат и рассвет — одинаковый полумрак, различаются фазой (звери) */
     static setPhase(phase: DayPhase): void {
         const night = Lighting.DAY_MS;
-        const tw = Lighting.TWILIGHT_MS;
         const ms = phase === 'day' ? 0
-            : phase === 'dusk' ? night + tw / 2
-            : phase === 'night' ? night + Lighting.NIGHT_MS / 2
-            : night + Lighting.NIGHT_MS - tw / 2;
+            : phase === 'dusk' ? night + DayNightSettings.DUSK_MS / 2
+            : phase === 'night' ? night + DayNightSettings.DUSK_MS + DayNightSettings.NIGHT_MS / 2
+            : night + Lighting.NIGHT_MS - DayNightSettings.DAWN_MS / 2;
         Lighting.setSandboxMs(ms);
     }
 
@@ -164,8 +164,11 @@ export class Lighting {
         if (t <= 0) {
             return 0;
         }
-        const tw = Lighting.TWILIGHT_MS;
-        const k = Math.min(1, t / tw, (Lighting.NIGHT_MS - t) / tw);
+        const k = Math.min(
+            1,
+            t / Math.max(1, DayNightSettings.DUSK_MS),
+            (Lighting.NIGHT_MS - t) / Math.max(1, DayNightSettings.DAWN_MS)
+        );
         return Math.max(0, k * k * (3 - 2 * k)); //плавно
     }
 
@@ -175,10 +178,10 @@ export class Lighting {
         if (t <= 0) {
             return 'day';
         }
-        if (t < Lighting.TWILIGHT_MS) {
+        if (t < DayNightSettings.DUSK_MS) {
             return 'dusk';
         }
-        return t > Lighting.NIGHT_MS - Lighting.TWILIGHT_MS ? 'dawn' : 'night';
+        return t > Lighting.NIGHT_MS - DayNightSettings.DAWN_MS ? 'dawn' : 'night';
     }
 
     private static loadCycle(): void {
