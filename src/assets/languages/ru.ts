@@ -36,6 +36,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
     },
     GameLog: {
         Title: 'События',
+        Collapse: 'Свернуть',
         KillText: '{0} убил {1}',
         TameText: '{0} приручил {1}',
         StarvedText: '{0} умер от голода',
@@ -63,6 +64,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         NotEnoughResources: 'Не хватает ресурсов',
         VillagerName: 'Житель',
         DeselectUnitLabel: 'Снять выделение',
+        IdleUnitsLabel: 'Жители без дела',
         Buildings: {
             shalash: 'Шалаш',
             torch: 'Факел'

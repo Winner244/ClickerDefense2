@@ -36,6 +36,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
     },
     GameLog: {
         Title: 'Events',
+        Collapse: 'Collapse',
         KillText: '{0} killed {1}',
         TameText: '{0} tamed {1}',
         StarvedText: '{0} starved to death',
@@ -63,6 +64,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         NotEnoughResources: 'Not enough resources',
         VillagerName: 'Villager',
         DeselectUnitLabel: 'Deselect',
+        IdleUnitsLabel: 'Idle villagers',
         Buildings: {
             shalash: 'Hut',
             torch: 'Torch'

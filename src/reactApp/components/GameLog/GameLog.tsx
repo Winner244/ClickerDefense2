@@ -13,6 +13,7 @@ type Props = SettingsStore.SettingsState;
 
 type State = {
     entries: GameLogEntry[];
+    collapsed: boolean;
 };
 
 /** Сколько последних событий показываем */
@@ -20,7 +21,7 @@ const VISIBLE_ENTRIES = 8;
 
 /** Журнал событий справа внизу: кто кого убил, кто кого приручил, время с секундами */
 class GameLog extends React.Component<Props, State> {
-    state: State = { entries: GameLogStore.entries };
+    state: State = { entries: GameLogStore.entries, collapsed: false };
 
     private unsubscribe?: () => void;
 
@@ -57,9 +58,26 @@ class GameLog extends React.Component<Props, State> {
         if (!entries.length) {
             return null;
         }
+        const lang = this.props.language.GameLog;
+        if (this.state.collapsed) {
+            return (
+                <div className={clsx(s.gameLog, s.gameLog_collapsed, 'noselect')} onClick={() => this.setState({ collapsed: false })}>
+                    {lang.Title}
+                </div>
+            );
+        }
         return (
             <div className={clsx(s.gameLog, 'noselect')}>
-                <div className={s.gameLog__title}>{this.props.language.GameLog.Title}</div>
+                <button
+                    type="button"
+                    className={s.gameLog__collapse}
+                    title={lang.Collapse}
+                    aria-label={lang.Collapse}
+                    onClick={() => this.setState({ collapsed: true })}
+                >
+                    –
+                </button>
+                <div className={s.gameLog__title}>{lang.Title}</div>
                 {entries.map(e => (
                     <div key={e.id} className={clsx(s.gameLog__row, e.isLoss && s.gameLog__row_loss, e.type === 'tame' && s.gameLog__row_tame)}>
                         <span className={s.gameLog__time}>{GameLog.formatTime(e.time)}</span>

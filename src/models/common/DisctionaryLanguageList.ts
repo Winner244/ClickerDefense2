@@ -34,6 +34,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
     },
     GameLog: {
         Title: string,
+        Collapse: string,
         KillText: string,
         TameText: string,
         StarvedText: string,
@@ -50,6 +51,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         NotEnoughResources: string,
         VillagerName: string,
         DeselectUnitLabel: string,
+        IdleUnitsLabel: string,
         Buildings: { [key: string]: string }
     },
     CreatureInfo: {
