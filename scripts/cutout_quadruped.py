@@ -89,7 +89,7 @@ def split(src, rig):
         # чтобы при повороте ноги у брюха не появлялась дыра
         below = Image.new("L", src.size, 0)
         ImageDraw.Draw(below).rectangle([0, hip_y + rig.get("stub", 20), src.size[0], src.size[1]], fill=255)
-        erase = Image.composite(m, Image.new("L", src.size, 0), below).filter(ImageFilter.MaxFilter(rig.get("erase_grow", 5)))
+        erase = Image.composite(m, Image.new("L", src.size, 0), below).filter(ImageFilter.MaxFilter(leg.get("erase_grow", rig.get("erase_grow", 5))))
         body_alpha = Image.composite(Image.new("L", src.size, 0), body_alpha, erase)
     body = src.copy()
     body.putalpha(keep_main_component(body_alpha))

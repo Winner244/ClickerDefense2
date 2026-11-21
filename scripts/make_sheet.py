@@ -11,7 +11,7 @@
   k = min(cellW / max_w, cellH / max_h)
   python scripts/make_sheet.py -o .../walk_left.png --cell 150x100 --scale k <кадры ракурса>
 
---no-cut — не вырезать фон (исходники уже прозрачные).
+--no-cut — не вырезать фон (исходники уже прозрачные). --union — кадры cutout на общем холсте: общая рамка, туловище не прыгает.
 """
 import argparse
 import io
@@ -58,6 +58,8 @@ def main():
                                                     "содержимое по низу и центру; без --height/--scale — вписать")
     p.add_argument("--measure", action="store_true", help="только напечатать размеры кадров после вырезки")
     p.add_argument("--no-cut", action="store_true", help="не вырезать фон")
+    p.add_argument("--union", action="store_true", help="кадры на общем холсте (cutout): обрезать всех по общей рамке, "
+                                                       "чтобы туловище не прыгало между кадрами")
     p.add_argument("--host", default="http://127.0.0.1:8188")
     a = p.parse_args()
 
@@ -65,7 +67,13 @@ def main():
     for f in a.frames:
         img = Image.open(f).convert("RGBA") if a.no_cut else cut(a.host, f)
         img.putalpha(img.split()[3].point(lambda v: 0 if v < 40 else v))
-        raw.append(img.crop(img.getbbox()))
+        raw.append(img)
+    if a.union:
+        boxes = [im.getbbox() for im in raw]
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        raw = [im.crop(box) for im in raw]
+    else:
+        raw = [im.crop(im.getbbox()) for im in raw]
     if a.measure:
         for f, im in zip(a.frames, raw):
             print(f, im.size)

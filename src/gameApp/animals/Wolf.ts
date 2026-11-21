@@ -181,7 +181,9 @@ export class Wolf extends Animal {
 
         this.states['walking'] = new State('walking', this.animationsCollection.animationWalking);
         this.states['running'] = new State('running', this.animationsCollection.animationRunning);
-        this.directional.walking = Animal.makeDirectional(Wolf.directionalImages.walking, Wolf.WALK_FRAMES, Wolf.WALK_FRAME_MS);
+        this.directional.walking = Animal.makeDirectional(Wolf.directionalImages.walking, Wolf.WALK_FRAMES, Wolf.WALK_FRAME_MS, {
+            frontLeft: { frames: 8, frameMs: Wolf.WALK_FRAME_MS / 2 }, // из частей: scripts/rigs/wolf_frontleft.json
+        });
         this.states['eating'] = new State('eating', this.animationsCollection.animationEating);
     }
 
