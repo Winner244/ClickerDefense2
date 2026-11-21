@@ -5,9 +5,9 @@
   0,
   1
  ],
- "swing": 12,
- "knee_bend": 12,
- "knee_shorten": 0.12,
+ "swing": 20,
+ "knee_bend": 40,
+ "knee_shorten": 0.3,
  "bob": 0,
  "blend": 30,
  "stub": 24,
@@ -190,7 +190,7 @@
    ],
    "near": true,
    "phase": 0.5,
-   "swing": 8,
+   "swing": 18,
    "knee_bend": 0,
    "knee_shorten": 0,
    "erase_grow": 1
@@ -248,7 +248,7 @@
    ],
    "near": true,
    "phase": 0.0,
-   "swing": 8,
+   "swing": 18,
    "knee_bend": 0,
    "knee_shorten": 0,
    "erase_grow": 1
