@@ -39,7 +39,7 @@ type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eatin
 type WolfEnemy = Villager | Wolf;
 
 /** Всплывающее сердечко (приручение) — координаты мира */
-type Heart = { x: number; y: number; ms: number; drift: number };
+type Heart = { x: number; y: number; ms: number; drift: number; isPlus?: boolean }; //isPlus — зелёный плюсик (лечение)
 
 export type PetMode = 'follow' | 'stay';
 
@@ -123,6 +123,7 @@ export class Wolf extends Animal {
     private _stayX: number = 0;
     private _stayY: number = 0;
     private _petTarget: Animal | null = null; //кого атаковать по приказу
+    private _isPetEat: boolean = false; //_petTarget — туша, которую волк идёт есть по приказу (лечится)
     private _followed: Villager | null = null;
     private _followScanMs: number = 0;
 
@@ -859,9 +860,10 @@ export class Wolf extends Animal {
         this.toIdle(500, 500);
     }
 
-    private spawnHearts(count: number): void {
+    private spawnHearts(count: number, isPlus: boolean = false): void {
         for (let i = 0; i < count; i++) {
             this._hearts.push({
+                isPlus,
                 x: this.centerX + (Math.random() - 0.5) * this.width * 0.5,
                 y: this.y + this.height * 0.2,
                 ms: -i * 90, //пачка сердечек вылетает не разом
@@ -886,7 +888,11 @@ export class Wolf extends Animal {
 
     /** Приказ атаковать животное */
     commandAttack(animal: Animal): void {
-        if (!this.isTamed || this.isDowned || animal === this || animal.isDowned || animal.isRemoved || animal.isTamed) {
+        if (animal.isDowned) {
+            this.commandEat(animal);
+            return;
+        }
+        if (!this.isTamed || this.isDowned || animal === this || animal.isRemoved || animal.isTamed) {
             return;
         }
         this.stopPetFight();
@@ -896,6 +902,21 @@ export class Wolf extends Animal {
             return;
         }
         this.startChase(animal);
+    }
+
+    /** Приказ съесть тушу: волк идёт к ней и ест, восстанавливая здоровье */
+    commandEat(carcass: Animal): void {
+        if (!this.isTamed || this.isDowned || carcass === this || !carcass.isDowned || carcass.isRemoved) {
+            return;
+        }
+        if (this._isPetEat && this._petTarget === carcass) {
+            return; //то же задание
+        }
+        this.stopPetFight();
+        this._petTarget = carcass;
+        this._prey = carcass; //isEating(): туша не исчезает, пока волк её ест
+        this._isPetEat = true;
+        this.toIdle(0, 0);
     }
 
     /** Снова следовать за жителями */
@@ -911,6 +932,7 @@ export class Wolf extends Animal {
         this.releasePrey();
         this._enemy = null;
         this._petTarget = null;
+        this._isPetEat = false;
         this._fightBiteMs = 0;
     }
 
@@ -960,6 +982,10 @@ export class Wolf extends Animal {
             return;
         }
         const target = this._petTarget;
+        if (target && this._isPetEat) {
+            this.petEatLogic(drawsDiffMs, target);
+            return;
+        }
         if (target && (target.isDowned || target.isRemoved)) {
             this.stopPetFight();
             this.toIdle(0, 0);
@@ -1033,6 +1059,51 @@ export class Wolf extends Animal {
         this.setTarget(ax, ay);
         if (!this.move(drawsDiffMs, null)) {
             this.sidestepTo(drawsDiffMs, ax, ay);
+        }
+    }
+
+    /** Еда туши по приказу: дойти, съесть без остатка (пока ест — лечится, над ним зелёные плюсики) */
+    private petEatLogic(drawsDiffMs: number, carcass: Animal): void {
+        if (carcass.isRemoved) {
+            //тушу разделали или она пропала
+            this.stopPetFight();
+            this.toIdle(0, 0);
+            return;
+        }
+        if (this._stage === 'eating') {
+            this._stageMs -= drawsDiffMs;
+            this._heartSpawnMs -= drawsDiffMs;
+            if (this._heartSpawnMs <= 0) {
+                this._heartSpawnMs = Wolf.HEART_SPAWN_MS;
+                this.spawnHearts(1, true);
+            }
+            if (this._stageMs <= 0) {
+                Animals.kill(carcass); //съел без остатка
+                this.stopPetFight();
+                this.toIdle(0, 0);
+            }
+            return;
+        }
+        const dist = Math.hypot(carcass.centerX - this.centerX, carcass.centerY - this.centerY);
+        if (dist <= this.biteDistance(carcass)) {
+            this.isLeft = carcass.centerX < this.centerX;
+            this._targetX = this._targetY = null;
+            this._stage = 'eating';
+            this._stageMs = Wolf.EAT_MS;
+            this._heartSpawnMs = 0;
+            this.animationsCollection.animationEating.restart();
+            return;
+        }
+        const isRun = dist > Wolf.PET_RUN_DISTANCE;
+        const stage: WolfStage = isRun ? 'chasing' : 'walking';
+        if (this._stage !== stage) {
+            this._stage = stage;
+            (isRun ? this.animationsCollection.animationRunning : this.animationsCollection.animationWalking).restart();
+        }
+        this.speed = isRun ? Wolf.RUN_SPEED : Wolf.PET_WALK_SPEED;
+        this.setTarget(carcass.centerX, carcass.centerY);
+        if (!this.move(drawsDiffMs, null)) {
+            this.sidestepTo(drawsDiffMs, carcass.centerX, carcass.centerY);
         }
     }
 
@@ -1271,7 +1342,13 @@ export class Wolf extends Animal {
             const t = h.ms / Wolf.HEART_LIFE_MS;
             const x = h.x + Math.sin(t * Math.PI * 2) * 6 + h.drift * t;
             const y = h.y - t * 70;
-            Wolf.drawHeart(x, y, 14 + t * 6, Math.min(1, (1 - t) * 2));
+            const alpha = Math.min(1, (1 - t) * 2);
+            if (h.isPlus) {
+                Wolf.drawPlus(x, y, 14 + t * 6, alpha);
+            }
+            else {
+                Wolf.drawHeart(x, y, 14 + t * 6, alpha);
+            }
         });
     }
 
@@ -1290,6 +1367,36 @@ export class Wolf extends Animal {
         ctx.fill();
         ctx.lineWidth = 1.5;
         ctx.strokeStyle = '#7a1040';
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    /** Зелёный плюсик (лечение) */
+    private static drawPlus(x: number, y: number, size: number, alpha: number): void {
+        const ctx = Draw.ctx;
+        const a = size / 2;
+        const b = size / 6;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x, y);
+        ctx.beginPath();
+        ctx.moveTo(-b, -a);
+        ctx.lineTo(b, -a);
+        ctx.lineTo(b, -b);
+        ctx.lineTo(a, -b);
+        ctx.lineTo(a, b);
+        ctx.lineTo(b, b);
+        ctx.lineTo(b, a);
+        ctx.lineTo(-b, a);
+        ctx.lineTo(-b, b);
+        ctx.lineTo(-a, b);
+        ctx.lineTo(-a, -b);
+        ctx.lineTo(-b, -b);
+        ctx.closePath();
+        ctx.fillStyle = '#5fd35a';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#1d5a1a';
         ctx.stroke();
         ctx.restore();
     }
