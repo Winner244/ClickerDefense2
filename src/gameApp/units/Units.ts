@@ -593,7 +593,9 @@ export class Units {
                 Units.recordOrder();
                 selected.forEach(v => v.orderHunt(animal));
                 pets.forEach(p => p.commandAttack(animal));
-                Units.select(null); //задание выдано — выделение снимаем
+                if (!(animal.isNocturnal && !animal.isDowned)) {
+                    Units.select(null); //задание выдано — выделение снимаем (на монстра — оставляем, чтобы переводить отряд с цели на цель)
+                }
             }
             return true;
         }
