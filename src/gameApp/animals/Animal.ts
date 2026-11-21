@@ -10,6 +10,7 @@ import Animation from '../../models/animations/Animation';
 import { IAnimalAnimations, IAnimalImages } from '../../models/CollectionImages';
 import { State } from '../../models/State';
 import { Buildings } from '../buildings/Buildings';
+import type { Building } from '../buildings/Building';
 import { Arrows } from '../units/Arrows';
 import { Draw } from '../gameSystems/Draw';
 import { GameLog } from '../gamer/GameLog';
@@ -210,6 +211,11 @@ export class Animal extends AttackedObject {
     /** Хищник сейчас дерётся с жителем (переопределяется у хищников): остальные жители не бросают его ради другой добычи */
     get isAttackingVillager(): boolean {
         return false;
+    }
+
+    /** Строение, которое монстр сейчас ломает (переопределяется у монстров; null — не ломает) */
+    get attackedBuilding(): Building | null {
+        return null;
     }
 
     /** Урон в секунду в ближнем бою (для окна информации; у мирных — 0) */

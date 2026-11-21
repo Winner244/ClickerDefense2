@@ -170,6 +170,10 @@ export class SmokeSpider extends Animal {
         return this._prey instanceof Villager && this._stage === 'attack';
     }
 
+    get attackedBuilding(): Building | null {
+        return this._prey instanceof Building && this._stage === 'attack' && !this.isDowned ? this._prey : null;
+    }
+
     get attackPerSecond(): number {
         return S.CREATURE_DAMAGE / ((SmokeSpider.FRAMES * SmokeSpider.ATTACK_FRAME_MS + S.ATTACK_PAUSE_MS) / 1000);
     }

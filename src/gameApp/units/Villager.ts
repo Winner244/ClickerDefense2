@@ -57,6 +57,7 @@ export type VillagerOrder = { task: Task; carry: Carry | null; droppedLoad: Drop
 
 /** Сохранённое состояние жителя (цели — по координатам/индексу, т.к. id объектов меняются после перезагрузки) */
 export type SavedVillager = {
+    id?: string; //чтобы домашний волк после перезагрузки охранял того же жителя
     homeCol: number | null; //null — бездомный (жилище снесено)
     homeRow: number | null;
     footX: number;
@@ -111,6 +112,10 @@ export class Villager {
     static readonly STARVE_DAMAGE_PER_SEC: number = 0.05; //потеря здоровья без еды (с 10 до 0 за ~3 минуты)
     static readonly MELEE_RANGE: number = 115; //хищник ближе (от центра до ног) — бьём топором
     static readonly HELP_RADIUS: number = 1000; //жители ближе — бегут на помощь, когда на жителя напал хищник
+    static readonly MONSTER_ALERT_RADIUS: number = 200; //ночной монстр (паук) ближе — нападаем первыми
+    static readonly MONSTER_BUILDING_ALERT_RADIUS: number = 500; //монстр ломает строение ближе — бежим его бить
+    static readonly MONSTER_GIVE_UP_RADIUS: number = 700; //монстр убежал дальше — бросаем погоню
+    private static readonly MONSTER_SCAN_MS: number = 250; //как часто житель высматривает монстров
     static readonly FEED_RANGE: number = 130; //с такого расстояния (от центра хищника до ног) житель оставляет мясо
     static readonly FEED_RETREAT: number = 420; //куда отходит после кормления (дальше Wolf.MEAT_SAFE_RADIUS)
     static readonly HUNT_SEARCH_RADIUS: number = 10000; //в каком радиусе охотник ищет следующую добычу
@@ -129,7 +134,7 @@ export class Villager {
     private static readonly AIM_MS: number = 650; //натяжение тетивы
     private static readonly SHOT_PAUSE_MS: number = 350; //пауза после выстрела
 
-    readonly id: string = Helper.generateUid();
+    id: string = Helper.generateUid(); //восстанавливается из сохранения (applySaved)
     homeId: string | null; //строение, к которому привязан житель (null — жилище снесено)
 
     /** Точка опоры — центр низа (ноги), координаты мира */
@@ -187,6 +192,7 @@ export class Villager {
     readonly isOurs: boolean = true;
     private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
     private _hungerMs: number = 0; //сколько мс прошло с последней еды
+    private _monsterScanMs: number = 0;
     private _isStarving: boolean = false; //пора есть, а еды в хранилище нет — здоровье падает
     private _repairScanMs: number = 0;
     private _isNightMode: boolean = false; //закат уже обработан: житель идёт к шалашу / стоит у него
@@ -274,6 +280,7 @@ export class Villager {
         const tame = this.activeTameTarget;
         const tameIndex = tame ? Animals.all.indexOf(tame) : -1;
         return {
+            id: this.id,
             ...(tame && tameIndex >= 0 ? { tame: { animalIndex: tameIndex, animalType: tame.constructor.name } } : {}),
             homeCol: home?.col ?? null,
             homeRow: home?.row ?? null,
@@ -290,6 +297,9 @@ export class Villager {
 
     /** Восстановить состояние. Цель, которой больше нет на карте, — житель просто стоит (или доносит груз) */
     applySaved(s: SavedVillager): void {
+        if (typeof s.id === 'string' && s.id) {
+            this.id = s.id;
+        }
         this.health = Math.max(0.1, Math.min(Villager.HEALTH_MAX, s.health));
         this._hungerMs = Number.isFinite(s.hungerMs) ? Math.max(0, s.hungerMs!) : 0;
         this._faceX = s.faceX;
@@ -1105,6 +1115,50 @@ export class Villager {
         if (predator.isDowned || predator.isRemoved || predator.isTamed) {
             return;
         }
+    /**
+     * Ночной монстр (дымный паук) рядом — нападаем первыми, не дожидаясь укуса:
+     * подошёл ближе MONSTER_ALERT_RADIUS или ломает строение ближе MONSTER_BUILDING_ALERT_RADIUS.
+     * После боя житель вернётся к прерванному делу. true — вступил в бой.
+     */
+    private monsterAlertLogic(drawsDiffMs: number): boolean {
+        this._monsterScanMs += drawsDiffMs;
+        if (this._monsterScanMs < Villager.MONSTER_SCAN_MS) {
+            return false;
+        }
+        this._monsterScanMs = 0;
+        const t = this._task;
+        if (t.kind === 'hunt' && (t.phase === 'melee' || (t.animal.isNocturnal && t.animal.isPredator && !t.animal.isDowned))) {
+            return false; //уже дерётся или гонится за монстром
+        }
+        let best: Animal | null = null;
+        let bestDist = Infinity;
+        for (const a of Animals.all) {
+            if (!a.isNocturnal || !a.isPredator || a.isDowned || a.isRemoved || a.isTamed) {
+                continue;
+            }
+            const dist = this.distanceTo(a);
+            let isAlert = dist <= Villager.MONSTER_ALERT_RADIUS;
+            if (!isAlert) {
+                const b = a.attackedBuilding;
+                if (b) {
+                    const f = b.footprint;
+                    const dx = Math.max(f.left - this.footX, 0, this.footX - f.right);
+                    const dy = Math.max(f.top - this.footY, 0, this.footY - f.bottom);
+                    isAlert = Math.hypot(dx, dy) <= Villager.MONSTER_BUILDING_ALERT_RADIUS;
+                }
+            }
+            if (isAlert && dist < bestDist) {
+                bestDist = dist;
+                best = a;
+            }
+        }
+        if (!best) {
+            return false;
+        }
+        this.engageMelee(best);
+        return true;
+    }
+
         const task = this._task;
         if (task.kind === 'hunt' && task.animal === predator) {
             if (task.phase !== 'melee') {
@@ -1527,6 +1581,9 @@ export class Villager {
                 if (this.moveTo(task.x, task.y, drawsDiffMs)) {
                     if (task.thenHunt) {
                         this.huntNext();
+        if (this.monsterAlertLogic(drawsDiffMs)) {
+            return; //заметил монстра — в бой со следующего кадра
+        }
                     }
                     else {
                         this._task = { kind: 'idle' };
@@ -1826,7 +1883,8 @@ export class Villager {
                     break;
                 }
                 const dist = this.distanceTo(animal);
-                if (dist > Villager.MELEE_RANGE * 1.6 && !animal.isAttackingVillager) {
+                const pursuit = animal.isNocturnal ? Villager.MONSTER_GIVE_UP_RADIUS : Villager.MELEE_RANGE * 1.6; //за монстром бежим вплотную
+                if (dist > pursuit && !animal.isAttackingVillager) {
                     task.phase = 'chase'; //хищник отбежал — снова лук (пока он кусает жителя, бежим на помощь вплотную)
                     break;
                 }

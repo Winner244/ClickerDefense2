@@ -53,6 +53,8 @@ type Heart = { x: number; y: number; ms: number; drift: number; isPlus?: boolean
 export type PetMode = 'follow' | 'stay';
 
 /** Задание домашнего волка до приказа игрока (для отмены приказа) */
+/** Приказ домашнего волка в сохранении игры (охраняемый житель — по id) */
+export type SavedPetOrder = { mode: PetMode; stayX: number; stayY: number; guardedId?: string };
 export type PetOrder = { petMode: PetMode; stayX: number; stayY: number; guarded: Villager | null; followed: Villager | null; petTarget: Animal | null; isPetEat: boolean };
 
 /**
@@ -151,6 +153,7 @@ export class Wolf extends Animal {
     private _petTarget: Animal | null = null; //кого атаковать по приказу
     private _isPetEat: boolean = false; //_petTarget — туша, которую волк идёт есть по приказу (лечится)
     private _followed: Villager | null = null;
+    private _guardedId: string | null = null; //охраняемый из сохранения: найдём жителя по id, когда жители загрузятся
     private _guarded: Villager | null = null; //житель, которого волк охраняет по приказу (следует только за ним)
     private _followScanMs: number = 0;
 
@@ -998,6 +1001,42 @@ export class Wolf extends Animal {
 
     // ---------- домашний волк ----------
 
+    /** Приказ для сохранения игры (null — по умолчанию: следовать за ближайшим) */
+    toSavedPetOrder(): SavedPetOrder | null {
+        const guardedId = this._guarded && !this._guarded.isDead ? this._guarded.id : this._guardedId;
+        if (!this.isTamed || (this._petMode === 'follow' && !guardedId)) {
+            return null;
+        }
+        return { mode: this._petMode, stayX: Math.round(this._stayX), stayY: Math.round(this._stayY), ...(guardedId ? { guardedId } : {}) };
+    }
+
+    /** Восстановить приказ из сохранения (жители ещё не загружены — охраняемого ищем позже по id) */
+    restoreSavedPetOrder(o: SavedPetOrder | undefined): void {
+        if (!o || !this.isTamed) {
+            return;
+        }
+        if (o.mode === 'stay' && Number.isFinite(o.stayX) && Number.isFinite(o.stayY)) {
+            this._petMode = 'stay';
+            this._stayX = o.stayX;
+            this._stayY = o.stayY;
+        }
+        this._guardedId = typeof o.guardedId === 'string' ? o.guardedId : null;
+    }
+
+    /** Охраняемый из сохранения — найти жителя по id (один раз, после загрузки жителей) */
+    private resolveSavedGuarded(): void {
+        if (this._guardedId === null) {
+            return;
+        }
+        const id = this._guardedId;
+        this._guardedId = null;
+        const v = Units.villagers.find(u => u.id === id && !u.isDead);
+        if (v && this._petMode === 'follow') {
+            this._guarded = v;
+            this._followed = v;
+        }
+    }
+
     /** Текущее задание — запомнить перед приказом игрока */
     getPetOrder(): PetOrder {
         return { petMode: this._petMode, stayX: this._stayX, stayY: this._stayY, guarded: this._guarded, followed: this._followed, petTarget: this._petTarget, isPetEat: this._isPetEat };
@@ -1151,6 +1190,7 @@ export class Wolf extends Animal {
     }
 
     private petLogic(drawsDiffMs: number): void {
+        this.resolveSavedGuarded();
         if (this._stage === 'fighting') {
             this.fightLogic(drawsDiffMs);
             return;

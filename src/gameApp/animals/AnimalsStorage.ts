@@ -3,7 +3,7 @@ import { Animals } from './Animals';
 import { Deer } from './Deer';
 import { Hare } from './Hare';
 import { SmokeSpider } from './SmokeSpider';
-import { Wolf } from './Wolf';
+import { Wolf, SavedPetOrder } from './Wolf';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { ObjectScale } from '../../models/objects/ObjectScale';
 import { TabSync } from '../gameSystems/TabSync';
@@ -29,6 +29,7 @@ export interface SavedAnimal {
     respawnQueued?: boolean; //туша, для которой таймер респавна уже идёт
     tameProgress?: number; //волк: сколько раз накормлен мясом
     isTamed?: boolean; //волк: домашний
+    pet?: SavedPetOrder; //домашний волк: приказ (стоять в точке / охранять жителя)
     nightHidden?: boolean; //спрятался на ночь
     nightSpawn?: boolean; //дымный паук, пришедший ночью: утром погибнет, не возрождается
 }
@@ -194,9 +195,15 @@ export class AnimalsStorage {
                 ...(isNightHidden ? { nightHidden: true } : {}),
                 ...(a instanceof SmokeSpider && a.isNightSpawn ? { nightSpawn: true } : {}),
                 ...(a instanceof Wolf && (a.tameProgress > 0 || a.isTamed) ? { tameProgress: a.tameProgress, isTamed: a.isTamed } : {}),
+                ...(a instanceof Wolf ? AnimalsStorage.petOrderOf(a) : {}),
             });
         });
         return saved;
+    }
+
+    private static petOrderOf(wolf: Wolf): { pet?: SavedPetOrder } {
+        const pet = wolf.toSavedPetOrder();
+        return pet ? { pet } : {};
     }
 
     /** Зверь погиб — через RESPAWN_MS появится такой же в своей точке */
@@ -293,6 +300,7 @@ export class AnimalsStorage {
         }
         if (animal instanceof Wolf) {
             animal.restoreTame(Number(item.tameProgress) || 0, !!item.isTamed);
+            animal.restoreSavedPetOrder(item.pet);
         }
         return animal;
     }
