@@ -199,8 +199,8 @@ class ActionsPanel extends React.Component<Props, State> {
         const lang = this.props.language.ActionsPanel;
         const wolfName = this.props.language.CreatureInfo.Names.Wolf;
         const all = [
-            ...units.map(v => ({ img: villagerImg, name: lang.VillagerName, pick: () => Units.selectMany([v]), activity: v.activity, isIdle: v.isIdle })),
-            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, pick: () => Units.selectMany([], [w]), activity: w.activity, isIdle: false })),
+            ...units.map(v => ({ img: villagerImg, name: lang.VillagerName, pick: () => Units.selectMany([v]), activity: v.activity, isIdle: v.isIdle, isWolf: false })),
+            ...pets.map(w => ({ img: Wolf.EDITOR_IMAGE_URL, name: wolfName, pick: () => Units.selectMany([], [w]), activity: w.activity, isIdle: false, isWolf: true })),
         ];
         const shown = all.slice(0, ActionsPanel.MAX_PORTRAITS);
         const rest = all.length - shown.length;
@@ -208,7 +208,7 @@ class ActionsPanel extends React.Component<Props, State> {
             <div className={s.unitPanel}>
                 {shown.map((unit, i) => (
                     <div key={i} className={s.unitPanel__unit} onClick={unit.pick}>
-                        <img className={clsx(s.unitPanel__image, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
+                        <img className={clsx(s.unitPanel__image, unit.isWolf && s.unitPanel__image_wolf, 'nodrag')} src={unit.img} alt={unit.name} title={unit.name} />
                         {unit.isIdle && <Zzz className={s.unitPanel__zzz} />}
                         {unit.activity && (unit.activity.icons.length > 0 || unit.activity.target) && (
                             <div className={s.unitPanel__activity}>

@@ -248,6 +248,12 @@
     &__image{
         height: 66px;
         filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+
+        /* у волка в initial.png (150x100) по бокам по 23px пустого поля — обрезаем: ширина по содержимому (103/100 высоты) */
+        &_wolf{
+            width: 68px;
+            object-fit: cover;
+        }
     }
 
     &__activity{
