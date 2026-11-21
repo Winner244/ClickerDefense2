@@ -3,6 +3,8 @@ import { connect } from 'react-redux';
 
 import { Game } from '../../../gameApp/gameSystems/Game';
 import { Sandbox, SandboxInfo, SandboxPalette } from '../../../gameApp/gameSystems/Sandbox';
+import { DayNight, DayPhase } from '../../../gameApp/gameSystems/DayNight';
+import { Buildings } from '../../../gameApp/buildings/Buildings';
 import { Menu } from '../../components/Menu/Menu';
 
 import { ApplicationState } from '../../store';
@@ -18,6 +20,9 @@ type State = {
 };
 
 const PALETTE: SandboxPalette[] = ['deer', 'hare', 'wolf', 'villager'];
+
+/** Фазы суток по порядку: день, закат, ночь, рассвет */
+const PHASES: DayPhase[] = ['day', 'dusk', 'night', 'dawn'];
 
 /** Направления взгляда: [dx, dy, стрелка] по сетке 3×3 (центр пустой) */
 const DIRECTIONS: ([number, number, string] | null)[] = [
@@ -85,6 +90,56 @@ export class SandboxPage extends React.Component<Props, State> {
                         <span className='sandbox__itemLabel'>{label}</span>
                     </button>;
                 })}
+            </div>
+        </div>;
+    }
+
+    private renderBuildings(): React.ReactNode {
+        const lang = this.props.language.Sandbox;
+        return <div className='sandbox__section'>
+            <div className='sandbox__sectionTitle'>{lang.SectionBuildingsLabel}</div>
+            <div className='sandbox__items'>
+                {Buildings.available.map(type => {
+                    const isSelected = Buildings.placing === type;
+                    const label = this.props.language.ActionsPanel.Buildings[type.key] ?? type.key;
+                    return <button
+                        key={type.key}
+                        className={'sandbox__itemButton' + (isSelected ? ' sandbox__itemButton--selected' : '')}
+                        onClick={() => Sandbox.setBuilding(type)}
+                        aria-pressed={isSelected}
+                        title={label}
+                    >
+                        <img src={type.imageUrl} alt={label} />
+                        <span className='sandbox__itemLabel'>{label}</span>
+                    </button>;
+                })}
+            </div>
+            <div className='sandbox__row sandbox__row--top'>
+                <button className='sandbox__button sandbox__button--danger' onClick={() => Sandbox.clearBuildings()}>{lang.ClearBuildingsLabel}</button>
+            </div>
+        </div>;
+    }
+
+    private phaseLabel(phase: DayPhase): string {
+        const lang = this.props.language.Sandbox;
+        switch (phase) {
+            case 'day': return lang.PhaseDayLabel;
+            case 'dusk': return lang.PhaseDuskLabel;
+            case 'night': return lang.PhaseNightLabel;
+            default: return lang.PhaseDawnLabel;
+        }
+    }
+
+    private renderDayPhase(): React.ReactNode {
+        const lang = this.props.language.Sandbox;
+        return <div className='sandbox__section'>
+            <div className='sandbox__sectionTitle'>{lang.SectionDayPhaseLabel}</div>
+            <div className='sandbox__row'>
+                {PHASES.map(phase => <button
+                    key={phase}
+                    className={'sandbox__button' + (DayNight.phase === phase ? ' sandbox__button--selected' : '')}
+                    onClick={() => Sandbox.setDayPhase(phase)}
+                >{this.phaseLabel(phase)}</button>)}
             </div>
         </div>;
     }
@@ -175,7 +230,9 @@ export class SandboxPage extends React.Component<Props, State> {
                 <div className='sandbox__title'>{lang.HeaderLabel}</div>
                 <div className='sandbox__subtitle'>{lang.SubtitleLabel}</div>
 
+                {this.renderDayPhase()}
                 {this.renderPalette()}
+                {this.renderBuildings()}
                 {this.renderSelected()}
                 {this.renderMode()}
 

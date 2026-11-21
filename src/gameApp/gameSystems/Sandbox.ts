@@ -14,6 +14,9 @@ import { Labels } from '../labels/Labels';
 import { Resources } from '../resources/Resources';
 import { MapStorage } from '../resources/MapStorage';
 import { Floor } from '../floor/Floor';
+import { BuildingType } from '../buildings/Building';
+import { Lighting } from './Lighting';
+import { DayPhase } from './DayNight';
 import { Cursor } from '../gamer/Cursor';
 import { Gamer } from '../gamer/Gamer';
 import { CreatureInfo } from '../gamer/CreatureInfo';
@@ -100,6 +103,8 @@ export class Sandbox {
         CreatureInfo.close();
         Buildings.select(null);
         Buildings.init();
+        Buildings.isSandbox = true;
+        Lighting.setPhase('day');
         Units.init(); //сохранение жителей выключено, пока не вызван Units.loadSaved
         AnimalsStorage.init(); //то же для зверей
         Animals.init();
@@ -124,6 +129,9 @@ export class Sandbox {
             return;
         }
         Sandbox.select(null);
+        Buildings.cancelPlacing();
+        Buildings.isSandbox = false;
+        Lighting.setNight(false, true); //дальше день и ночь снова идут по циклу
         Sandbox.isActive = false;
         Gamer.isFrozen = false;
         Sandbox.palette = null;
@@ -156,8 +164,35 @@ export class Sandbox {
         Sandbox.notify();
     }
 
+    /** Убрать все строения (в песочнице ничего не сохраняется) */
+    static clearBuildings(): void {
+        Buildings.cancelPlacing();
+        Buildings.all = [];
+        Sandbox.notify();
+    }
+
     static setPalette(palette: SandboxPalette | null): void {
         Sandbox.palette = Sandbox.palette === palette ? null : palette;
+        if (Sandbox.palette) {
+            Buildings.cancelPlacing();
+        }
+        Sandbox.notify();
+    }
+
+    /** Ставить строение (повторный клик по той же кнопке — выключить) */
+    static setBuilding(type: BuildingType): void {
+        if (Buildings.placing === type) {
+            Buildings.cancelPlacing();
+        }
+        else {
+            Sandbox.palette = null;
+            Buildings.startPlacing(type);
+        }
+        Sandbox.notify();
+    }
+
+    static setDayPhase(phase: DayPhase): void {
+        Lighting.setPhase(phase);
         Sandbox.notify();
     }
 
@@ -333,7 +368,11 @@ export class Sandbox {
         Sandbox._keys.add(event.code);
         switch (event.code) {
             case 'Escape':
-                if (Sandbox.palette) {
+                if (Buildings.isPlacing) {
+                    Buildings.cancelPlacing();
+                    Sandbox.notify();
+                }
+                else if (Sandbox.palette) {
                     Sandbox.setPalette(null);
                 }
                 else {
@@ -372,6 +411,15 @@ export class Sandbox {
         Sandbox._mouseX = worldX;
         Sandbox._mouseY = worldY;
         Cursor.setCursor(Cursor.default);
+
+        if (Buildings.isPlacing) {
+            const wasPlacing = Buildings.placing;
+            Buildings.handleMouse(worldX, worldY, isLeftClick, isRightClick);
+            if (wasPlacing !== Buildings.placing) {
+                Sandbox.notify();
+            }
+            return;
+        }
 
         if (isRightClick) {
             if (Sandbox.palette) {

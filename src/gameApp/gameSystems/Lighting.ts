@@ -37,6 +37,7 @@ export class Lighting {
     /** 0 — день, 1 — глубокая ночь */
     static nightness: number = 0;
     private static _target: number = 0;
+    private static _manualPhase: DayPhase | null = null; //фаза, выбранная вручную (песочница)
     private static readonly TRANSITION_MS: number = 2500; //ручное переключение (песочница)
 
     static readonly DAY_MS: number = 10 * 60 * 1000;
@@ -100,16 +101,27 @@ export class Lighting {
     }
 
     static setNight(isNight: boolean, isInstant: boolean = false): void {
+        Lighting._manualPhase = null;
         Lighting._target = isNight ? 1 : 0;
         if (isInstant) {
             Lighting.nightness = Lighting._target;
         }
     }
 
+    /** Ручной режим (песочница): выставить фазу суток. Закат и рассвет — одинаковый полумрак, различаются фазой (звери) */
+    static setPhase(phase: DayPhase, isInstant: boolean = true): void {
+        Lighting._manualPhase = phase;
+        Lighting._target = phase === 'day' ? 0 : phase === 'night' ? 1 : 0.5;
+        if (isInstant) {
+            Lighting.nightness = Lighting._target;
+        }
+        DayNight.phase = phase;
+    }
+
     /** Перейти к началу следующей фазы (ночи или дня) */
     static skipPhase(): void {
         if (!Lighting.isCycle) {
-            Lighting._target = Lighting._target > 0.5 ? 0 : 1;
+            Lighting.setPhase(Lighting._target > 0.5 ? 'day' : 'night', false);
             return;
         }
         Lighting._cycleMs = Lighting._cycleMs < Lighting.DAY_MS ? Lighting.DAY_MS : 0;
@@ -197,9 +209,9 @@ export class Lighting {
         else if (Lighting.nightness > Lighting._target) {
             Lighting.nightness = Math.max(Lighting._target, Lighting.nightness - step);
         }
-        DayNight.phase = Lighting._target > 0.5
+        DayNight.phase = Lighting._manualPhase ?? (Lighting._target > 0.5
             ? (Lighting.nightness < 1 ? 'dusk' : 'night')
-            : (Lighting.nightness > 0 ? 'dawn' : 'day');
+            : (Lighting.nightness > 0 ? 'dawn' : 'day'));
     }
 
     // ---------- буфер нормалей ----------

@@ -99,6 +99,10 @@
         align-items: center;
     }
 
+    &__row--top{
+        margin-top: 6px;
+    }
+
     &__button{
         flex: 1 1 auto;
         min-width: 60px;

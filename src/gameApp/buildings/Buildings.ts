@@ -30,6 +30,9 @@ export class Buildings {
     /** Строение, по которому кликнули (открыто окно строения) */
     static selected: Building | null = null;
 
+    /** Песочница: строим бесплатно и подряд, ничего не сохраняем */
+    static isSandbox: boolean = false;
+
     /** Доля ресурсов, возвращаемая при сносе */
     static readonly DEMOLISH_REFUND: number = 0.5;
 
@@ -60,6 +63,9 @@ export class Buildings {
     }
 
     private static save(): void {
+        if (Buildings.isSandbox) {
+            return;
+        }
         Buildings._saved.value = Buildings.all.map(b => ({ type: b.type.key, col: b.col, row: b.row }));
     }
 
@@ -223,6 +229,11 @@ export class Buildings {
                     moving.row = row;
                     Buildings.save();
                     Buildings.cancelPlacing();
+                }
+            }
+            else if (Buildings.isSandbox) {
+                if (Buildings.canPlace(footprint)) {
+                    Buildings.addBuilding(type, col, row); //режим остаётся включённым — можно ставить подряд
                 }
             }
             else if (!Gamer.canAfford(config.cost)) {

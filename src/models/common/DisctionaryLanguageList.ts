@@ -120,6 +120,13 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         HeaderLabel: string;
         SubtitleLabel: string;
         SectionPlaceLabel: string;
+        SectionBuildingsLabel: string;
+        ClearBuildingsLabel: string;
+        SectionDayPhaseLabel: string;
+        PhaseDayLabel: string;
+        PhaseDuskLabel: string;
+        PhaseNightLabel: string;
+        PhaseDawnLabel: string;
         DeerLabel: string;
         HareLabel: string;
         WolfLabel: string;
