@@ -31,6 +31,7 @@ import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
 import { CreatureInfo } from '../gamer/CreatureInfo';
 import { TabSync } from './TabSync';
+import { GameClock } from './GameClock';
 
 
 
@@ -38,6 +39,9 @@ import { TabSync } from './TabSync';
 export class Game {
 
 	static isPaused: boolean = false;
+	/** Пауза времени (пробел): мир стоит, но можно выделять жителей и отдавать приказы */
+	static isTimePaused: boolean = false;
+	private static _timePauseListeners = new Set<(isPaused: boolean) => void>();
 	static isWasInit: boolean = false; //инициализация уже была?
 
 	static lastDrawTime: number = 0; //время последней отрисовки (нужно для высчита drawsDiffMs)
@@ -51,6 +55,7 @@ export class Game {
 	static init(canvas: HTMLCanvasElement, backgroundCanvas: HTMLCanvasElement | null = null, isLoadResources: boolean = true): void{
 		Game.isWasInit = true;
 		Game.isPaused = true;
+		Game.setTimePaused(false);
 		Game.isBlockMouseLogic = false;
 		Game.lastDrawTime = 0;
 
@@ -177,6 +182,10 @@ export class Game {
 		if (Sandbox.isActive) {
 			drawsDiffMs = Sandbox.scaleTime(drawsDiffMs); //скорость/пауза времени песочницы (камера — по реальному)
 		}
+		else if (Game.isTimePaused && !MapEditor.isActive) {
+			drawsDiffMs = 0; //пауза на пробел: время мира стоит, камера и мышь работают
+		}
+		GameClock.advance(drawsDiffMs);
 		if (TabSync.isActive || MapEditor.isActive || Sandbox.isActive) {
 			Game.mouseLogic(drawsDiffMs); //логика обработки мыши
 		}
@@ -256,7 +265,8 @@ export class Game {
 			return;
 		}
 
-		if(Buildings.handleMouse(worldX, worldY, isClick, Mouse.isRightClick)){
+		// пауза на пробел: только окна информации, приказы жителям и движение карты — стройка и клики по миру не работают
+		if(!Game.isTimePaused && Buildings.handleMouse(worldX, worldY, isClick, Mouse.isRightClick)){
 			Cursor.setCursor(Cursor.default);
 			Game.resetMouseClicks();
 			return;
@@ -311,7 +321,7 @@ export class Game {
 			return;
 		}
 
-        let isCursorChanged = false;
+        let isCursorChanged = Game.isTimePaused;
 
 		if(!isCursorChanged){
 			isCursorChanged = Animals.mouseLogic(worldX, worldY, isClick, isHoverFound);
@@ -321,7 +331,7 @@ export class Game {
 			isCursorChanged = Resources.mouseLogic(worldX, worldY, isClick, isHoverFound);
 		}
 
-		if(!isCursorChanged){
+		if(!isCursorChanged || Game.isTimePaused){
 			Cursor.setCursor(Cursor.default);
 		}
 
@@ -401,6 +411,15 @@ export class Game {
 			return;
 		}
 
+		if(code === 'Space' && !MapEditor.isActive && !Game.isPaused && !Game.isTyping(event)){
+			event.preventDefault(); // не нажимать кнопку в фокусе и не прокручивать страницу
+			if(!event.repeat){
+				Game.setTimePaused(!Game.isTimePaused);
+			}
+			Keypad.isEnter = false;
+			return;
+		}
+
 		switch(true){
 			case key === 'Escape' || key === 'Esc' || code === 'Escape':
 				if(!Game.isPaused){
@@ -413,6 +432,26 @@ export class Game {
 			break;
 		}
 		Keypad.isEnter = false;
+	}
+
+	private static isTyping(event: KeyboardEvent): boolean {
+		const t = event.target as HTMLElement | null;
+		return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+	}
+
+	/** Включить/выключить паузу времени (пробел) */
+	static setTimePaused(isPaused: boolean): void {
+		if (Game.isTimePaused === isPaused) {
+			return;
+		}
+		Game.isTimePaused = isPaused;
+		Game._timePauseListeners.forEach(listener => listener(isPaused));
+	}
+
+	static subscribeTimePause(listener: (isPaused: boolean) => void): () => void {
+		Game._timePauseListeners.add(listener);
+		listener(Game.isTimePaused);
+		return () => { Game._timePauseListeners.delete(listener); };
 	}
 
 	/** Ключ сортировки по глубине: у строений — низ основания, у остальных — низ картинки */

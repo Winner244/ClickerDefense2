@@ -2,6 +2,7 @@ import { Draw } from '../gameSystems/Draw';
 import type { Animal } from '../animals/Animal';
 
 import ArrowImage from '../../assets/img/units/arrow.png';
+import { GameClock } from '../gameSystems/GameClock';
 
 type FlyingArrow = {
     x: number;
@@ -100,13 +101,13 @@ export class Arrows {
             x: a.aimX,
             y: a.aimY,
             angle: Math.atan2(Math.sin(Arrows.GROUND_PITCH), Math.cos(Arrows.GROUND_PITCH) * dirX),
-            bornAt: performance.now(),
+            bornAt: GameClock.now,
         });
     }
 
     /** Стрелы, воткнувшиеся в землю (рисуются под объектами) */
     static drawGround(): void {
-        const now = performance.now();
+        const now = GameClock.now;
         Arrows._ground = Arrows._ground.filter(a => now - a.bornAt < Arrows.GROUND_LIFE_MS);
         if (!Arrows._ground.length) {
             return;

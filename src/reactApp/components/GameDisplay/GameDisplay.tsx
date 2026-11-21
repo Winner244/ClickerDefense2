@@ -31,6 +31,7 @@ type State = {
     woodCount: number;
     foodCount: number;
     populationCount: number;
+    isTimePaused: boolean;
 };
 
 class GameDisplay extends React.Component<Props, State> {
@@ -41,6 +42,7 @@ class GameDisplay extends React.Component<Props, State> {
     private unsubscribeWoodCount?: () => void;
     private unsubscribeFoodCount?: () => void;
     private unsubscribePopulationCount?: () => void;
+    private unsubscribeTimePause?: () => void;
     private boundOnResize?: () => void;
 
     constructor(props: any) {
@@ -54,6 +56,7 @@ class GameDisplay extends React.Component<Props, State> {
             woodCount: Gamer.woodCount.value,
             foodCount: Gamer.foodCount.value,
             populationCount: Gamer.populationCount.value,
+            isTimePaused: Game.isTimePaused,
         };
     }
 
@@ -78,6 +81,10 @@ class GameDisplay extends React.Component<Props, State> {
             this.setState({ populationCount });
         });
 
+        this.unsubscribeTimePause = Game.subscribeTimePause((isTimePaused) => {
+            this.setState({ isTimePaused });
+        });
+
         this.applyCanvasSize();
         this.boundOnResize = () => this.applyCanvasSize();
         window.addEventListener('resize', this.boundOnResize, { passive: true });
@@ -96,6 +103,8 @@ class GameDisplay extends React.Component<Props, State> {
         this.unsubscribeWoodCount?.();
         this.unsubscribeFoodCount?.();
         this.unsubscribePopulationCount?.();
+        this.unsubscribeTimePause?.();
+        Game.setTimePaused(false);
 
         if (this.boundOnResize) {
             window.removeEventListener('resize', this.boundOnResize);
@@ -200,6 +209,11 @@ class GameDisplay extends React.Component<Props, State> {
             {this.props.hideTopHeader ? null : <CreatureDialog />}
             {this.props.hideTopHeader ? null : <MapMoveHint />}
             {this.props.hideTopHeader ? null : <GameLog />}
+            {!this.props.hideTopHeader && this.state.isTimePaused ? (
+                <div className={clsx(s.gameDisplay__timePause, 'noselect')}>
+                    {this.props.language.TopHeader.TimePauseLabel}
+                </div>
+            ) : null}
             <div className={s.gameDisplay__canvasStack} ref={this.canvasStack}>
                 <canvas className={s.gameDisplay__backgroundCanvas} ref={this.backgroundCanvas}></canvas>
                 <canvas className={s.gameDisplay__canvas} ref={this.canvas}></canvas>

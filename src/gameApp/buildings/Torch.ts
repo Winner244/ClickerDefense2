@@ -5,6 +5,7 @@ import { DayNight } from '../gameSystems/DayNight';
 import TorchIcon from '../../assets/img/buildings/torch/torch.png';
 import TorchBaseImage from '../../assets/img/buildings/torch/torch_base.png';
 import TorchFlameImage from '../../assets/img/buildings/torch/torch_flame.png';
+import { GameClock } from '../gameSystems/GameClock';
 
 const image = new Image();
 const flameImage = new Image();
@@ -27,7 +28,7 @@ function hash(n: number): number {
 
 /** Случайный кадр огня: каждый следующий отличается от предыдущего */
 function flameFrame(seed: number): number {
-    const slot = Math.floor(performance.now() / FLAME_FRAME_MS);
+    const slot = Math.floor(GameClock.now / FLAME_FRAME_MS);
     const pick = (s: number) => Math.floor(hash(s + seed * 13.7) * FLAME_FRAMES);
     const f = pick(slot);
     return f === pick(slot - 1) ? (f + 1 + Math.floor(hash(slot + seed) * (FLAME_FRAMES - 1))) % FLAME_FRAMES : f;

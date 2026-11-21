@@ -13,6 +13,7 @@ import { Buildings } from '../buildings/Buildings';
 import { Arrows } from '../units/Arrows';
 import { Draw } from '../gameSystems/Draw';
 import { GameLog } from '../gamer/GameLog';
+import { GameClock } from '../gameSystems/GameClock';
 
 /**
  * Стрела, застрявшая в животном: x, y — точка входа в тело (видимое древко кончается здесь, наконечник внутри),
@@ -283,7 +284,7 @@ export class Animal extends AttackedObject {
             x: (rx * Math.cos(rad) + ry * Math.sin(rad)) * invert,
             y: -rx * Math.sin(rad) + ry * Math.cos(rad),
             angle: invert > 0 ? localAngle : Math.PI - localAngle,
-            bornAt: performance.now(),
+            bornAt: GameClock.now,
             snapCanvas: null,
             snapX: 0,
             snapY: 0,
@@ -503,7 +504,7 @@ export class Animal extends AttackedObject {
 
     /** Застрявшие стрелы (у упавшего животного — обломанные пополам): торчат из пикселей тела */
     protected drawStuckArrows(): void {
-        const now = performance.now();
+        const now = GameClock.now;
         this._stuckArrows = this._stuckArrows.filter(a => now - a.bornAt < Animal.STUCK_ARROW_LIFE_MS);
         if (!this._stuckArrows.length) {
             return;

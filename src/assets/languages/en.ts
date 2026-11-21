@@ -33,7 +33,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         FoodLabel: 'Food',
         MapMoveHint: 'Move around the map by holding the left mouse button or with the arrow keys; Ctrl + hold the left button to box-select, right-click to clear selection',
         TimeToNight: 'Night in {0}',
-        TimeToMorning: 'Morning in {0}'
+        TimeToMorning: 'Morning in {0}',
+        TimePauseLabel: 'Paused — you can select villagers and give orders (Space to resume)'
     },
     GameLog: {
         Title: 'Events',

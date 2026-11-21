@@ -33,6 +33,7 @@ import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';
 import takeSound from '../../assets/sounds/take.mp3';
 import swordAttackSound from '../../assets/sounds/sword_attack.mp3';
+import { GameClock } from '../gameSystems/GameClock';
 
 type Carry = { kind: 'wood' | 'food'; amount: number; icon: HTMLImageElement; count: number };
 
@@ -1911,7 +1912,7 @@ export class Villager {
         const unit = size / 10;
         const startX = this.footX + this.width * 0.2;
         const startY = this.y + this.height * 0.08;
-        const now = performance.now();
+        const now = GameClock.now;
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
