@@ -80,6 +80,20 @@ def main():
     zmin, zmax = co[:, 2].min(), co[:, 2].max()
     H = zmax - zmin
 
+    # живот выпирает вперёд (Hunyuan достраивает объём по фронтальной картинке): поджать перед торса
+    # к линии груди, плавно по высоте и ширине
+    fl = rig.get("flatten_front")
+    if fl:
+        z0, z1 = fl["z"]
+        t = np.clip((co[:, 2] - z0) / (z1 - z0), 0, 1)
+        fz = np.sin(t * math.pi)                                   # 0 на краях диапазона, 1 в середине
+        fx = np.clip(1 - (np.abs(co[:, 0]) - fl["x"]) / 0.08, 0, 1)  # у края по ширине — плавно на нет
+        over = np.minimum(co[:, 1] - fl["y_limit"], 0)              # насколько вершина впереди линии
+        co[:, 1] -= over * (1 - fl["keep"]) * fz * fx
+        me.vertices.foreach_set("co", co.ravel())
+        me.update()
+        print(f"живот поджат: до {-(over * (1 - fl['keep']) * fz * fx).min():.3f}")
+
     # суставы: x, z из разметки (R — зеркально), y — средняя глубина вершин рядом (носок — передний край)
     joints = {}
     for name, (x, z) in rig["joints"].items():

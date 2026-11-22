@@ -18,5 +18,6 @@
   "arm_min_x": 0.285,
   "arm_split_z": 0.18,
   "arm_bottom_z": -0.32,
-  "leg_split_z": -0.26
+  "leg_split_z": -0.26,
+  "flatten_front": {"z": [-0.30, 0.30], "x": 0.26, "y_limit": -0.195, "keep": 0.25}
 }
