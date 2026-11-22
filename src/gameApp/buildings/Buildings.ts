@@ -14,7 +14,10 @@ import { DayNight } from '../gameSystems/DayNight';
 import { Cursor } from '../gamer/Cursor';
 import { Labels } from '../labels/Labels';
 import { Planting, PlantType } from '../resources/Planting';
+import { Bush } from '../resources/mined/Bush';
+import { AudioSystem } from '../gameSystems/AudioSystem';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
+import placingSound from '../../assets/sounds/placing.mp3';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
 export type SavedBuilding = { type: string; col: number; row: number; health?: number }; //health — только у повреждённых
@@ -54,6 +57,26 @@ export class Buildings {
         Buildings._pointer = null;
         initShalash();
         initTorch();
+        AudioSystem.load(placingSound);
+    }
+
+    /** Строение поставлено: звук и (если за плату) поднимающиеся над ним потраченные ресурсы */
+    private static onPlaced(building: Building, cost: ResourceCost | null): void {
+        const centerX = building.x + building.width / 2;
+        AudioSystem.playAt(centerX, building.y + building.height / 2, placingSound, 100, 1, false);
+        if (!cost) {
+            return;
+        }
+        const spent: [number, HTMLImageElement][] = [
+            [cost.wood ?? 0, Buildings.woodIcon],
+            [cost.food ?? 0, Bush.foodIconImage],
+        ];
+        let y = building.y;
+        spent.filter(([amount]) => amount > 0).forEach(([amount, icon]) => {
+            const text = `- ${amount}`;
+            Labels.createResourceLabel(centerX - 12, y, 200, 50, 0, 50, 0, 0, text, icon);
+            y -= 18; //второй ресурс — строкой выше
+        });
     }
 
     /** Восстановить сохранённые строения (после загрузки карты): убираем деревья/животных под ними */
@@ -377,20 +400,21 @@ export class Buildings {
                     Buildings.clearUnder(footprint);
                     moving.col = col;
                     moving.row = row;
+                    Buildings.onPlaced(moving, null);
                     Buildings.save();
                     Buildings.cancelPlacing();
                 }
             }
             else if (Buildings.isSandbox) {
                 if (Buildings.canPlace(footprint)) {
-                    Buildings.addBuilding(type, col, row); //режим остаётся включённым — можно ставить подряд
+                    Buildings.onPlaced(Buildings.addBuilding(type, col, row), null); //режим остаётся включённым — можно ставить подряд
                 }
             }
             else if (!Gamer.canAfford(config.cost)) {
                 Buildings.cancelPlacing(); //ресурсы закончились
             }
             else if (Buildings.canPlace(footprint) && Gamer.spend(config.cost)) {
-                Buildings.addBuilding(type, col, row);
+                Buildings.onPlaced(Buildings.addBuilding(type, col, row), config.cost);
                 Buildings.save();
                 Buildings.cancelPlacing();
             }
