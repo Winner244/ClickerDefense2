@@ -19,6 +19,7 @@
   "arm_split_z": 0.18,
   "arm_bottom_z": -0.32,
   "leg_split_z": -0.26,
+  "leg_reach": 0.02,
   "slim": {"torso_z": [-0.36, 0.5], "chest_hw": 0.2, "cy": 0.02, "torso_depth": 0.8,
            "belly_top": 0.15, "belly_hw": 0.285, "belly_width": 0.9,
            "leg_top": -0.24, "ankle_z": -0.84, "leg": 0.8, "foot_keep": 0.7},

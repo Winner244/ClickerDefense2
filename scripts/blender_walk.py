@@ -290,7 +290,7 @@ def main():
             if bname.split(".")[0] in ("upper_arm", "forearm", "hand"):
                 allowed = np.where(z < asz, arm_zone & (sx * x > 0), (sx * x > 0.12) & (z > abz))
             else:
-                allowed = (z < lsz + 0.12) & (sx * x > -0.03) & ~arm_zone
+                allowed = (z < lsz + rig.get("leg_reach", 0.12)) & (sx * x > -0.03) & ~arm_zone
         else:
             allowed = ~arm_zone & ~(z < lsz - 0.08)
         W[:, k] = np.where(allowed, 1.0 / (d + 0.01) ** 4, 0)
