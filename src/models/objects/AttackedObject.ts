@@ -12,6 +12,7 @@ import { Draw } from '../../gameApp/gameSystems/Draw';
 
 import { ImageHandler } from '../../gameApp/ImageHandler';
 import { ObjectScale } from './ObjectScale';
+import { ContentBounds } from '../../gameApp/helpers/ContentBounds';
 
 
 
@@ -172,6 +173,21 @@ export class AttackedObject {
 
         return isHoverFound;
 
+    }
+
+    /** Наведение/клик: точка внутри рамки текущего кадра без пустых прозрачных полей по краям (не попиксельно) */
+    containsPointBounds(x: number, y: number): boolean {
+        if (!this.currentCanvas) {
+            return false;
+        }
+        const rect = ContentBounds.get(this.currentCanvas);
+        if (!rect) {
+            return false;
+        }
+        const shiftedX = x - this.width / 2 + this.currentCanvas.width / 2;
+        const shiftedY = y - this.height / 2 + this.currentCanvas.height / 2;
+        return shiftedX >= rect.x && shiftedX <= rect.x + rect.w
+            && shiftedY >= rect.y && shiftedY <= rect.y + rect.h;
     }
 
     addModifier(newModifier: Modifier): void {

@@ -29,18 +29,23 @@ export class Animals{
 		AnimalsNight.reset();
 		AudioSystem.load(takeSound);
 		AudioSystem.load(swordAttackSound);
-		Arrows.findAnimalAt = Animals.getAt; //стрелы попадают в животных по непрозрачным пикселям
+		Arrows.findAnimalAt = (x, y) => Animals.getAt(x, y, true); //стрелы попадают в животных по непрозрачным пикселям
 	}
 
-	/** Животное под курсором (по непрозрачным пикселям), ближнее к камере — первым */
-	static getAt(mouseX: number, mouseY: number): Animal | null {
+	/**
+	 * Животное под курсором, ближнее к камере — первым.
+	 * По умолчанию — по рамке кадра без пустых краёв (наведение/клик), isPixel — по непрозрачным пикселям (попадание стрелы)
+	 */
+	static getAt(mouseX: number, mouseY: number, isPixel: boolean = false): Animal | null {
 		const sorted = [...Animals.all].sort((a, b) => (b.y + b.height) - (a.y + a.height));
 		for (const animal of sorted) {
 			if (animal.isRemoved) {
 				continue;
 			}
 			if (mouseX > animal.x && mouseX < animal.x + animal.width && mouseY > animal.y && mouseY < animal.y + animal.height
-				&& animal.containsPoint(mouseX - animal.x, mouseY - animal.y)) {
+				&& (isPixel
+					? animal.containsPoint(mouseX - animal.x, mouseY - animal.y)
+					: animal.containsPointBounds(mouseX - animal.x, mouseY - animal.y))) {
 				return animal;
 			}
 		}

@@ -635,6 +635,13 @@ export class Animal extends AttackedObject {
         return super.containsPoint(x, y);
     }
 
+    containsPointBounds(x: number, y: number): boolean {
+        if (this.isDowned && this.currentCanvas && this._deadCanvas && Object.values(this._deadCanvas).includes(this.currentCanvas)) {
+            return super.containsPointBounds(x - this._deadShiftX, y - this._deadShiftY);
+        }
+        return super.containsPointBounds(x - this._pivotShiftX, y - this._pivotShiftY);
+    }
+
     draw(drawsDiffMs: number): void {
         if (!this.imageHandler.isImagesCompleted) {
             return;
