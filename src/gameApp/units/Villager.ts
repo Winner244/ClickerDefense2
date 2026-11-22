@@ -35,7 +35,7 @@ import ActBushImage from '../../assets/img/units/villager/act_bush.png';
 import ActAppleImage from '../../assets/img/units/villager/act_apple.png';
 import ActRepairImage from '../../assets/img/units/villager/act_repair.png';
 import ActDeathImage from '../../assets/img/units/villager/act_death.png'; //[шатается, падает, лежит]
-import ActButcherImage from '../../assets/img/units/villager/act_butcher.png'; //разделка туши: [нож поднят, режет, тянет на себя]
+import ActButcherImage from '../../assets/img/units/villager/act_butcher.png'; //разделка туши: [нож вперёд, середина, нож на себя]
 // стрельба из лука — 2 ракурса, оба целятся вправо (влево — зеркало): кадры [натянул, выстрелил]
 import ActBowDownImage from '../../assets/img/units/villager/act_bow_down.png'; //вниз-вправо
 import ActBowUpImage from '../../assets/img/units/villager/act_bow_up.png'; //вверх-вправо
@@ -2184,12 +2184,14 @@ export class Villager {
 
     static readonly GATHER_FRAMES: number = 4; //сбор: [тянется, достал, несёт, взял]
     static readonly REPAIR_FRAMES: number = 3; //починка: [замах, молоток на середине, удар]
-    static readonly BUTCHER_FRAMES: number = 3; //разделка: [нож поднят, режет, тянет на себя]
-    private static readonly BUTCHER_CUT_MS: number = 600; //одно движение ножом (3 кадра)
+    static readonly BUTCHER_FRAMES: number = 3; //разделка: [нож вперёд, середина, нож на себя] — аккуратно режет у земли
+    private static readonly BUTCHER_CYCLE: number[] = [0, 1, 2, 1]; //нож ходит туда-обратно
+    private static readonly BUTCHER_FRAME_MS: number = 170;
 
-    /** Кадр разделки по времени: нож поднят, режет, тянет на себя — по кругу */
+    /** Кадр разделки по времени: нож вперёд и обратно на себя */
     private static butcherFrame(ms: number): number {
-        return Math.floor((ms % Villager.BUTCHER_CUT_MS) / Villager.BUTCHER_CUT_MS * Villager.BUTCHER_FRAMES);
+        const cycle = Villager.BUTCHER_CYCLE;
+        return cycle[Math.floor(ms / Villager.BUTCHER_FRAME_MS) % cycle.length];
     }
 
     /** Кадр починки по доле удара t (0..1): замах, середина, удар */
