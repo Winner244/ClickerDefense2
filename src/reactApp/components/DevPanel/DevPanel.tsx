@@ -19,18 +19,19 @@ type Props = SettingsStore.SettingsState;
 type State = {
     isOpen: boolean;
     cycleMs: number;
+    speed: number;
 };
 
 /**
  * Панель разработчика справа в игре, открывается/закрывается клавишей N.
- * Ползунок дня — перемотать время суток на любую позицию цикла.
+ * Ползунок дня — перемотать время суток на любую позицию цикла; ползунок скорости — ускорить цикл дня до 10x.
  */
 class DevPanel extends React.Component<Props, State> {
     private timer: number | undefined;
 
     constructor(props: Props) {
         super(props);
-        this.state = { isOpen: false, cycleMs: 0 };
+        this.state = { isOpen: false, cycleMs: 0, speed: Lighting.gameSpeed };
     }
 
     componentDidMount() {
@@ -61,6 +62,11 @@ class DevPanel extends React.Component<Props, State> {
     private onDayTime = (ms: number) => {
         Lighting.setGameMs(ms);
         this.setState({ cycleMs: Lighting.currentMs });
+    };
+
+    private onSpeed = (speed: number) => {
+        Lighting.gameSpeed = Math.max(1, Math.min(Lighting.SANDBOX_MAX_SPEED, speed));
+        this.setState({ speed: Lighting.gameSpeed });
     };
 
     private phaseLabel(): string {
@@ -94,6 +100,21 @@ class DevPanel extends React.Component<Props, State> {
                 aria-label={lang.DayTimeLabel}
             />
             <div className={s.devPanel__phase}>{this.phaseLabel()}</div>
+            <div className={s.devPanel__speed}>
+                <span>{this.props.language.Sandbox.TimeSpeedLabel}</span>
+                <input
+                    className={s.devPanel__speedSlider}
+                    type='range'
+                    min={1}
+                    max={Lighting.SANDBOX_MAX_SPEED}
+                    step={1}
+                    value={this.state.speed}
+                    onChange={e => this.onSpeed(Number(e.target.value))}
+                    title={this.props.language.Sandbox.TimeSpeedLabel}
+                    aria-label={this.props.language.Sandbox.TimeSpeedLabel}
+                />
+                <span className={s.devPanel__speedValue}>{this.state.speed}x</span>
+            </div>
         </div>;
     }
 }
