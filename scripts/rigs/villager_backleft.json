@@ -237,9 +237,9 @@
   }
  },
  "motion": {
-  "bob": 36,
+  "bob": 18,
   "bob_phase": 0,
-  "tilt": 0,
+  "tilt": 2.3,
   "tilt_pivot": [
    525,
    665

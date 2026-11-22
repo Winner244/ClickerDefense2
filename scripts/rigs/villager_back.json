@@ -13,9 +13,9 @@
  "stub": 24,
  "erase_grow": 3,
  "motion": {
-  "bob": 36,
+  "bob": 18,
   "bob_phase": 0,
-  "tilt": 0,
+  "tilt": 2,
   "tilt_pivot": [
    515,
    660
