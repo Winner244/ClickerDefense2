@@ -39,12 +39,17 @@ export class Arrows {
         AudioSystem.load(arrowStrikeSound);
     }
 
+    /** Звук выстрела из лука */
+    static playShotSound(x: number, y: number): void {
+        AudioSystem.playAt(x, y, arrowStrikeSound, 100, 1, true);
+    }
+
     /** Выпустить стрелу в животное: летит в точку на его теле (непрозрачный пиксель текущего кадра), где оно сейчас */
     static shoot(fromX: number, fromY: number, target: Animal, shooter: object | null = null): void {
         const aim = target.randomBodyPoint() ?? { x: target.centerX, y: target.centerY };
         const angle = Math.atan2(aim.y - fromY, aim.x - fromX);
         const dist = Math.hypot(aim.x - fromX, aim.y - fromY);
-        AudioSystem.playAt(fromX, fromY, arrowStrikeSound, 100, 1, true); //выстрел: клик луком или житель
+        Arrows.playShotSound(fromX, fromY); //выстрел: клик луком или житель
         Arrows._all.push({
             target, x: fromX, y: fromY, aimX: aim.x, aimY: aim.y, fromX, fromY, angle,
             fadePx: Math.min(Arrows.FADE_PX, dist * Arrows.FADE_SHARE), shooter,
