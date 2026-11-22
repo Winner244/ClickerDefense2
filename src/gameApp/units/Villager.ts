@@ -149,7 +149,7 @@ export class Villager {
     static readonly ZZZ_PERIOD_MS: number = 2200; //сколько живёт одна буква
     static readonly HEALTH_REGEN_PER_SEC: number = 0.2; //восстановление здоровья вне боя
     static readonly HEALTH_REGEN_DELAY_MS: number = 5000; //сколько мс без урона, прежде чем начнёт восстанавливаться
-    static readonly EAT_INTERVAL_MS: number = 60000; //раз в сколько мс житель съедает 1 еды
+    static readonly EAT_INTERVAL_MS: number = 5000; //раз в сколько мс житель съедает 1 еды
     static readonly EAT_AMOUNT: number = 1; //сколько еды съедает за раз
     static readonly STARVE_DAMAGE_PER_SEC: number = 0.05; //потеря здоровья без еды (с 10 до 0 за ~3 минуты)
     static readonly MELEE_RANGE: number = 115; //хищник сам подошёл ближе (от центра до ног) — бьём мечом, иначе стреляем из лука
@@ -1705,7 +1705,7 @@ export class Villager {
 
     // ---------- логика ----------
 
-    /** Раз в минуту житель ест из общего хранилища; нет еды — здоровье медленно падает, появилась — он ест и снова лечится */
+    /** Раз в 5 секунд житель ест из общего хранилища; нет еды — здоровье медленно падает, появилась — он ест и снова лечится */
     private hungerLogic(drawsDiffMs: number): void {
         if (Gamer.isFrozen) {
             return;
