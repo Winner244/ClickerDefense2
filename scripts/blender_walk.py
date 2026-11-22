@@ -18,6 +18,10 @@ import sys
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from blender_project_texture import load_image, sample  # noqa: E402
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src", "assets", "img", "temp"))
 VIEWS = {"left": 90, "frontLeft": 45, "front": 0, "backLeft": 135, "back": 180}
@@ -54,6 +58,9 @@ def parse_args():
     p.add_argument("--bob", type=float, default=0.025, help="опускание корпуса в шаге, доля роста")
     p.add_argument("--twist", type=float, default=6, help="поворот таза, градусы")
     p.add_argument("--res", type=int, default=480, help="высота кадра рендера, px")
+    p.add_argument("--skin", action="append", default=[],
+                   help="ракурс=картинка: перед рендером ракурса перекрасить модель этой 2D-картинкой «стоит», "
+                        "снятой той же камерой (движение из 3D, цвет из 2D)")
     p.add_argument("--emission", type=float, default=0.7)
     a = p.parse_args(argv)
     a.mesh, a.rig = os.path.abspath(a.mesh), os.path.abspath(a.rig)
@@ -64,6 +71,36 @@ def seg_dist(p, a, b):
     ab = b - a
     t = np.clip(((p - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
     return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+
+
+def recolor(me, cattr, base, co, no, path, d, yr, a):
+    """Цвет из 2D-картинки «стоит», снятой камерой d: видимые с камеры вершины берут цвет картинки,
+    остальные — прежний цвет модели. Рамка проекции подгоняется под рамку фигуры отдельно по ширине и высоте."""
+    img, (bx0, bx1, by0, by1) = load_image(os.path.abspath(path))
+    right = np.array([math.cos(yr), math.sin(yr), 0.0])
+    up = np.cross(d, right)
+    n = len(co)
+    bm_ = BVHTree.FromPolygons(co.tolist(), [tuple(p.vertices) for p in me.polygons])
+    eps = 0.004
+    dv = Vector(d.tolist())
+    vis = np.zeros(n, bool)
+    facing = no @ d
+    for i in np.nonzero(facing > -0.05)[0]:
+        vis[i] = bm_.ray_cast(Vector(co[i].tolist()) + dv * eps, dv)[0] is None
+    hu, hv = co @ right, co @ up
+    u = (hu - hu.min()) / (hu.max() - hu.min()) * (bx1 - bx0) + bx0
+    v = (hv.max() - hv) / (hv.max() - hv.min()) * (by1 - by0) + by0
+    col = sample(img, u, v)
+    lin = np.where(col <= 0.04045, col / 12.92, ((col + 0.055) / 1.055) ** 2.4)
+    alpha = (vis * np.clip(facing / 0.2, 0, 1))[:, None]
+    if cattr.domain == "CORNER":   # цвет по углам треугольников: значения вершин -> углы
+        lv = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", lv)
+        alpha, lin = alpha[lv], lin[lv]
+    out = base.copy()
+    out[:, :3] = base[:, :3] * (1 - alpha) + lin * alpha
+    cattr.data.foreach_set("color", out.ravel())
+    print(f"{path}: цвет из 2D у {vis.sum()} вершин")
 
 
 def main():
@@ -77,6 +114,12 @@ def main():
     co = np.empty(n * 3, np.float32)
     me.vertices.foreach_get("co", co)
     co = co.reshape(n, 3)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
     zmin, zmax = co[:, 2].min(), co[:, 2].max()
     H = zmax - zmin
 
@@ -270,9 +313,22 @@ def main():
     sc.camera = cam
     center = Vector((0, 0, zmin + H * 0.45))
     e = math.radians(45)
+    skins = dict(x.split("=", 1) for x in a.skin)
+    cattr = me.color_attributes[0]
+    base = np.empty(len(cattr.data) * 4, np.float32)
+    cattr.data.foreach_get("color", base)
+    base = base.reshape(-1, 4)
+    rest = co.copy()   # поза покоя (после правки живота) — проекция по ней
+    nrm = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get("normal", nrm)
+    nrm = nrm.reshape(n, 3)
     for view in a.views.split(","):
         yr = math.radians(VIEWS[view])
         dirv = Vector((math.sin(yr) * math.cos(e), -math.cos(yr) * math.cos(e), math.sin(e)))
+        if view in skins:
+            recolor(me, cattr, base, rest, nrm, skins[view], np.array(dirv), yr, a)
+        elif skins:
+            cattr.data.foreach_set("color", base.ravel())
         cam.location = center + dirv * 10
         cam.rotation_euler = (-dirv).to_track_quat("-Z", "Y").to_euler()
         # свет сверху-слева относительно экрана — одинаково во всех ракурсах

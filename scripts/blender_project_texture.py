@@ -263,4 +263,5 @@ def render_preview(obj, path, zmin, zmax):
     print("превью", path)
 
 
-main()
+if __name__ == "__main__":
+    main()
