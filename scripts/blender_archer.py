@@ -3,7 +3,7 @@
 в «выстреле» стрела и натянутая тетива вырезаются из сетки, между концами лука — прямая тетива.
 
   blender -b --python scripts/blender_archer.py -- --mesh models3d/villager/archer_color.glb ^
-      --rig scripts/rigs/archer_3d.json --name archer --views down=45,up=270,right=315
+      --rig scripts/rigs/archer_3d.json --name archer --views down=45,up=225,right=315
 
 Кадры: src/assets/img/temp/<name>_<ракурс>_<0|1>.png. Точки стрелы и лука — в rig JSON (координаты Blender).
 """

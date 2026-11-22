@@ -93,7 +93,7 @@ python scripts/hunyuan3d_shape.py $M/archer_source.png --name archer --octree 38
 & $B -b --python scripts/blender_project_texture.py -- --mesh $T/archer_3d.glb --view $M/archer_source.png:0:0:4 `
     --view $T/villager_flat_front.png:0:0:0.3 --view $T/villager_back.png:180:20:1 --view $T/villager_left.png:90:20:1 `
     --view $T/villager_right.png:-90:20:1 --out $M/archer_color.glb
-& $B -b --python scripts/blender_archer.py -- --mesh $M/archer_color.glb --rig scripts/rigs/archer_3d.json --name archer --views down=45,up=270,right=315
+& $B -b --python scripts/blender_archer.py -- --mesh $M/archer_color.glb --rig scripts/rigs/archer_3d.json --name archer --views down=45,up=225,right=315
 python scripts/sheet_from_renders.py --name archer --suffixes 0,1 --scale 0.405 --no-fill `
     --map "down=$U/act_bow_front.png" --map "up=$U/act_bow_back.png" --map "right=$U/act_bow_right.png"
 ```
