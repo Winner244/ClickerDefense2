@@ -29,7 +29,7 @@ import BackImage from '../../assets/img/units/villager/villager_back.png';
 import BackLeftImage from '../../assets/img/units/villager/villager_back_left.png';
 import FrontImage from '../../assets/img/units/villager/villager_front.png';
 import LeftImage from '../../assets/img/units/villager/villager_left.png';
-// действия (вид слева; справа — зеркало): кадры [замах/тянется, удар/взял]
+// действия (вид слева; справа — зеркало): рубка и починка [замах, удар]; сбор [тянется, достал, несёт, взял]
 import ActChopImage from '../../assets/img/units/villager/act_chop.png';
 import ActBushImage from '../../assets/img/units/villager/act_bush.png';
 import ActAppleImage from '../../assets/img/units/villager/act_apple.png';
@@ -124,7 +124,8 @@ type SheetSprite = { img: HTMLImageElement; frame: number; flip: number };
 /** Житель: ходит, рубит деревья, собирает урожай, охотится и относит добычу к точке сброса */
 export class Villager {
     static readonly HEIGHT: number = 160; //высота жителя на карте (px мира)
-    static readonly SANDBOX_POSES: string[] = ['idle', 'walking']; //позы жителя в песочнице
+    /** Позы жителя в песочнице: стоит, ходьба на месте и все действия (крутятся по кругу) */
+    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'bow', 'axe', 'death'];
     static readonly SPEED: number = 140; //скорость ходьбы (px/с)
 
     static readonly CHOP_HITS: number = 5; //ударов топором до выпадения бревна
@@ -165,7 +166,7 @@ export class Villager {
     static get attackPerSecond(): number {
         return Villager.MELEE_DAMAGE / (Villager.SWING_MS / 1000);
     }
-    private static readonly PICK_MS: number = 650; //одно движение сбора
+    private static readonly PICK_MS: number = 650; //одно движение сбора (4 кадра)
     private static readonly AIM_MS: number = 650; //натяжение тетивы
     private static readonly SHOT_PAUSE_MS: number = 350; //пауза после выстрела
 
@@ -265,8 +266,10 @@ export class Villager {
             axeImages.front.src = ActAxeFrontImage;
             axeImages.backLeft.src = ActAxeBackLeftImage;
             axeImages.back.src = ActAxeBackImage;
-            [images.actChop, images.actBush, images.actApple, images.actRepair,
+            [images.actChop, images.actRepair,
                 ...Object.values(bowImages), ...Object.values(axeImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
+            Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actDeath, Villager.DEATH_FRAMES);
             Villager.FRAMES.set(images.front, Villager.FRONT_SHEET_FRAMES);
             AudioSystem.load(Axe1Sound);
@@ -1033,18 +1036,58 @@ export class Villager {
 
     /** Песочница: шагать на месте (поза «Ходьба»), направление — стрелками */
     isWalkInPlace: boolean = false;
+    /** Песочница: проигрываемое действие (одна из SANDBOX_POSES, кроме idle/walking) или null */
+    sandboxAction: string | null = null;
+    private _sandboxMs: number = 0;
 
-    /** Шаг на месте для просмотра анимации ходьбы. Вызывать после logic(); любое задание (приказ) выключает режим */
+    /** Песочница: выбрать позу (ходьба на месте или действие по кругу) */
+    setSandboxPose(pose: string): void {
+        this.isWalkInPlace = pose === 'walking';
+        this.sandboxAction = pose === 'idle' || pose === 'walking' ? null : pose;
+        this._sandboxMs = 0;
+    }
+
+    get sandboxPose(): string {
+        return this.sandboxAction ?? (this.isWalkInPlace ? 'walking' : 'idle');
+    }
+
+    /** Шаг на месте / действие по кругу для просмотра анимаций. Вызывать после logic(); любое задание (приказ) выключает режим */
     walkInPlace(drawsDiffMs: number, isRun: boolean): void {
-        if (!this.isWalkInPlace || this.isDead) {
+        if (this.isDead || (!this.isWalkInPlace && !this.sandboxAction)) {
             return;
         }
         if (this._task.kind !== 'idle') {
-            this.isWalkInPlace = false;
+            this.setSandboxPose('idle');
+            return;
+        }
+        if (this.sandboxAction) {
+            this._sandboxMs += drawsDiffMs;
             return;
         }
         this._isMoving = true;
         this._walkMs += drawsDiffMs * (isRun ? 2 : 1);
+    }
+
+    /** Кадр позы песочницы по таймеру (действие крутится по кругу) */
+    private get sandboxSprite(): SheetSprite | null {
+        const ms = this._sandboxMs;
+        const swing = (ms % Villager.SWING_MS) / Villager.SWING_MS < Villager.SWING_WINDUP ? 0 : 1;
+        const pick = Villager.pickFrame((ms % Villager.PICK_MS) / Villager.PICK_MS);
+        switch (this.sandboxAction) {
+            case 'chop': return this.sideSprite(images.actChop, swing);
+            case 'repair': return this.sideSprite(images.actRepair, swing);
+            case 'gatherBush': return this.sideSprite(images.actBush, pick);
+            case 'gatherApple': return this.sideSprite(images.actApple, pick);
+            case 'axe': return this.directionalSprite(axeImages, swing);
+            case 'bow': return this.bowSprite(ms % (Villager.AIM_MS + Villager.SHOT_PAUSE_MS) < Villager.AIM_MS);
+            case 'death': {
+                // шатается, падает, лежит 1.5 с — и снова
+                const t = ms % (VillagerCorpse.STAGGER_MS + VillagerCorpse.FALL_MS + 1500);
+                const frame = t < VillagerCorpse.STAGGER_MS ? 0 : t < VillagerCorpse.STAGGER_MS + VillagerCorpse.FALL_MS ? 1 : 2;
+                return this.sideSprite(images.actDeath, frame);
+            }
+            default: return null;
+        }
     }
 
     /** Повернуть лицом по вектору */
@@ -2130,8 +2173,27 @@ export class Villager {
         return { img, frame, flip: this.isFacingRight ? -1 : 1 };
     }
 
+    static readonly GATHER_FRAMES: number = 4; //сбор: [тянется, достал, несёт, взял]
+
+    /** Кадр сбора по доле движения t (0..1) */
+    private static pickFrame(t: number): number {
+        return Math.min(Villager.GATHER_FRAMES - 1, Math.floor(t * Villager.GATHER_FRAMES));
+    }
+
+    /** Лук: натянул тетиву (aiming) или выстрелил */
+    private bowSprite(isAiming: boolean): SheetSprite {
+        const bow = this.directionalSprite(bowImages, isAiming ? 0 : 1);
+        if (bow.img === bowImages.frontLeft) {
+            bow.flip = -bow.flip; //в этом листе житель целится вниз-вправо (так нарисовал Qwen) — зеркалим наоборот
+        }
+        return bow;
+    }
+
     /** Картинка текущего действия (рубка, сбор, починка, лук, бой топором) или null — тогда ходьба/стоит */
     private get actionSprite(): SheetSprite | null {
+        if (this.sandboxAction && this._task.kind === 'idle') {
+            return this.sandboxSprite;
+        }
         const task = this._task;
         const swing = this._actionMs / Villager.SWING_MS < Villager.SWING_WINDUP ? 0 : 1; //замах, потом удар
         if (task.kind === 'chop' && task.phase === 'chop') {
@@ -2141,18 +2203,14 @@ export class Villager {
             return this.sideSprite(images.actRepair, swing);
         }
         if (task.kind === 'gather' && task.phase === 'gather') {
-            const frame = this._actionMs / Villager.PICK_MS < 0.5 ? 0 : 1; //тянется, потом взял плод
+            const frame = Villager.pickFrame(this._actionMs / Villager.PICK_MS);
             return this.sideSprite(task.source instanceof FruitTree ? images.actApple : images.actBush, frame);
         }
         if (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady) {
             return this.directionalSprite(axeImages, swing);
         }
         if (task.kind === 'hunt' && task.phase === 'aim') {
-            const bow = this.directionalSprite(bowImages, this._isAiming ? 0 : 1); //натянул тетиву / выстрелил
-            if (bow.img === bowImages.frontLeft) {
-                bow.flip = -bow.flip; //в этом листе житель целится вниз-вправо (так нарисовал Qwen) — зеркалим наоборот
-            }
-            return bow;
+            return this.bowSprite(this._isAiming); //натянул тетиву / выстрелил
         }
         return null;
     }

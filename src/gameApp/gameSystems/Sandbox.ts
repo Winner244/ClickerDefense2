@@ -331,7 +331,7 @@ export class Sandbox {
 
     static setPose(pose: string): void {
         if (Sandbox.selected instanceof Villager) {
-            Sandbox.selected.isWalkInPlace = pose === 'walking';
+            Sandbox.selected.setSandboxPose(pose);
         }
         Sandbox.selectedAnimal?.setPose(pose);
         Sandbox.notify();
@@ -405,7 +405,7 @@ export class Sandbox {
             return {
                 kind: 'villager', health: s.health, healthMax: Villager.HEALTH_MAX, x: s.footX, y: s.footY,
                 stage: s.taskName, isManual: true, isDowned: s.isDead, isTamed: false,
-                poses: Villager.SANDBOX_POSES, pose: s.isWalkInPlace ? 'walking' : 'idle',
+                poses: Villager.SANDBOX_POSES, pose: s.sandboxPose,
             };
         }
         const debug = s as unknown as { _stage?: string; _isWalking?: boolean };
