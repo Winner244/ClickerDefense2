@@ -2614,7 +2614,7 @@ export class Villager {
 export class VillagerCorpse {
     static readonly STAGGER_MS: number = 260; //кадр «шатается»
     static readonly FALL_MS: number = 320; //кадр «падает»
-    static readonly LIE_MS: number = 60000; //лежит минуту, потом исчезает
+    static readonly LIE_MS: number = 30000; //лежит 30 с, потом исчезает
     static readonly FADE_MS: number = 2500; //плавно исчезает в конце лежания
 
     private _ms: number = 0;
