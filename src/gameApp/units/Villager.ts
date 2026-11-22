@@ -199,7 +199,7 @@ export class Villager {
     /** Приручаемый хищник: житель охотится (его не трогает) и каждый добытый кусок мяса несёт ему, пока не приручится */
     private _tameTarget: Animal | null = null;
 
-    private static readonly REPATH_MS: number = 3000; //как часто перепроверять путь (старый маршрут сохраняется, если ещё проходим)
+    private static readonly REPATH_MS: number = 1000; //как часто перепроверять путь (старый маршрут сохраняется, если ещё проходим)
     private static readonly REPATH_GOAL_SHIFT: number = 24; //цель сдвинулась дальше — путь заново
     private static readonly STUCK_MS: number = 400; //стоим на месте столько мс — путь заново
     private _path: Point[] = []; //промежуточные точки обхода препятствий
