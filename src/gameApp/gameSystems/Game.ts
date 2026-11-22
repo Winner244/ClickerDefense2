@@ -567,7 +567,6 @@ export class Game {
 		if(!MapEditor.isActive){
 			Arrows.draw();
 		}
-		AnimationsSystem.draw(drawsDiffMs);
 		Lighting.endCapture();
 		Camera.endWorld();
 
@@ -584,6 +583,7 @@ export class Game {
 
 		// интерфейс в мире (не освещается)
 		Camera.beginWorld();
+		AnimationsSystem.draw(drawsDiffMs); //вспышки (взрыв энергии) светятся сами — ночью не затемняются
 		if(!MapEditor.isActive){
 			Units.drawOrdersArrows(millisecondsFromStart);
 			Buildings.drawPlacement();

@@ -16,6 +16,10 @@ import { DayNightSettings } from "../gameSystems/DayNightSettings";
 import { SmokeSpiderSettings as S } from "./SmokeSpiderSettings";
 import { AudioSystem } from "../gameSystems/AudioSystem";
 import explosionSound from '../../assets/sounds/explosion.mp3';
+import ExplosionImage from '../../assets/img/monsters/explosionOfEnergy.png';
+import { AnimationsSystem } from "../gameSystems/AnimationsSystem";
+import { AnimatedObject } from "../../models/objects/AnimatedObject";
+import Animation from "../../models/animations/Animation";
 
 import ImageInitial from '../../assets/img/monsters/smokespider/initial.png';
 import ImageWalkLeft from '../../assets/img/monsters/smokespider/walk_left.png';
@@ -73,6 +77,12 @@ export class SmokeSpider extends Animal {
     /** Момент удара в анимации атаки (доля длительности): передние ноги опускаются вперёд */
     private static readonly STRIKE_AT: number = 0.55;
     private static readonly DISSIPATE_MS: number = 900; //убитый рассеивается
+    /** Взрыв энергии при гибели (explosionOfEnergy.png: 27 кадров 240x180, рисуется 1:1) */
+    private static readonly EXPLOSION_FRAMES: number = 27;
+    private static readonly EXPLOSION_MS: number = 1100;
+    private static readonly EXPLOSION_WIDTH: number = 240;
+    private static readonly EXPLOSION_HEIGHT: number = 180;
+    private static explosionImage: HTMLImageElement | null = null;
     private static readonly PUFFS_PER_SECOND: number = 9;
     private static readonly RETARGET_MS: number = 400;
 
@@ -140,6 +150,10 @@ export class SmokeSpider extends Animal {
 
     static init(): void {
         AudioSystem.load(explosionSound);
+        if (!SmokeSpider.explosionImage) {
+            SmokeSpider.explosionImage = new Image();
+            SmokeSpider.explosionImage.src = ExplosionImage;
+        }
         if (SmokeSpider.imageHandler.isEmpty && !SmokeSpider.imageCollection.length) {
             const empty = () => ({ image: new Image(), frames: 0 });
             const sides = () => ({ imageTop: empty(), imageBottom: empty(), imageLeft: empty(), imageLeftTop: empty(), imageLeftBottom: empty() });
@@ -224,6 +238,7 @@ export class SmokeSpider extends Animal {
         super.fallDown();
         if (this._health <= 0 && !this._isRestoring) {
             AudioSystem.playAt(this.centerX, this.centerY, explosionSound, 100, 1, true); //побеждён (оружие или рассвет), не при загрузке и не при мгновенном рассеянии днём
+            this.spawnExplosion();
         }
         this.isRemoved = true;
         this.angle = 0;
@@ -232,6 +247,17 @@ export class SmokeSpider extends Animal {
         for (let i = 0; i < 18; i++) {
             this.spawnPuff(true);
         }
+    }
+
+    /** Анимация взрыва энергии по центру паука */
+    private spawnExplosion(): void {
+        if (!SmokeSpider.explosionImage) {
+            return;
+        }
+        const w = SmokeSpider.EXPLOSION_WIDTH;
+        const h = SmokeSpider.EXPLOSION_HEIGHT;
+        const animation = new Animation(SmokeSpider.EXPLOSION_FRAMES, SmokeSpider.EXPLOSION_MS, SmokeSpider.explosionImage);
+        AnimationsSystem.add(new AnimatedObject(this.centerX - w / 2, this.centerY - h / 2, w, h, animation));
     }
 
     // ---------- цели ----------
