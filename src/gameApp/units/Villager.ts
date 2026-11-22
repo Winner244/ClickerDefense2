@@ -29,23 +29,21 @@ import BackImage from '../../assets/img/units/villager/villager_back.png';
 import BackLeftImage from '../../assets/img/units/villager/villager_back_left.png';
 import FrontImage from '../../assets/img/units/villager/villager_front.png';
 import LeftImage from '../../assets/img/units/villager/villager_left.png';
-// действия (вид слева; справа — зеркало): рубка и починка [замах, удар]; сбор [тянется, достал, несёт, взял]
+// действия (вид слева; справа — зеркало): рубка [замах, удар]; починка [замах, середина, удар]; сбор [тянется, достал, несёт, взял]
 import ActChopImage from '../../assets/img/units/villager/act_chop.png';
 import ActBushImage from '../../assets/img/units/villager/act_bush.png';
 import ActAppleImage from '../../assets/img/units/villager/act_apple.png';
 import ActRepairImage from '../../assets/img/units/villager/act_repair.png';
 import ActDeathImage from '../../assets/img/units/villager/act_death.png'; //[шатается, падает, лежит]
-// стрельба из лука и бой топором — 5 ракурсов: кадры [натянул/замах, выстрелил/удар]
-import ActBowLeftImage from '../../assets/img/units/villager/act_bow_left.png';
-import ActBowFrontLeftImage from '../../assets/img/units/villager/act_bow_front_left.png';
-import ActBowFrontImage from '../../assets/img/units/villager/act_bow_front.png';
-import ActBowBackLeftImage from '../../assets/img/units/villager/act_bow_back_left.png';
-import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png';
-import ActAxeLeftImage from '../../assets/img/units/villager/act_axe_left.png';
-import ActAxeFrontLeftImage from '../../assets/img/units/villager/act_axe_front_left.png';
-import ActAxeFrontImage from '../../assets/img/units/villager/act_axe_front.png';
-import ActAxeBackLeftImage from '../../assets/img/units/villager/act_axe_back_left.png';
-import ActAxeBackImage from '../../assets/img/units/villager/act_axe_back.png';
+// стрельба из лука — 2 ракурса, оба целятся вправо (влево — зеркало): кадры [натянул, выстрелил]
+import ActBowDownImage from '../../assets/img/units/villager/act_bow_down.png'; //вниз-вправо
+import ActBowUpImage from '../../assets/img/units/villager/act_bow_up.png'; //вверх-вправо
+// бой мечом — 5 ракурсов: кадры [замах, удар]
+import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left.png';
+import ActSwordFrontLeftImage from '../../assets/img/units/villager/act_sword_front_left.png';
+import ActSwordFrontImage from '../../assets/img/units/villager/act_sword_front.png';
+import ActSwordBackLeftImage from '../../assets/img/units/villager/act_sword_back_left.png';
+import ActSwordBackImage from '../../assets/img/units/villager/act_sword_back.png';
 import AxeImage from '../../assets/img/cursors/axe1.png';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';
@@ -110,13 +108,14 @@ const images = {
     actApple: new Image(),
     actRepair: new Image(),
     actDeath: new Image(),
+    actBowDown: new Image(),
+    actBowUp: new Image(),
 };
 
 /** Листы действия по 5 ракурсам (правая сторона — зеркало) */
 type DirectionalSheets = { left: HTMLImageElement; frontLeft: HTMLImageElement; front: HTMLImageElement; backLeft: HTMLImageElement; back: HTMLImageElement };
 const makeDirectionalSheets = (): DirectionalSheets => ({ left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() });
-const bowImages = makeDirectionalSheets();
-const axeImages = makeDirectionalSheets();
+const swordImages = makeDirectionalSheets();
 
 /** Спрайт-лист и кадр для отрисовки; flip = -1 — отразить по горизонтали */
 type SheetSprite = { img: HTMLImageElement; frame: number; flip: number };
@@ -125,7 +124,7 @@ type SheetSprite = { img: HTMLImageElement; frame: number; flip: number };
 export class Villager {
     static readonly HEIGHT: number = 160; //высота жителя на карте (px мира)
     /** Позы жителя в песочнице: стоит, ходьба на месте и все действия (крутятся по кругу) */
-    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'bow', 'axe', 'death'];
+    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'bow', 'sword', 'death'];
     static readonly SPEED: number = 140; //скорость ходьбы (px/с)
 
     static readonly CHOP_HITS: number = 5; //ударов топором до выпадения бревна
@@ -256,18 +255,15 @@ export class Villager {
             images.actApple.src = ActAppleImage;
             images.actRepair.src = ActRepairImage;
             images.actDeath.src = ActDeathImage;
-            bowImages.left.src = ActBowLeftImage;
-            bowImages.frontLeft.src = ActBowFrontLeftImage;
-            bowImages.front.src = ActBowFrontImage;
-            bowImages.backLeft.src = ActBowBackLeftImage;
-            bowImages.back.src = ActBowBackImage;
-            axeImages.left.src = ActAxeLeftImage;
-            axeImages.frontLeft.src = ActAxeFrontLeftImage;
-            axeImages.front.src = ActAxeFrontImage;
-            axeImages.backLeft.src = ActAxeBackLeftImage;
-            axeImages.back.src = ActAxeBackImage;
-            [images.actChop, images.actRepair,
-                ...Object.values(bowImages), ...Object.values(axeImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            images.actBowDown.src = ActBowDownImage;
+            images.actBowUp.src = ActBowUpImage;
+            swordImages.left.src = ActSwordLeftImage;
+            swordImages.frontLeft.src = ActSwordFrontLeftImage;
+            swordImages.front.src = ActSwordFrontImage;
+            swordImages.backLeft.src = ActSwordBackLeftImage;
+            swordImages.back.src = ActSwordBackImage;
+            [images.actChop, images.actBowDown, images.actBowUp, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actDeath, Villager.DEATH_FRAMES);
@@ -1075,10 +1071,10 @@ export class Villager {
         const pick = Villager.pickFrame((ms % Villager.PICK_MS) / Villager.PICK_MS);
         switch (this.sandboxAction) {
             case 'chop': return this.sideSprite(images.actChop, swing);
-            case 'repair': return this.sideSprite(images.actRepair, swing);
+            case 'repair': return this.sideSprite(images.actRepair, Villager.repairFrame((ms % Villager.SWING_MS) / Villager.SWING_MS));
             case 'gatherBush': return this.sideSprite(images.actBush, pick);
             case 'gatherApple': return this.sideSprite(images.actApple, pick);
-            case 'axe': return this.directionalSprite(axeImages, swing);
+            case 'sword': return this.directionalSprite(swordImages, swing);
             case 'bow': return this.bowSprite(ms % (Villager.AIM_MS + Villager.SHOT_PAUSE_MS) < Villager.AIM_MS);
             case 'death': {
                 // шатается, падает, лежит 1.5 с — и снова
@@ -2174,19 +2170,23 @@ export class Villager {
     }
 
     static readonly GATHER_FRAMES: number = 4; //сбор: [тянется, достал, несёт, взял]
+    static readonly REPAIR_FRAMES: number = 3; //починка: [замах, молоток на середине, удар]
+
+    /** Кадр починки по доле удара t (0..1): замах, середина, удар */
+    private static repairFrame(t: number): number {
+        return t < Villager.SWING_WINDUP - 0.2 ? 0 : t < Villager.SWING_WINDUP ? 1 : 2;
+    }
 
     /** Кадр сбора по доле движения t (0..1) */
     private static pickFrame(t: number): number {
         return Math.min(Villager.GATHER_FRAMES - 1, Math.floor(t * Villager.GATHER_FRAMES));
     }
 
-    /** Лук: натянул тетиву (aiming) или выстрелил */
+    /** Лук: натянул тетиву (aiming) или выстрелил. Два ракурса — вниз-наискось (цель сбоку/снизу) и вверх-наискось (цель сверху);
+     *  оба листа целятся вправо, влево — зеркало */
     private bowSprite(isAiming: boolean): SheetSprite {
-        const bow = this.directionalSprite(bowImages, isAiming ? 0 : 1);
-        if (bow.img === bowImages.frontLeft) {
-            bow.flip = -bow.flip; //в этом листе житель целится вниз-вправо (так нарисовал Qwen) — зеркалим наоборот
-        }
-        return bow;
+        const isUp = this._faceY < -Math.abs(this._faceX) * 0.414; //выше 22.5° над горизонталью — вверх-наискось
+        return { img: isUp ? images.actBowUp : images.actBowDown, frame: isAiming ? 0 : 1, flip: this._faceX >= 0 ? 1 : -1 };
     }
 
     /** Картинка текущего действия (рубка, сбор, починка, лук, бой топором) или null — тогда ходьба/стоит */
@@ -2200,14 +2200,14 @@ export class Villager {
             return this.sideSprite(images.actChop, swing);
         }
         if (task.kind === 'repair' && task.phase === 'fix') {
-            return this.sideSprite(images.actRepair, swing);
+            return this.sideSprite(images.actRepair, Villager.repairFrame(this._actionMs / Villager.SWING_MS));
         }
         if (task.kind === 'gather' && task.phase === 'gather') {
             const frame = Villager.pickFrame(this._actionMs / Villager.PICK_MS);
             return this.sideSprite(task.source instanceof FruitTree ? images.actApple : images.actBush, frame);
         }
         if (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady) {
-            return this.directionalSprite(axeImages, swing);
+            return this.directionalSprite(swordImages, swing);
         }
         if (task.kind === 'hunt' && task.phase === 'aim') {
             return this.bowSprite(this._isAiming); //натянул тетиву / выстрелил

@@ -258,7 +258,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             gatherApple: 'Яблоки',
             repair: 'Чинит',
             bow: 'Лук',
-            axe: 'Бой топором',
+            sword: 'Бой мечом',
             death: 'Гибель',
         },
         DirectionLabel: 'Направление',

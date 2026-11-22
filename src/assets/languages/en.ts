@@ -258,7 +258,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             gatherApple: 'Apples',
             repair: 'Repair',
             bow: 'Bow',
-            axe: 'Axe fight',
+            sword: 'Sword fight',
             death: 'Death',
         },
         DirectionLabel: 'Direction',
