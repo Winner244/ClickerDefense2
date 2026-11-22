@@ -201,7 +201,11 @@ export class Game {
 				&& (Cursor.customCursor === Cursor.bow || Cursor.customCursor === Cursor.sword || Game.isUnitUnderMouse());
 		}
 		Game.wasLeftDown = Mouse.isLeftDown;
-		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject || Game.isPanBlockedByCursor, true, MapEditor.isActive);
+		// в игре сдвиг мыши до GAME_CLICK_THRESHOLD — ещё клик, карта не двигается; в редакторе карты прежние пороги
+		const clickThreshold = MapEditor.isActive ? Mouse.DRAG_THRESHOLD : Mouse.GAME_CLICK_THRESHOLD;
+		Mouse.leftClickThreshold = clickThreshold;
+		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject || Game.isPanBlockedByCursor, true, MapEditor.isActive,
+			MapEditor.isActive ? Camera.PAN_THRESHOLD : clickThreshold);
 		if (Sandbox.isActive) {
 			drawsDiffMs = Sandbox.scaleTime(drawsDiffMs); //скорость/пауза времени песочницы (камера — по реальному)
 		}
