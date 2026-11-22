@@ -29,7 +29,6 @@ export class Animals{
 		AnimalsNight.reset();
 		AudioSystem.load(takeSound);
 		AudioSystem.load(swordAttackSound);
-		Arrows.findAnimalAt = (x, y) => Animals.getAt(x, y, true); //стрелы попадают в животных по непрозрачным пикселям
 	}
 
 	/**

@@ -532,7 +532,6 @@ export class Game {
 		}
 		if (!MapEditor.isActive) {
 			Units.drawOrdersGround(millisecondsFromStart);
-			Arrows.drawGround(); //стрелы-промахи торчат из земли под объектами
 		}
 		// туши лежат на земле — рисуем их до всех остальных объектов, чтобы живые (и тот, кто ест) были поверх
 		const isCarcass = (obj: object) => obj instanceof Animal && obj.isDowned;
