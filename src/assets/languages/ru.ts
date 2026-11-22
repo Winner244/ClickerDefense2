@@ -53,7 +53,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             TamedWolf: 'Прирученный волк',
             Hare: 'Заяц',
             Deer: 'Олень',
-            SmokeSpider: 'Дымный паук'
+            SmokeSpider: 'Татаригами малый'
         },
         Victims: {
             Villager: 'жителя',
@@ -61,7 +61,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             TamedWolf: 'прирученного волка',
             Hare: 'зайца',
             Deer: 'оленя',
-            SmokeSpider: 'дымного паука'
+            SmokeSpider: 'Татаригами малого'
         }
     },
     ActionsPanel: {
@@ -95,14 +95,14 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             Wolf: 'Волк',
             Hare: 'Заяц',
             Deer: 'Олень',
-            SmokeSpider: 'Дымный паук'
+            SmokeSpider: 'Татаригами малый'
         },
         Descriptions: {
             Villager: 'Может собирать урожай, рубить деревья, охотиться.',
             Wolf: 'Хищник. Охотится на зайцев и оленей, нападает на жителей, оказавшихся рядом.',
             Hare: 'Пугливый и быстрый. Даёт немного мяса.',
             Deer: 'Мирное животное. При опасности убегает. Даёт много мяса.',
-            SmokeSpider: 'Монстр из чёрного дыма. Быстро перебегает с места на место. Убитый рассеивается.'
+            SmokeSpider: 'Появляется ночью. Уничтожает всё на своём пути. Солнечные лучи губительны для него.'
         }
     },
     BuildingDialog: {
@@ -227,7 +227,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         LiveNightLabel: 'Живая ночь',
         DeerLabel: 'Олень',
         HareLabel: 'Заяц',
-        SmokeSpiderLabel: 'Дымный паук',
+        SmokeSpiderLabel: 'Татаригами малый',
         WolfLabel: 'Волк',
         VillagerLabel: 'Житель',
         SectionSelectedLabel: 'Выбрано',

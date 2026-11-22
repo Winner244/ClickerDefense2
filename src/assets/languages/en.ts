@@ -53,7 +53,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             TamedWolf: 'Tamed wolf',
             Hare: 'Hare',
             Deer: 'Deer',
-            SmokeSpider: 'Smoke spider'
+            SmokeSpider: 'Lesser Tatarigami'
         },
         Victims: {
             Villager: 'villager',
@@ -61,7 +61,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             TamedWolf: 'tamed wolf',
             Hare: 'hare',
             Deer: 'deer',
-            SmokeSpider: 'a smoke spider'
+            SmokeSpider: 'a Lesser Tatarigami'
         }
     },
     ActionsPanel: {
@@ -95,14 +95,14 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             Wolf: 'Wolf',
             Hare: 'Hare',
             Deer: 'Deer',
-            SmokeSpider: 'Smoke spider'
+            SmokeSpider: 'Lesser Tatarigami'
         },
         Descriptions: {
             Villager: 'Can gather crops, chop trees and hunt.',
             Wolf: 'Predator. Hunts hares and deer, attacks villagers who come close.',
             Hare: 'Shy and fast. Gives a little meat.',
             Deer: 'Peaceful animal. Runs away from danger. Gives a lot of meat.',
-            SmokeSpider: 'A monster made of black smoke. Scuttles quickly from place to place. Dissipates when killed.'
+            SmokeSpider: 'Appears at night. Destroys everything in its path. Sunlight is deadly to it.'
         }
     },
     BuildingDialog: {
@@ -227,7 +227,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         LiveNightLabel: 'Living night',
         DeerLabel: 'Deer',
         HareLabel: 'Hare',
-        SmokeSpiderLabel: 'Smoke spider',
+        SmokeSpiderLabel: 'Lesser Tatarigami',
         WolfLabel: 'Wolf',
         VillagerLabel: 'Villager',
         SectionSelectedLabel: 'Selected',
