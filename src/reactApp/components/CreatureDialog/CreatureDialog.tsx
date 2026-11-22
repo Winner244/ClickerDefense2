@@ -150,6 +150,11 @@ class CreatureDialog extends React.Component<Props, State> {
                                     <div className={s.dialog__stat}>
                                         {lang.AttackLabel}: <b>{CreatureDialog.format(attack)}</b>
                                     </div>
+                                    {target instanceof Villager && (
+                                        <div className={s.dialog__stat}>
+                                            {lang.FoodUseLabel}: <b>{CreatureDialog.format(Villager.EAT_AMOUNT * 60000 / Villager.EAT_INTERVAL_MS)}</b> {lang.FoodUsePerMinute}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>

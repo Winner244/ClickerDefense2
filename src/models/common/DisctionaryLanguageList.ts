@@ -80,6 +80,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         SpeedLabel: string,
         RunLabel: string,
         AttackLabel: string,
+        FoodUseLabel: string,
+        FoodUsePerMinute: string,
         TameHint: string,
         TameProgressLabel: string,
         TamedText: string,
