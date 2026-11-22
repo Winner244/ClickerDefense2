@@ -152,7 +152,6 @@ class ActionsPanel extends React.Component<Props, State> {
                             <button
                                 key={type.key}
                                 className={clsx(s.buildMenu__item, !isAffordable && s.buildMenu__item_disabled)}
-                                title={isAffordable ? name : undefined}
                                 aria-disabled={!isAffordable}
                                 onClick={() => this.onSelectBuilding(type)}
                             >
