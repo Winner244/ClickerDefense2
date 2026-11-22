@@ -87,7 +87,17 @@
         inset 0 1px 0 2px rgba(255, 220, 150, 0.12),
         0 0 8px rgba(0, 0, 0, 0.6);
 
+    &__category + &__category{
+        margin-top: 10px;
+    }
+
     &__title{
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0;
+        border: none;
+        background: none;
         margin-bottom: 6px;
         color: #f3dfae;
         font-weight: bold;
@@ -213,13 +223,35 @@
     }
 }
 
-/* раздел «Растения»: мелкие плитки (без прокрутки — иначе обрезается подсказка) */
-.buildMenu__title_section{
-    margin-top: 10px;
+/* стрелка сворачивания категории */
+.buildMenu__arrow{
+    display: inline-block;
+    width: 12px;
+    transition: transform 0.1s;
+
+    &_collapsed{
+        transform: rotate(-90deg);
+    }
 }
 
+button.buildMenu__title{
+    cursor: pointer;
+
+    &:hover{
+        color: #fff1b8;
+    }
+}
+
+/* категория «Травоведчество»: мелкие плитки (без прокрутки — иначе обрезается подсказка) */
 .buildMenu__list_plants{
-    width: 470px;
+    max-width: 470px;
+}
+
+.buildMenu__empty{
+    max-width: 260px;
+    color: #d8c49a;
+    font-size: 12px;
+    text-shadow: 0 1px 1px #000;
 }
 
 .buildMenu__item_small{

@@ -41,6 +41,45 @@ export class Planting {
 
     private static _ghost: ResourceMined | null = null;
     private static readonly _saved = new ObservableSavedValue<SavedPlant[]>('planted', []);
+    /** Изученные растения (ключи PlantType) — только они есть в меню строительства */
+    private static readonly _known = new ObservableSavedValue<string[]>('planting_known', []);
+
+    static isKnown(type: PlantType): boolean {
+        return (Planting._known.value ?? []).includes(type.key);
+    }
+
+    /** Изученные растения в порядке списка */
+    static get known(): PlantType[] {
+        return Planting.available.filter(t => Planting.isKnown(t));
+    }
+
+    static learn(type: PlantType): void {
+        if (!Planting.isKnown(type)) {
+            Planting._known.value = [...(Planting._known.value ?? []), type.key];
+        }
+    }
+
+    /** Убрать из меню строительства */
+    static forget(type: PlantType): void {
+        Planting._known.value = (Planting._known.value ?? []).filter(k => k !== type.key);
+        if (Planting.placing === type) {
+            Planting.cancelPlacing();
+        }
+    }
+
+    /** Подписка на изучение/забывание (в том числе в другой вкладке) */
+    static subscribeKnown(listener: () => void): () => void {
+        return Planting._known.subscribe(() => listener(), false);
+    }
+
+    /** Тип растения в меню по дереву/кусту на карте */
+    static typeOf(resource: ResourceMined): PlantType | null {
+        const key = resource instanceof FruitTree ? 'fruit_tree_0'
+            : resource instanceof Bush ? `bush_${resource.variant}`
+            : resource instanceof Tree ? `tree_${resource.variant}`
+            : null;
+        return Planting.available.find(t => t.key === key) ?? null;
+    }
 
     private static makeType(kind: PlantKind, variant: number, imageUrl: string): PlantType {
         const isBerry = kind === 'fruit_tree' || (kind === 'bush' && Bush.isBerryVariant(variant));

@@ -2,6 +2,7 @@ import { Cursor } from "../gamer/Cursor";
 import { Gamer } from "../gamer/Gamer";
 import { ResourceCollected } from "./collected/ResourceCollected";
 import { ResourceMined } from "./mined/ResourceMined";
+import { AttackedObject } from "../../models/objects/AttackedObject";
 
 /** Система управления всеми ресурсами - единичный статичный класс */
 export class Resources
@@ -50,6 +51,19 @@ export class Resources
 			const r = Resources.allMined[i];
 			if(mouseX > r.x && mouseX < r.x + r.width && mouseY > r.y && mouseY < r.y + r.height
 				&& r.containsPoint(mouseX - r.x, mouseY - r.y)){
+				return r;
+			}
+		}
+		return null;
+	}
+
+	/** Дерево или куст под курсором по всей картинке (ПКМ — окно растения), ближний к камере — первым */
+	static getPlantAt(mouseX: number, mouseY: number): ResourceMined | null {
+		for(let i = Resources.allMined.length - 1; i >= 0; i--){
+			const r = Resources.allMined[i];
+			// containsPoint у дерева — только ствол, у обычного куста — нет; берём проверку по пикселям картинки
+			if(mouseX > r.x && mouseX < r.x + r.width && mouseY > r.y && mouseY < r.y + r.height
+				&& AttackedObject.prototype.containsPoint.call(r, mouseX - r.x, mouseY - r.y)){
 				return r;
 			}
 		}

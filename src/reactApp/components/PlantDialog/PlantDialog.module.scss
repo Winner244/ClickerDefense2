@@ -1,0 +1,18 @@
+/* цена посадки в окне растения */
+.cost{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    &__item{
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    &__icon{
+        width: 24px;
+        height: 24px;
+        object-fit: contain;
+    }
+}

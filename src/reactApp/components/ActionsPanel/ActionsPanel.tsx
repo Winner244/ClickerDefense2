@@ -16,6 +16,7 @@ import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
 import { Gamer, ResourceCost } from '../../../gameApp/gamer/Gamer';
 import { Science, TechKey } from '../../../gameApp/gameSystems/Science';
 import { Planting, PlantType } from '../../../gameApp/resources/Planting';
+import { ObservableSavedValue } from '../../../models/common/ObservableSavedValue';
 import { Units } from '../../../gameApp/units/Units';
 import { Villager } from '../../../gameApp/units/Villager';
 import { Wolf } from '../../../gameApp/animals/Wolf';
@@ -25,6 +26,11 @@ import foodImg from '../../../assets/img/resources/food/meat.png';
 import villagerImg from '../../../assets/img/units/villager/initial.png';
 
 type Props = SettingsStore.SettingsState;
+
+type BuildCategory = 'herbalism' | 'buildings';
+
+/** Свёрнутые категории меню строительства (запоминаются) */
+const collapsedCategories = new ObservableSavedValue<BuildCategory[]>('buildMenu_collapsed', []);
 
 type ActionKey = 'build' | 'science';
 
@@ -95,6 +101,8 @@ class ActionsPanel extends React.Component<Props, State> {
             Gamer.foodCount.subscribe(refresh, false),
             BuildingSettings.subscribe(refresh),
             Science.subscribe(refresh),
+            Planting.subscribeKnown(refresh),
+            collapsedCategories.subscribe(refresh, false),
             Units.subscribe(() => this.setState({ selectedUnits: Units.selected, selectedPets: Units.selectedPets })),
         ];
     }
@@ -205,26 +213,46 @@ class ActionsPanel extends React.Component<Props, State> {
         );
     }
 
+    private toggleCategory(key: BuildCategory) {
+        const collapsed = collapsedCategories.value ?? [];
+        collapsedCategories.value = collapsed.includes(key) ? collapsed.filter(k => k !== key) : [...collapsed, key];
+    }
+
+    /** Категория меню строительства: заголовок сворачивает/разворачивает список */
+    private renderCategory(key: BuildCategory, title: string, content: React.ReactNode) {
+        const isCollapsed = (collapsedCategories.value ?? []).includes(key);
+        return (
+            <div key={key} className={s.buildMenu__category}>
+                <button className={s.buildMenu__title} aria-expanded={!isCollapsed} onClick={() => this.toggleCategory(key)}>
+                    <span className={clsx(s.buildMenu__arrow, isCollapsed && s.buildMenu__arrow_collapsed)} aria-hidden="true">▾</span>
+                    {title}
+                </button>
+                {!isCollapsed && content}
+            </div>
+        );
+    }
+
     private renderBuildMenu() {
         const lang = this.props.language.ActionsPanel;
+        const knownPlants = Planting.known;
         return (
             <div className={s.buildMenu}>
-                <div className={s.buildMenu__title}>{lang.BuildMenuTitle}</div>
-                <div className={s.buildMenu__list}>
-                    {Buildings.available.map(type => this.renderMenuItem(
-                        type.key, lang.Buildings[type.key] ?? type.key, type.imageUrl,
-                        BuildingSettings.get(type).cost, () => this.onSelectBuilding(type)))}
-                </div>
-                {Science.has('herbalism') && (
-                    <>
-                        <div className={clsx(s.buildMenu__title, s.buildMenu__title_section)}>{lang.PlantsMenuTitle}</div>
+                {Science.has('herbalism') && this.renderCategory('herbalism', lang.Science.herbalism.Name, knownPlants.length > 0
+                    ? (
                         <div className={clsx(s.buildMenu__list, s.buildMenu__list_plants)}>
-                            {Planting.available.map(type => this.renderMenuItem(
+                            {knownPlants.map(type => this.renderMenuItem(
                                 type.key, lang.Plants[Planting.nameKey(type)], type.imageUrl,
                                 type.cost, () => this.onSelectPlant(type), true))}
                         </div>
-                    </>
-                )}
+                    )
+                    : <div className={s.buildMenu__empty}>{lang.HerbalismEmptyHint}</div>)}
+                {this.renderCategory('buildings', lang.BuildMenuTitle, (
+                    <div className={s.buildMenu__list}>
+                        {Buildings.available.map(type => this.renderMenuItem(
+                            type.key, lang.Buildings[type.key] ?? type.key, type.imageUrl,
+                            BuildingSettings.get(type).cost, () => this.onSelectBuilding(type)))}
+                    </div>
+                ))}
             </div>
         );
     }

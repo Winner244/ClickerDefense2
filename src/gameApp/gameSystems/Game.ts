@@ -32,6 +32,7 @@ import { Building } from '../buildings/Building';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
 import { CreatureInfo } from '../gamer/CreatureInfo';
+import { PlantInfo } from '../gamer/PlantInfo';
 import { TabSync } from './TabSync';
 import { GameClock } from './GameClock';
 
@@ -271,7 +272,7 @@ export class Game {
 		const isClick = Mouse.isLeftClick;
 
 		// открыто окно строения или существа — игра не реагирует на мышь, курсор обычный
-		if(Buildings.selected || CreatureInfo.target){
+		if(Buildings.selected || CreatureInfo.target || PlantInfo.target){
 			Cursor.setCursor(Cursor.default);
 			Game.resetMouseClicks();
 			return;
@@ -295,6 +296,13 @@ export class Game {
 			const rightClicked = Game.getBuildingUnderCursor(worldX, worldY);
 			if(rightClicked){
 				Buildings.select(rightClicked);
+				Game.resetMouseClicks();
+				return;
+			}
+			const plantClicked = Resources.getPlantAt(worldX, worldY);
+			const plantType = plantClicked && Planting.typeOf(plantClicked);
+			if(plantType){
+				PlantInfo.open(plantType);
 				Game.resetMouseClicks();
 				return;
 			}
@@ -399,6 +407,12 @@ export class Game {
 					Keypad.isEnter = false;
 					return;
 			}
+		}
+
+		if(PlantInfo.target && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){
+			PlantInfo.close();
+			Keypad.isEnter = false;
+			return;
 		}
 
 		if(CreatureInfo.target && !Game.isPaused && (key === 'Escape' || key === 'Esc' || code === 'Escape')){

@@ -24,7 +24,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             TextSelectUnits: 'Ctrl + зажатая левая кнопка мыши - рамка для выделения нескольких юнитов, правая кнопка мыши - снять выделение',
             TextUnitOrders: 'Выделенному юниту можно дать задание кликом по объекту: добыча ресурсов, охота или перемещение в указанную точку',
             TextUnitKeyControl: 'AWSD - управлять выделенным юнитом или зверем напрямую (с Shift - бегом), камера следует за ним',
-            TextCreatureInfo: 'Клик правой кнопкой мыши по животному или юниту - окно с информацией о нём',
+            TextCreatureInfo: 'Клик правой кнопкой мыши по животному, юниту, дереву или кусту - окно с информацией о нём (у деревьев и кустов там же «Изучить» для посадки)',
             TextPause: 'Пробел - пауза: мир и смена дня и ночи останавливаются, можно выделять юнитов, давать им задания, смотреть информацию об объектах и двигать карту'
         }
     },
@@ -67,7 +67,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
     ActionsPanel: {
         BuildButtonLabel: 'Строительство',
         ScienceButtonLabel: 'Наука',
-        BuildMenuTitle: 'Строения',
+        BuildMenuTitle: 'Строительство',
         PlacingHint: 'ЛКМ — поставить, ПКМ / Esc — отмена',
         NotEnoughResources: 'Не хватает ресурсов',
         VillagerName: 'Житель',
@@ -79,13 +79,26 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             shalash: 'Шалаш',
             torch: 'Факел'
         },
-        PlantsMenuTitle: 'Растения',
+        HerbalismEmptyHint: 'ПКМ по дереву или кусту на карте — изучить его',
         Plants: { Tree: 'Дерево', FruitTree: 'Фруктовое дерево', Bush: 'Куст', BerryBush: 'Ягодный куст' },
         ScienceMenuTitle: 'Наука',
         Researched: 'Изучено',
         Science: {
             herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства)' }
         }
+    },
+    PlantInfo: {
+        Descriptions: {
+            Tree: 'Даёт брёвна: жители рубят его, не срубая.',
+            FruitTree: 'Плодовое дерево: с кроны собирают еду, со ствола — брёвна.',
+            Bush: 'Декоративный куст.',
+            BerryBush: 'С куста собирают ягоды — еду.'
+        },
+        PlantCostLabel: 'Посадка',
+        LearnLabel: 'Изучить',
+        ForgetLabel: 'Забыть',
+        ForgetHint: 'Чтобы убрать из списка строительства',
+        NeedHerbalismHint: 'Чтобы изучить, нужна наука «Травоведчество»'
     },
     CreatureInfo: {
         CloseLabel: 'Закрыть',

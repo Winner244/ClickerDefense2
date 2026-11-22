@@ -24,7 +24,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             TextSelectUnits: 'Ctrl + hold left mouse button - drag a frame to select several units, right mouse button - clear selection',
             TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point',
             TextUnitKeyControl: 'WASD - steer the selected unit or animal directly (hold Shift to run); the camera follows it',
-            TextCreatureInfo: 'Right-click an animal or unit - window with information about it',
+            TextCreatureInfo: 'Right-click an animal, unit, tree or bush - window with information about it (trees and bushes can be learned there for planting)',
             TextPause: 'Space - pause: the world and the day/night cycle stop; you can still select units, give them orders, view information about objects and move the map'
         }
     },
@@ -67,7 +67,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
     ActionsPanel: {
         BuildButtonLabel: 'Building',
         ScienceButtonLabel: 'Science',
-        BuildMenuTitle: 'Buildings',
+        BuildMenuTitle: 'Building',
         PlacingHint: 'LMB — place, RMB / Esc — cancel',
         NotEnoughResources: 'Not enough resources',
         VillagerName: 'Villager',
@@ -79,13 +79,26 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             shalash: 'Hut',
             torch: 'Torch'
         },
-        PlantsMenuTitle: 'Plants',
+        HerbalismEmptyHint: 'Right-click a tree or bush on the map to learn it',
         Plants: { Tree: 'Tree', FruitTree: 'Fruit tree', Bush: 'Bush', BerryBush: 'Berry bush' },
         ScienceMenuTitle: 'Science',
         Researched: 'Researched',
         Science: {
             herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu)' }
         }
+    },
+    PlantInfo: {
+        Descriptions: {
+            Tree: 'Gives logs: villagers chop it without felling it.',
+            FruitTree: 'Fruit tree: food from the crown, logs from the trunk.',
+            Bush: 'Decorative bush.',
+            BerryBush: 'Berries are picked from it — food.'
+        },
+        PlantCostLabel: 'Planting',
+        LearnLabel: 'Learn',
+        ForgetLabel: 'Forget',
+        ForgetHint: 'To remove it from the building list',
+        NeedHerbalismHint: 'Requires the Herbalism science to learn'
     },
     CreatureInfo: {
         CloseLabel: 'Close',
