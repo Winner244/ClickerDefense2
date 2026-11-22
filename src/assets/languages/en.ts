@@ -80,7 +80,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             torch: 'Torch'
         },
         HerbalismEmptyHint: 'Right-click a tree or bush on the map to learn it',
-        Plants: { Tree: 'Tree', FruitTree: 'Fruit tree', Bush: 'Bush', BerryBush: 'Berry bush' },
+        Plants: { Tree: 'Tree', FruitTree: 'Apple tree', Bush: 'Bush', BerryBush: 'Berry bush' },
         ScienceMenuTitle: 'Science',
         Researched: 'Researched',
         Science: {
@@ -89,10 +89,10 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
     },
     PlantInfo: {
         Descriptions: {
-            Tree: 'Gives logs: villagers chop it without felling it.',
-            FruitTree: 'Fruit tree: food from the crown, logs from the trunk.',
-            Bush: 'Decorative bush.',
-            BerryBush: 'Berries are picked from it — food.'
+            Tree: 'Can be chopped, can be learned and planted.',
+            FruitTree: 'Apples can be picked from the crown, can be chopped, can be learned and planted.',
+            Bush: 'Can be learned and planted.',
+            BerryBush: 'Berries can be picked, can be learned and planted.'
         },
         LearnLabel: 'Learn',
         ForgetLabel: 'Forget',

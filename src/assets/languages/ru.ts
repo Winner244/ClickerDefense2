@@ -80,7 +80,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             torch: 'Факел'
         },
         HerbalismEmptyHint: 'ПКМ по дереву или кусту на карте — изучить его',
-        Plants: { Tree: 'Дерево', FruitTree: 'Фруктовое дерево', Bush: 'Куст', BerryBush: 'Ягодный куст' },
+        Plants: { Tree: 'Дерево', FruitTree: 'Яблоня', Bush: 'Куст', BerryBush: 'Ягодный куст' },
         ScienceMenuTitle: 'Наука',
         Researched: 'Изучено',
         Science: {
@@ -89,10 +89,10 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
     },
     PlantInfo: {
         Descriptions: {
-            Tree: 'Даёт брёвна: жители рубят его, не срубая.',
-            FruitTree: 'Плодовое дерево: с кроны собирают еду, со ствола — брёвна.',
-            Bush: 'Декоративный куст.',
-            BerryBush: 'С куста собирают ягоды — еду.'
+            Tree: 'Можно рубить, можно изучить и сажать.',
+            FruitTree: 'С кроны можно собирать яблоки, можно рубить, можно изучить и сажать.',
+            Bush: 'Можно изучить и сажать.',
+            BerryBush: 'Можно собирать ягоды, можно изучить и сажать.'
         },
         LearnLabel: 'Изучить',
         ForgetLabel: 'Забыть',
