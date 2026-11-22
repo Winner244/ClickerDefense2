@@ -29,6 +29,7 @@ import { Floor } from '../floor/Floor';
 import { Ground } from '../floor/Ground';
 import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
+import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
 import { CreatureInfo } from '../gamer/CreatureInfo';
@@ -484,7 +485,9 @@ export class Game {
 
 	/** Ключ сортировки по глубине: у строений — низ основания, у остальных — низ картинки */
 	private static depthY(obj: { y: number; height: number }): number {
-		return obj instanceof Building ? obj.sortY : obj.y + obj.height;
+		if (obj instanceof Building) return obj.sortY;
+		if (obj instanceof ResourceCollected && obj.sortY !== null) return obj.sortY;
+		return obj.y + obj.height;
 	}
 
 	private static drawAll(millisecondsFromStart: number, drawsDiffMs: number) : void{
@@ -534,8 +537,10 @@ export class Game {
 			Units.drawCorpses(); //тела погибших жителей лежат на земле
 		}
 		// собираемые ресурсы (мясо, брёвна, ноша) лежат на земле — всегда под животными и жителями
-		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
-		worldObjects
+		// брёвна из дерева сортируются вместе с объектами мира по глубине своего дерева
+		const sortedCollected = Resources.allCollected.filter(obj => obj.sortY !== null);
+		Resources.allCollected.filter(obj => obj.sortY === null).forEach(obj => obj.draw(drawsDiffMs));
+		[...worldObjects, ...sortedCollected]
 			.filter(obj => !isCarcass(obj))
 			.sort((a, b) => Game.depthY(a) - Game.depthY(b))
 			.forEach(obj => Occlusion.drawWithAlpha(obj, () => obj.draw(drawsDiffMs)));

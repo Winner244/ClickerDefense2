@@ -31,6 +31,7 @@ type ClickOffsetVariant = { xMin: number; xMax: number; yMin: number; yMax: numb
 /// Ресурс - дерево
 export class Tree extends ResourceMined{
 	static readonly imageHandler: ImageHandler = new ImageHandler();
+    static readonly WOOD_FALL_LOWER_PX: number = 40; //брёвна падают ниже (низ дерева подрезан)
     static readonly EDITOR_VARIANT_IMAGE_URLS: string[] = [
         Tree1Image,
         Tree2Image,
@@ -171,9 +172,10 @@ export class Tree extends ResourceMined{
     /** Из дерева выпадает бревно (падает от точки удара на землю у ствола) */
     spawnWood(fromX: number, fromY: number): Wood {
         Wood.init();
-        const woodBottomY = this.y + this.height - this.height / 10;
+        const woodBottomY = this.y + this.height - this.height / 10 + Tree.WOOD_FALL_LOWER_PX;
         const wood = new Wood(fromX, fromY, woodBottomY, 1);
         wood.x = fromX - wood.width / 2;
+        wood.sortY = Math.max(woodBottomY, this.y + this.height + 1); // перед своим деревом, но за животными/жителями перед ним
         Resources.AddResource(wood);
         return wood;
     }

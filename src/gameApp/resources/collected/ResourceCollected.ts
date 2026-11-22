@@ -16,6 +16,8 @@ export class ResourceCollected extends AttackedObject{
     angle: number = 0;
     bottomY: number = 0; //до куда будет падать собираемый объект силой гравитации
     lifeTime: number|null = null;
+    /** Глубина для сортировки с объектами мира (null — лежит на земле под всеми, рисуется отдельно) */
+    sortY: number|null = null;
 
     constructor(x: number, y: number, bottomY: number,
         healthMax: number, 
