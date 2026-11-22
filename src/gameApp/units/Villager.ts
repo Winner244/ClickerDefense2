@@ -35,6 +35,7 @@ import ActBushImage from '../../assets/img/units/villager/act_bush.png';
 import ActAppleImage from '../../assets/img/units/villager/act_apple.png';
 import ActRepairImage from '../../assets/img/units/villager/act_repair.png';
 import ActDeathImage from '../../assets/img/units/villager/act_death.png'; //[шатается, падает, лежит]
+import ActButcherImage from '../../assets/img/units/villager/act_butcher.png'; //разделка туши: [нож поднят, режет, тянет на себя]
 // стрельба из лука — 2 ракурса, оба целятся вправо (влево — зеркало): кадры [натянул, выстрелил]
 import ActBowDownImage from '../../assets/img/units/villager/act_bow_down.png'; //вниз-вправо
 import ActBowUpImage from '../../assets/img/units/villager/act_bow_up.png'; //вверх-вправо
@@ -108,6 +109,7 @@ const images = {
     actApple: new Image(),
     actRepair: new Image(),
     actDeath: new Image(),
+    actButcher: new Image(),
     actBowDown: new Image(),
     actBowUp: new Image(),
 };
@@ -124,7 +126,7 @@ type SheetSprite = { img: HTMLImageElement; frame: number; flip: number };
 export class Villager {
     static readonly HEIGHT: number = 160; //высота жителя на карте (px мира)
     /** Позы жителя в песочнице: стоит, ходьба на месте и все действия (крутятся по кругу) */
-    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'bow', 'sword', 'death'];
+    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'butcher', 'bow', 'sword', 'death'];
     static readonly SPEED: number = 140; //скорость ходьбы (px/с)
 
     static readonly CHOP_HITS: number = 5; //ударов топором до выпадения бревна
@@ -255,6 +257,7 @@ export class Villager {
             images.actApple.src = ActAppleImage;
             images.actRepair.src = ActRepairImage;
             images.actDeath.src = ActDeathImage;
+            images.actButcher.src = ActButcherImage;
             images.actBowDown.src = ActBowDownImage;
             images.actBowUp.src = ActBowUpImage;
             swordImages.left.src = ActSwordLeftImage;
@@ -264,6 +267,7 @@ export class Villager {
             swordImages.back.src = ActSwordBackImage;
             [images.actChop, images.actBowDown, images.actBowUp, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
             Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
+            Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actDeath, Villager.DEATH_FRAMES);
@@ -1075,6 +1079,7 @@ export class Villager {
             case 'gatherBush': return this.sideSprite(images.actBush, pick);
             case 'gatherApple': return this.sideSprite(images.actApple, pick);
             case 'sword': return this.directionalSprite(swordImages, swing);
+            case 'butcher': return this.sideSprite(images.actButcher, Villager.butcherFrame(ms));
             case 'bow': return this.bowSprite(ms % (Villager.AIM_MS + Villager.SHOT_PAUSE_MS) < Villager.AIM_MS);
             case 'death': {
                 // шатается, падает, лежит 1.5 с — и снова
@@ -2171,6 +2176,13 @@ export class Villager {
 
     static readonly GATHER_FRAMES: number = 4; //сбор: [тянется, достал, несёт, взял]
     static readonly REPAIR_FRAMES: number = 3; //починка: [замах, молоток на середине, удар]
+    static readonly BUTCHER_FRAMES: number = 3; //разделка: [нож поднят, режет, тянет на себя]
+    private static readonly BUTCHER_CUT_MS: number = 600; //одно движение ножом (3 кадра)
+
+    /** Кадр разделки по времени: нож поднят, режет, тянет на себя — по кругу */
+    private static butcherFrame(ms: number): number {
+        return Math.floor((ms % Villager.BUTCHER_CUT_MS) / Villager.BUTCHER_CUT_MS * Villager.BUTCHER_FRAMES);
+    }
 
     /** Кадр починки по доле удара t (0..1): замах, середина, удар */
     private static repairFrame(t: number): number {
@@ -2205,6 +2217,9 @@ export class Villager {
         if (task.kind === 'gather' && task.phase === 'gather') {
             const frame = Villager.pickFrame(this._actionMs / Villager.PICK_MS);
             return this.sideSprite(task.source instanceof FruitTree ? images.actApple : images.actBush, frame);
+        }
+        if (task.kind === 'hunt' && task.phase === 'butcher') {
+            return this.sideSprite(images.actButcher, Villager.butcherFrame(this._actionMs));
         }
         if (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady) {
             return this.directionalSprite(swordImages, swing);
@@ -2309,17 +2324,11 @@ export class Villager {
         const frame = action
             ? action.frame
             : this._isMoving ? cycle[Math.floor(this._walkMs / frameMs) % cycle.length] : 0;
-        const task = this._task;
-        const isButchering = task.kind === 'hunt' && task.phase === 'butcher';
-
-        // покачивание при ходьбе / приседание / наклон при работе
+        // покачивание при ходьбе (позы действий нарисованы в кадрах)
         let bob = 0;
-        let scaleY = 1;
+        const scaleY = 1;
         if (this._isMoving && !action) {
             bob = -Math.abs(Math.sin((this._walkMs - stepMs / 4) / stepMs * Math.PI)) * h * 0.015;
-        }
-        if (isButchering) {
-            scaleY = 0.72 + Math.abs(Math.sin(this._actionMs / 300 * Math.PI)) * 0.04;
         }
 
         const carryBehind = this.isBackView;
