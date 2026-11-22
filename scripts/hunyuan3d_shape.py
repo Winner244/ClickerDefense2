@@ -22,6 +22,21 @@ from generate_image import http_json, upload_image, unique_path  # noqa: E402
 OUT_DIR = Path(__file__).resolve().parent.parent / "src" / "assets" / "img" / "temp"
 
 
+def square_copy(path):
+    """Дополняет картинку белыми полями до квадрата: CLIP Vision ужимает в квадрат, и вытянутый персонаж
+    иначе получается толстым (модель вдвое шире)."""
+    from PIL import Image
+    im = Image.open(path).convert("RGBA")
+    bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
+    bg.alpha_composite(im)
+    side = int(max(im.size) * 1.1)
+    sq = Image.new("RGB", (side, side), (255, 255, 255))
+    sq.paste(bg.convert("RGB"), ((side - im.width) // 2, (side - im.height) // 2))
+    out = OUT_DIR / f"_{Path(path).stem}_square.png"
+    sq.save(out)
+    return out
+
+
 def build_workflow(image_name, seed, steps, cfg, octree, threshold, prefix):
     return {
         "1": {"class_type": "ImageOnlyCheckpointLoader", "inputs": {"ckpt_name": "hunyuan3d-dit-v2.safetensors"}},
@@ -54,7 +69,7 @@ def main():
     a = p.parse_args()
 
     seed = a.seed if a.seed is not None else random.randint(0, 2**31)
-    wf = build_workflow(upload_image(a.host, a.image), seed, a.steps, a.cfg, a.octree, a.threshold, f"3d/{a.name}")
+    wf = build_workflow(upload_image(a.host, square_copy(a.image)), seed, a.steps, a.cfg, a.octree, a.threshold, f"3d/{a.name}")
     resp = http_json(f"{a.host}/prompt", {"prompt": wf})
     if resp.get("node_errors"):
         sys.exit(f"Ошибка в workflow: {resp['node_errors']}")
