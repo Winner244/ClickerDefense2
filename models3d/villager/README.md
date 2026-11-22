@@ -59,3 +59,18 @@ python scripts/hunyuan3d_shape.py models3d/villager/source_front.png --name vill
 ```
 
 Новая форма — новые координаты: суставы и зоны в `villager_3d.json` разметить заново (срезы модели по высоте).
+
+## Стрельба из лука (вниз, влево, вверх)
+
+`villager_bow.blend` — поза стрельбы (кадры [прицел, выстрел]), лук и стрела — простая геометрия, цвета с игрового `act_bow_down.png`. Диагонали (`act_bow_down/up.png`) — прежние 2D.
+
+```powershell
+$BOW = "--mesh", "$M/villager_color.glb", "--rig", "scripts/rigs/villager_3d.json", "--action", "bow", "--name", "villager3d_bow"
+& $B -b --python scripts/blender_walk.py -- @BOW @LIGHT --views front,back --bow-cant 40 `
+    --skin front=$M/skin2d/front.png --skin back=$M/skin2d/back.png --flow front=$T/_flow_front.npy --flow back=$T/_flow_back.npy
+& $B -b --python scripts/blender_walk.py -- @BOW @LIGHT --views left --bow-cant 0 --skin left=$M/skin2d/left.png
+python scripts/sheet_from_renders.py --name villager3d_bow --suffixes 0,1 --scale 0.505 --no-fill `
+    --map "front=$U/act_bow_front.png" --map "left=$U/act_bow_left.png" --map "back=$U/act_bow_back.png"
+```
+
+`skin2d/left.png` — кадр «стоит» игрового `villager_left.png`. Лук к нам/от нас наклонён (`--bow-cant 40`), в профиль — вертикально (иначе ребром к камере).

@@ -39,6 +39,9 @@ import ActButcherImage from '../../assets/img/units/villager/act_butcher.png'; /
 // стрельба из лука — 2 ракурса, оба целятся вправо (влево — зеркало): кадры [натянул, выстрелил]
 import ActBowDownImage from '../../assets/img/units/villager/act_bow_down.png'; //вниз-вправо
 import ActBowUpImage from '../../assets/img/units/villager/act_bow_up.png'; //вверх-вправо
+import ActBowFrontImage from '../../assets/img/units/villager/act_bow_front.png'; //вниз (к нам), из 3D
+import ActBowLeftImage from '../../assets/img/units/villager/act_bow_left.png'; //влево, из 3D
+import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png'; //вверх (от нас), из 3D
 // бой мечом — 5 ракурсов: кадры [замах, удар]
 import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left.png';
 import ActSwordFrontLeftImage from '../../assets/img/units/villager/act_sword_front_left.png';
@@ -112,6 +115,9 @@ const images = {
     actButcher: new Image(),
     actBowDown: new Image(),
     actBowUp: new Image(),
+    actBowFront: new Image(),
+    actBowLeft: new Image(),
+    actBowBack: new Image(),
 };
 
 /** Листы действия по 5 ракурсам (правая сторона — зеркало) */
@@ -260,12 +266,15 @@ export class Villager {
             images.actButcher.src = ActButcherImage;
             images.actBowDown.src = ActBowDownImage;
             images.actBowUp.src = ActBowUpImage;
+            images.actBowFront.src = ActBowFrontImage;
+            images.actBowLeft.src = ActBowLeftImage;
+            images.actBowBack.src = ActBowBackImage;
             swordImages.left.src = ActSwordLeftImage;
             swordImages.frontLeft.src = ActSwordFrontLeftImage;
             swordImages.front.src = ActSwordFrontImage;
             swordImages.backLeft.src = ActSwordBackLeftImage;
             swordImages.back.src = ActSwordBackImage;
-            [images.actChop, images.actBowDown, images.actBowUp, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            [images.actChop, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowLeft, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
             Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
             Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
@@ -2207,11 +2216,21 @@ export class Villager {
         return Math.min(Villager.GATHER_FRAMES - 1, Math.floor(t * Villager.GATHER_FRAMES));
     }
 
-    /** Лук: натянул тетиву (aiming) или выстрелил. Два ракурса — вниз-наискось (цель сбоку/снизу) и вверх-наискось (цель сверху);
-     *  оба листа целятся вправо, влево — зеркало */
+    /** Лук: натянул тетиву (aiming) или выстрелил. 8 направлений по 45° (границы через 22.5°):
+     *  вбок — act_bow_left (целится влево, вправо — зеркало), вниз/вверх — act_bow_front/back,
+     *  наискось — act_bow_down/up (целятся вправо, влево — зеркало) */
     private bowSprite(isAiming: boolean): SheetSprite {
-        const isUp = this._faceY < -Math.abs(this._faceX) * 0.414; //выше 22.5° над горизонталью — вверх-наискось
-        return { img: isUp ? images.actBowUp : images.actBowDown, frame: isAiming ? 0 : 1, flip: this._faceX >= 0 ? 1 : -1 };
+        const frame = isAiming ? 0 : 1;
+        const ax = Math.abs(this._faceX);
+        const ay = Math.abs(this._faceY);
+        const t = 0.414; //tg 22.5°
+        if (ay <= ax * t) {
+            return { img: images.actBowLeft, frame, flip: this._faceX > 0 ? -1 : 1 };
+        }
+        if (ax <= ay * t) {
+            return { img: this._faceY > 0 ? images.actBowFront : images.actBowBack, frame, flip: 1 };
+        }
+        return { img: this._faceY < 0 ? images.actBowUp : images.actBowDown, frame, flip: this._faceX >= 0 ? 1 : -1 };
     }
 
     /** Картинка текущего действия (рубка, сбор, починка, лук, бой топором) или null — тогда ходьба/стоит */
@@ -2315,8 +2334,11 @@ export class Villager {
 
     /** Откуда вылетает стрела */
     private get bowPoint(): { x: number; y: number } {
-        const dir = this.isFacingRight ? 1 : -1;
-        return { x: this.footX + dir * this.width * 0.35, y: this.footY - this.height * 0.6 };
+        const len = Math.hypot(this._faceX, this._faceY) || 1;
+        const dx = this._faceX / len;
+        const dy = this._faceY / len;
+        //у лука на вытянутой руке: вбок дальше от тела, к нам — ниже груди, от нас — над головой
+        return { x: this.footX + dx * this.width * 0.4, y: this.footY - this.height * (0.6 - dy * 0.15) };
     }
 
     draw(drawsDiffMs: number): void {

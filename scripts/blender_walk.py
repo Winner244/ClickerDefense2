@@ -62,6 +62,9 @@ def parse_args():
                    help="ракурс=картинка: перед рендером ракурса перекрасить модель этой 2D-картинкой «стоит», "
                         "снятой той же камерой (движение из 3D, цвет из 2D)")
     p.add_argument("--flow", action="append", default=[], help="ракурс=файл.npy из flow_align.py (совмещение деталей с 2D)")
+    p.add_argument("--action", default="walk", choices=["walk", "bow"], help="walk — цикл шага; bow — стрельба из лука [прицел, выстрел]")
+    p.add_argument("--bow-cant", type=float, default=40, help="лук: наклон вбок от вертикали, градусы")
+    p.add_argument("--bow-turn", type=float, default=50, help="лук: корпус боком к цели, градусы")
     p.add_argument("--legs-3d", default="", help="ракурсы через запятую: ноги не из 2D-кадра, а из 3D-раскраски")
     p.add_argument("--mirror-arm", default="", help="ракурсы через запятую: дальняя рука раскрашивается как ближняя")
     p.add_argument("--emission", type=float, default=0.7, help="доля собственного цвета (свет, запечённый в картинки)")
@@ -168,6 +171,127 @@ def slim(co, sl):
             x[idx] += (cx + (x[idx] - cx) * sl["leg"] - x[idx]) * w
             y[idx] += (cyl + (y[idx] - cyl) * sl["leg"] - y[idx]) * w
     print("похудел: торс, живот, ноги")
+
+
+BOW_COLORS = {"bow": (122, 80, 50), "grip": (70, 50, 40), "string": (185, 178, 160),
+              "arrow": (112, 78, 48), "head": (85, 82, 80)}   # с игрового листа act_bow_down
+
+
+def flat_mat(name, rgb, emission):
+    lin = [((c / 255 + 0.055) / 1.055) ** 2.4 for c in rgb]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*lin, 1)
+    b.inputs["Emission Color"].default_value = (*lin, 1)
+    b.inputs["Emission Strength"].default_value = emission
+    b.inputs["Roughness"].default_value = 0.8
+    return m
+
+
+def tube(name, pts, radius, mat, taper=False):
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = radius
+    cu.bevel_resolution = 2
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(pts) - 1)
+    for k, (pt, v) in enumerate(zip(sp.points, pts)):
+        pt.co = (v.x, v.y, v.z, 1)
+        if taper:
+            pt.radius = 1.0 - k / (len(pts) - 1)   # наконечник: к острию на нет
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(ob)
+    cu.materials.append(mat)
+    return ob
+
+
+def bow_setup(arm, pose, rot, a, H):
+    """Стрельба из лука вперёд (к -Y): кадр 1 — прицел (тетива у подбородка, стрела), кадр 2 — выстрел
+    (тетива прямая, стрелы нет, рука ушла назад). Корпус боком к цели, левая рука с луком вытянута к цели,
+    правая — двухзвенная IK до подбородка. Лук и стрела — простая геометрия, цвета с игрового листа."""
+    sc = bpy.context.scene
+    X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+    A = Vector((0, -1, 0))
+    mats = {k: flat_mat(k, c, a.emission) for k, c in BOW_COLORS.items()}
+
+    def empty(name):
+        e = bpy.data.objects.new(name, None)
+        sc.collection.objects.link(e)
+        return e
+
+    t_aim, t_elbow, t_draw = empty("aimL"), empty("elbowR"), empty("drawR")
+    for bname, t in (("upper_arm.L", t_aim), ("forearm.L", t_aim), ("hand.L", t_aim),
+                     ("upper_arm.R", t_elbow), ("forearm.R", t_draw), ("hand.R", t_draw)):
+        c = pose[bname].constraints.new("DAMPED_TRACK")
+        c.target = t
+        c.track_axis = "TRACK_Y"
+    mw = arm.matrix_world
+
+    def P(b, tail=False):
+        pb = pose[b]
+        return mw @ (pb.tail if tail else pb.head)
+
+    sets = []
+    for fi, release in ((1, False), (2, True)):
+        sc.frame_set(fi)
+        for pb in pose:
+            pb.rotation_quaternion = (1, 0, 0, 0)
+            pb.location = (0, 0, 0)
+        rot(pose["hips"], Z, -a.bow_turn * 0.6)            # левое плечо к цели
+        rot(pose["chest"], Z, -a.bow_turn * 0.4)
+        rot(pose["head"], Z, a.bow_turn * 0.85)           # голова к цели
+        rot(pose["spine"], X, -3)
+        for s_ in ("L", "R"):
+            nar = a.narrow if s_ == "L" else -a.narrow
+            rot(pose[f"thigh.{s_}"], X, 0, Y, nar * 1.6)  # стойка шире шага
+            rot(pose[f"foot.{s_}"], X, 0, Y, -nar * 1.6)
+        for pb in pose:
+            pb.keyframe_insert("rotation_quaternion", frame=fi)
+            pb.keyframe_insert("location", frame=fi)
+        bpy.context.view_layer.update()
+        SL, SR, neck = P("upper_arm.L"), P("upper_arm.R"), P("head")
+        L1, L2 = pose["upper_arm.R"].bone.length, pose["forearm.R"].bone.length
+        t_aim.location = SL + A * 3 + Vector((0, 0, 0.1))
+        hand = Vector((neck.x, neck.y, neck.z - 0.04)) + A * 0.05
+        if release:
+            hand += -A * 0.07 + Vector((0.03, 0, 0.02))
+        d = hand - SR
+        dist = min(d.length, L1 + L2 - 1e-3)
+        dn = d.normalized()
+        center = P("hips")
+        out = Vector((SR.x - center.x, SR.y - center.y, 0)).normalized() + Vector((0, 0, 0.3))
+        pole = (out - dn * out.dot(dn)).normalized()
+        ea = (L1 ** 2 - L2 ** 2 + dist ** 2) / (2 * dist)
+        elbow = SR + dn * ea + pole * math.sqrt(max(L1 ** 2 - ea ** 2, 0))
+        t_elbow.location, t_draw.location = elbow, hand
+        for e in (t_aim, t_elbow, t_draw):
+            e.keyframe_insert("location", frame=fi)
+        bpy.context.view_layer.update()
+        grip = (P("hand.L") + P("hand.L", True)) / 2
+        nock = (P("hand.R") + P("hand.R", True)) / 2
+        Lb, depth = 0.66 * H, (0.15 if not release else 0.09)
+        # лук наклонён вбок (верх к правой руке): ребром к камере сверху его не видно
+        cant = math.radians(a.bow_cant)
+        Zb = Z * math.cos(cant) + A.cross(Z).normalized() * -math.sin(cant)
+        limb = [grip + Zb * (t * Lb / 2) - A * depth * t * t for t in np.linspace(-1, 1, 31)]
+        objs = [tube(f"bow{fi}", limb, 0.017, mats["bow"]),
+                tube(f"grip{fi}", [grip - Zb * 0.06, grip + Zb * 0.06], 0.022, mats["grip"])]
+        top, bot = limb[-1], limb[0]
+        objs.append(tube(f"string{fi}", [top, nock, bot] if not release else [top, bot], 0.0045, mats["string"]))
+        if not release:
+            tip = grip + A * 0.2
+            objs.append(tube(f"arrow{fi}", [nock - A * 0.03, tip], 0.008, mats["arrow"]))
+            objs.append(tube(f"head{fi}", [tip, tip + A * 0.035, tip + A * 0.07], 0.02, mats["head"], taper=True))
+        sets.append((fi, objs))
+    for fi, objs in sets:
+        for ob in objs:
+            for f in (1, 2):
+                ob.hide_render = f != fi
+                ob.keyframe_insert("hide_render", frame=f)
+    sc.frame_end = 2
+    print(f"лук: ракурсы рендерятся кадрами [прицел, выстрел]")
+    return 2
 
 
 def main():
@@ -351,7 +475,9 @@ def main():
     sc = bpy.context.scene
     sc.frame_start, sc.frame_end = 1, N
     X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
-    for i in range(N):
+    if a.action == "bow":
+        N = bow_setup(arm, pose, rot, a, H)
+    for i in range(N if a.action == "walk" else 0):
         ph = 2 * math.pi * i / N
         for s, off in (("L", 0.0), ("R", math.pi)):
             p = ph + off
@@ -381,18 +507,19 @@ def main():
             pb.keyframe_insert("location", frame=i + 1)
 
     # кадр N+1 — «стоит»: ноги сведены (narrow), без шага и покачивания
-    for pb in pose:
+    for pb in (pose if a.action == "walk" else []):
         pb.rotation_quaternion = (1, 0, 0, 0)
         pb.location = (0, 0, 0)
-    for s in ("L", "R"):
-        nar = a.narrow if s == "L" else -a.narrow
-        rot(pose[f"thigh.{s}"], X, 0, Y, nar)
-        rot(pose[f"foot.{s}"], X, 0, Y, -nar)
-        rot(pose[f"forearm.{s}"], X, -8)
-    rot(pose["spine"], X, -3)
-    for pb in pose:
-        pb.keyframe_insert("rotation_quaternion", frame=N + 1)
-        pb.keyframe_insert("location", frame=N + 1)
+    if a.action == "walk":
+        for s in ("L", "R"):
+            nar = a.narrow if s == "L" else -a.narrow
+            rot(pose[f"thigh.{s}"], X, 0, Y, nar)
+            rot(pose[f"foot.{s}"], X, 0, Y, -nar)
+            rot(pose[f"forearm.{s}"], X, -8)
+        rot(pose["spine"], X, -3)
+        for pb in pose:
+            pb.keyframe_insert("rotation_quaternion", frame=N + 1)
+            pb.keyframe_insert("location", frame=N + 1)
 
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{a.name}.blend"))
 
@@ -448,7 +575,7 @@ def main():
         sun.rotation_euler = cam.rotation_euler.copy()
         sun.rotation_euler.rotate_axis("Y", math.radians(-35))
         sun.rotation_euler.rotate_axis("X", math.radians(-25))
-        for i in range(N + 1):
+        for i in range(N + 1 if a.action == "walk" else N):
             sc.frame_set(i + 1)
             suffix = "stand" if i == N else str(i)
             sc.render.filepath = os.path.join(OUT, f"{a.name}_{view}_{suffix}.png")

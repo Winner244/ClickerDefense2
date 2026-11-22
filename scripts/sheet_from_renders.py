@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_fill_holes
+from scipy.ndimage import binary_fill_holes, label
 
 TEMP = Path(__file__).resolve().parent.parent / "src" / "assets" / "img" / "temp"
 
@@ -23,6 +23,13 @@ def fill_holes(img, color):
     arr = np.asarray(img).copy()
     solid = arr[..., 3] > 128
     holes = binary_fill_holes(solid) & ~solid
+    # только мелкие щели (подмышка, плечо); крупные замкнутые области — промежуток между луком и тетивой
+    lab, n = label(holes)
+    if n:
+        sizes = np.bincount(lab.ravel())
+        small = sizes < 0.03 * solid.sum()
+        small[0] = False
+        holes = small[lab]
     if holes.any():
         arr[holes, :3] = [int(c) for c in color.split(",")]
         arr[holes, 3] = 255
@@ -33,7 +40,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--name", required=True, help="префикс кадров в temp: <name>_<ракурс>_<i>.png и _stand.png")
     p.add_argument("--frames", type=int, default=8)
+    p.add_argument("--suffixes", help="кадры через запятую вместо [stand, 0..N-1], например 0,1 (действия)")
     p.add_argument("--scale", type=float, required=True)
+    p.add_argument("--no-fill", action="store_true", help="не заливать щели (лук: промежуток между луком и тетивой)")
     p.add_argument("--hole", default="38,24,15", help="цвет тени для сквозных щелей внутри фигуры (между рукой и телом)")
     p.add_argument("--map", action="append", required=True,
                    help="ракурс=путь листа[;эталон[;множитель масштаба]]: эталон — 2D-кадр «стоит», под пропорции которого растянуть по ширине")
@@ -45,8 +54,11 @@ def main():
         ref = rest[0] if rest else ""
         k = float(rest[1]) if len(rest) > 1 else 1.0   # поправка масштаба ракурса (выглядит крупнее остальных)
         scale = a.scale * k
-        names = [f"{a.name}_{view}_stand.png"] + [f"{a.name}_{view}_{i}.png" for i in range(a.frames)]
-        frames = [fill_holes(Image.open(TEMP / n).convert("RGBA"), a.hole) for n in names]
+        names = ([f"{a.name}_{view}_{x}.png" for x in a.suffixes.split(",")] if a.suffixes else
+                 [f"{a.name}_{view}_stand.png"] + [f"{a.name}_{view}_{i}.png" for i in range(a.frames)])
+        frames = [Image.open(TEMP / n).convert("RGBA") for n in names]
+        if not a.no_fill:
+            frames = [fill_holes(f, a.hole) for f in frames]
         bb = None
         for f in frames:
             b = f.getbbox()
