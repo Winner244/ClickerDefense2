@@ -1,0 +1,61 @@
+# 3D-модель жителя
+
+Исходники ходьбы жителя к нам, по диагоналям и от нас (`src/assets/img/units/villager/villager_{front,front_left,back_left,back}.png`). Боковая ходьба (`villager_left.png`) нарисована в 2D, модель для неё не используется.
+
+| Файл | Что это |
+|---|---|
+| `source_front.png` | исходная картинка: житель прямо спереди (вход Hunyuan3D) |
+| `villager_shape.glb` | форма из Hunyuan3D-2, без цвета |
+| `villager_color.glb` | форма с цветом в вершинах (проекция ракурсов сверху 45°) — **вход для анимаций** |
+| `villager_walk.blend` | итог: модель после правок (худее, плоский живот), скелет, цикл шага, цвет ракурса «вниз-наискось» |
+| `skin2d/*.png` | 2D-кадры «стоит» прежних листов (×4) — цвет каждого ракурса берётся из них |
+
+Суставы и правки формы (похудение, вогнутый перед, `leg_reach`) — в `scripts/rigs/villager_3d.json`.
+
+## Пересборка листов ходьбы
+
+Кадры рендера пишутся в `src/assets/img/temp`. Blender: `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`.
+
+```powershell
+$B = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+$M = "models3d/villager"
+$T = "src/assets/img/temp"
+$U = "src/assets/img/units/villager"
+$LIGHT = "--emission", "1.0", "--sun", "0.5", "--world", "0"
+
+# 1. Рендер модели без 2D-цвета (для совмещения головы с 2D)
+& $B -b --python scripts/blender_walk.py -- --mesh $M/villager_color.glb --rig scripts/rigs/villager_3d.json --name villager3d_base --views front,frontLeft,backLeft,back --frames 1 @LIGHT
+
+# 2. Поля сдвигов: голова/капюшон модели на место головы в 2D
+foreach ($p in @("front:front", "frontLeft:front_left", "backLeft:back_left", "back:back")) {
+    $v, $f = $p.Split(":")
+    python scripts/flow_align.py --render "$T/villager3d_base_${v}_stand.png" --ref "$M/skin2d/$f.png" --out "$T/_flow_$v.npy" --max 0.035
+}
+
+# 3. Ходьба: движение из 3D, цвет из 2D
+& $B -b --python scripts/blender_walk.py -- --mesh $M/villager_color.glb --rig scripts/rigs/villager_3d.json --name villager3d_slim --views front,frontLeft,backLeft,back @LIGHT `
+    --skin front=$M/skin2d/front.png --skin frontLeft=$M/skin2d/front_left.png --skin backLeft=$M/skin2d/back_left.png --skin back=$M/skin2d/back.png `
+    --flow front=$T/_flow_front.npy --flow frontLeft=$T/_flow_frontLeft.npy --flow backLeft=$T/_flow_backLeft.npy --flow back=$T/_flow_back.npy `
+    --mirror-arm frontLeft --legs-3d frontLeft
+
+# 4. Листы в игру (общий масштаб 0.505, диагонали чуть меньше — под рост остальных)
+python scripts/sheet_from_renders.py --name villager3d_slim --scale 0.505 `
+    --map "front=$U/villager_front.png;$M/skin2d/front.png" `
+    --map "frontLeft=$U/villager_front_left.png;$M/skin2d/front_left.png;0.963" `
+    --map "backLeft=$U/villager_back_left.png;$M/skin2d/back_left.png;0.98" `
+    --map "back=$U/villager_back.png;$M/skin2d/back.png"
+```
+
+Скрипт листов печатает «отступ под ногами» каждого ракурса — его вписать в `Villager.FOOT_PAD` (`src/gameApp/units/Villager.ts`), если изменился.
+
+## С нуля (новая форма)
+
+```powershell
+python scripts/hunyuan3d_shape.py models3d/villager/source_front.png --name villager      # -> temp/villager_3d.glb
+& $B -b --python scripts/blender_project_texture.py -- --mesh $T/villager_3d.glb `
+    --view $T/villager_flat_front.png:0:0 --view $T/villager_front.png:0:45 --view $T/villager_left.png:90:45 `
+    --view $T/villager_right.png:-90:45 --view $T/villager_back.png:180:45 --view $T/villager_backleft.png:135:45 `
+    --out $T/villager_3d_color.glb
+```
+
+Новая форма — новые координаты: суставы и зоны в `villager_3d.json` разметить заново (срезы модели по высоте).
