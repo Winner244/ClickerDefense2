@@ -1,0 +1,251 @@
+"""Скелет + цикл ходьбы для 3D-модели двуногого и рендер 5 игровых ракурсов — запускать через Blender.
+
+  blender -b --python scripts/blender_walk.py -- --mesh src/assets/img/temp/villager_3d_color.glb ^
+      --rig scripts/rigs/villager_3d.json --name villager3d_walk
+
+Суставы — в rig JSON (x, z в координатах модели, глубина y — по вершинам рядом). Веса считаются по расстоянию
+до костей с разделением рук/ног/туловища (автовеса Blender на шумных сетках Hunyuan часто падают), затем сглаживаются.
+Кадры: src/assets/img/temp/<name>_<ракурс>_<i>.png, камера сверху 45°, ортографическая, одна для всех ракурсов
+(корпус в кадре не выравнивается — покачивание сохраняется). Свет закреплён относительно камеры.
+Сохраняет и <name>.blend со скелетом и анимацией.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src", "assets", "img", "temp"))
+VIEWS = {"left": 90, "frontLeft": 45, "front": 0, "backLeft": 135, "back": 180}
+
+BONES = [  # имя, голова, хвост, родитель
+    ("hips", "hips", "spine", None),
+    ("spine", "spine", "chest", "hips"),
+    ("chest", "chest", "neck", "spine"),
+    ("head", "neck", "head_top", "chest"),
+]
+for s in ("L", "R"):
+    BONES += [
+        (f"upper_arm.{s}", f"shoulder.{s}", f"elbow.{s}", "chest"),
+        (f"forearm.{s}", f"elbow.{s}", f"wrist.{s}", f"upper_arm.{s}"),
+        (f"hand.{s}", f"wrist.{s}", f"hand_end.{s}", f"forearm.{s}"),
+        (f"thigh.{s}", f"hip.{s}", f"knee.{s}", "hips"),
+        (f"shin.{s}", f"knee.{s}", f"ankle.{s}", f"thigh.{s}"),
+        (f"foot.{s}", f"ankle.{s}", f"toe.{s}", f"shin.{s}"),
+    ]
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    p = argparse.ArgumentParser()
+    p.add_argument("--mesh", required=True)
+    p.add_argument("--rig", required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--frames", type=int, default=8)
+    p.add_argument("--views", default=",".join(VIEWS))
+    p.add_argument("--thigh", type=float, default=28, help="размах бедра вперёд/назад, градусы")
+    p.add_argument("--knee", type=float, default=45, help="сгиб колена при переносе ноги")
+    p.add_argument("--arm", type=float, default=22, help="размах руки")
+    p.add_argument("--bob", type=float, default=0.025, help="опускание корпуса в шаге, доля роста")
+    p.add_argument("--twist", type=float, default=6, help="поворот таза, градусы")
+    p.add_argument("--res", type=int, default=480, help="высота кадра рендера, px")
+    p.add_argument("--emission", type=float, default=0.7)
+    a = p.parse_args(argv)
+    a.mesh, a.rig = os.path.abspath(a.mesh), os.path.abspath(a.rig)
+    return a
+
+
+def seg_dist(p, a, b):
+    ab = b - a
+    t = np.clip(((p - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+
+
+def main():
+    a = parse_args()
+    rig = json.load(open(a.rig, encoding="utf-8"))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=a.mesh)
+    obj = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
+    me = obj.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    zmin, zmax = co[:, 2].min(), co[:, 2].max()
+    H = zmax - zmin
+
+    # суставы: x, z из разметки (R — зеркально), y — средняя глубина вершин рядом (носок — передний край)
+    joints = {}
+    for name, (x, z) in rig["joints"].items():
+        for side, sx in (("L", 1), ("R", -1)) if name.endswith(".L") else (("", 1),):
+            key = name[:-1] + side if side else name
+            jx = x * sx
+            near = co[(np.abs(co[:, 0] - jx) < 0.06) & (np.abs(co[:, 2] - z) < 0.04)]
+            if len(near) == 0:
+                jy = 0.0
+            elif name.startswith("toe"):
+                jy = near[:, 1].min() + 0.03
+            else:
+                jy = (near[:, 1].min() + near[:, 1].max()) / 2
+            joints[key] = Vector((jx, jy, z))
+
+    # скелет
+    arm_data = bpy.data.armatures.new("Rig")
+    arm = bpy.data.objects.new("Rig", arm_data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bname, h, t, parent in BONES:
+        eb = arm_data.edit_bones.new(bname)
+        eb.head, eb.tail = joints[h], joints[t]
+        eb.align_roll(Vector((0, -1, 0)))
+        if parent:
+            eb.parent = arm_data.edit_bones[parent]
+            eb.use_connect = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # веса по расстоянию до костей с масками областей
+    x, z = co[:, 0], co[:, 2]
+    amx, asz, lsz = rig["arm_min_x"], rig["arm_split_z"], rig["leg_split_z"]
+    abz = rig["arm_bottom_z"]
+    arm_zone = (z < asz) & (z > abz) & (np.abs(x) > amx)   # кисти и предплечья, отдельно от тела
+    W = np.zeros((n, len(BONES)))
+    for k, (bname, h, t, _) in enumerate(BONES):
+        d = seg_dist(co, np.array(joints[h]), np.array(joints[t]))
+        if bname.endswith((".L", ".R")):
+            sx = 1 if bname.endswith(".L") else -1
+            if bname.split(".")[0] in ("upper_arm", "forearm", "hand"):
+                allowed = np.where(z < asz, arm_zone & (sx * x > 0), (sx * x > 0.12) & (z > abz))
+            else:
+                allowed = (z < lsz + 0.12) & (sx * x > -0.03) & ~arm_zone
+        else:
+            allowed = ~arm_zone & ~(z < lsz - 0.08)
+        W[:, k] = np.where(allowed, 1.0 / (d + 0.01) ** 4, 0)
+    orphan = W.sum(1) == 0
+    if orphan.any():
+        print(f"ВНИМАНИЕ: {orphan.sum()} вершин без костей")
+    W /= np.maximum(W.sum(1, keepdims=True), 1e-12)
+    ev = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", ev)
+    ev = ev.reshape(-1, 2)
+    for _ in range(4):   # сглаживание по рёбрам: без резких швов на сгибах
+        acc = np.zeros_like(W)
+        cnt = np.zeros(n)
+        np.add.at(acc, ev[:, 0], W[ev[:, 1]])
+        np.add.at(acc, ev[:, 1], W[ev[:, 0]])
+        np.add.at(cnt, ev[:, 0], 1)
+        np.add.at(cnt, ev[:, 1], 1)
+        W = 0.5 * W + 0.5 * acc / np.maximum(cnt, 1)[:, None]
+    for k, (bname, *_rest) in enumerate(BONES):
+        vg = obj.vertex_groups.new(name=bname)
+        idx = np.nonzero(W[:, k] > 0.01)[0]
+        for i in idx:
+            vg.add([int(i)], float(W[i, k]), "REPLACE")
+    mod = obj.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    obj.parent = arm
+
+    # цвет: свечение = запечённый свет картинок (как в blender_project_texture.py)
+    if True:
+        mat = bpy.data.materials.new("VC")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        ca = nt.nodes.new("ShaderNodeVertexColor")
+        ca.layer_name = me.color_attributes[0].name
+        nt.links.new(ca.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(ca.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = a.emission
+        bsdf.inputs["Roughness"].default_value = 0.9
+        me.materials.clear()
+        me.materials.append(mat)
+
+    # анимация: повороты в мировых осях (X — вперёд/назад, Z — поворот), перевод в локальные оси кости
+    pose = arm.pose.bones
+    for pb in pose:
+        pb.rotation_mode = "QUATERNION"
+
+    def rot(pb, axis, deg):
+        m = pb.bone.matrix_local.to_3x3()
+        pb.rotation_quaternion = (m.inverted() @ Matrix.Rotation(math.radians(deg), 3, axis) @ m).to_quaternion()
+
+    N = a.frames
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, N
+    X, Z = Vector((1, 0, 0)), Vector((0, 0, 1))
+    for i in range(N):
+        ph = 2 * math.pi * i / N
+        for s, off in (("L", 0.0), ("R", math.pi)):
+            p = ph + off
+            fwd = math.sin(p)                       # 1 — нога впереди
+            thigh = -a.thigh * fwd                  # минус = вперёд (лицо к -Y)
+            knee = a.knee * max(0.0, math.cos(p)) + 5   # сгиб при переносе (нога идёт вперёд)
+            rot(pose[f"thigh.{s}"], X, thigh)
+            rot(pose[f"shin.{s}"], X, knee)
+            rot(pose[f"foot.{s}"], X, -0.6 * (thigh + knee) * 0.5)
+            arm_a = a.arm * fwd                      # рука против ноги своей стороны
+            rot(pose[f"upper_arm.{s}"], X, arm_a)
+            rot(pose[f"forearm.{s}"], X, -(8 + 12 * max(0.0, -fwd)))
+            rot(pose[f"hand.{s}"], X, 0)
+        hp = pose["hips"]
+        hp.location = (0, 0, 0)
+        # корпус ниже всего при опоре на две ноги (ноги разведены), выше — при переносе
+        drop = a.bob * H * math.sin(ph) ** 2
+        hp.location = hp.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, -drop))
+        rot(hp, Z, -a.twist * math.sin(ph))
+        rot(pose["spine"], X, -3)
+        rot(pose["chest"], Z, a.twist * 1.3 * math.sin(ph))
+        rot(pose["head"], Z, -a.twist * 0.3 * math.sin(ph))
+        for pb in pose:
+            pb.keyframe_insert("rotation_quaternion", frame=i + 1)
+            pb.keyframe_insert("location", frame=i + 1)
+
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{a.name}.blend"))
+
+    # рендер
+    for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+        try:
+            sc.render.engine = eng
+            break
+        except TypeError:
+            continue
+    sc.render.film_transparent = True
+    sc.render.resolution_x = int(a.res * 0.8)
+    sc.render.resolution_y = a.res
+    sc.view_settings.view_transform = "Standard"
+    world = bpy.data.worlds.new("W")
+    sc.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3
+    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    sun.data.energy = 1.5
+    sc.collection.objects.link(sun)
+    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = H * 1.25
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    center = Vector((0, 0, zmin + H * 0.45))
+    e = math.radians(45)
+    for view in a.views.split(","):
+        yr = math.radians(VIEWS[view])
+        dirv = Vector((math.sin(yr) * math.cos(e), -math.cos(yr) * math.cos(e), math.sin(e)))
+        cam.location = center + dirv * 10
+        cam.rotation_euler = (-dirv).to_track_quat("-Z", "Y").to_euler()
+        # свет сверху-слева относительно экрана — одинаково во всех ракурсах
+        sun.rotation_euler = cam.rotation_euler.copy()
+        sun.rotation_euler.rotate_axis("Y", math.radians(-35))
+        sun.rotation_euler.rotate_axis("X", math.radians(-25))
+        for i in range(N):
+            sc.frame_set(i + 1)
+            sc.render.filepath = os.path.join(OUT, f"{a.name}_{view}_{i}.png")
+            bpy.ops.render.render(write_still=True)
+    print("готово", a.name)
+
+
+main()
