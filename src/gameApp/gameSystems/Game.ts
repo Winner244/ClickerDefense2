@@ -52,7 +52,7 @@ export class Game {
 	static isBlockMouseLogic: boolean = false; //if user's mouse enter to interface buttons (menu/shop/nextWave)
 
 	private static _primaryImages: HTMLImageElement[] = [];  // изображения (кроме курсоров) загрузку которых нужно дождаться перед началом игры
-	/** ЛКМ нажата с курсором-луком/мечом — карту до отпускания не двигаем */
+	/** ЛКМ нажата с курсором-луком/мечом или на жителе/волке — карту до отпускания не двигаем */
 	private static isPanBlockedByCursor: boolean = false;
 	private static wasLeftDown: boolean = false;
 	private static _animationId: number = 0; //техническая переменная для браузера
@@ -188,7 +188,7 @@ export class Game {
 		if (!Sandbox.isActive && !MapEditor.isActive) {
 			Units.updateCameraKeys(); //при выделении WASD ведут юнитов, а не камеру
 		}
-		// в игре ЛКМ, нажатая с курсором-луком или мечом (прицел на зверя/монстра), карту не двигает — это удар, а не перетаскивание;
+		// в игре ЛКМ, нажатая с курсором-луком или мечом (прицел на зверя/монстра) или на жителе/домашнем волке (выбор), карту не двигает — это удар, а не перетаскивание;
 		// курсор берём в момент нажатия и держим запрет до отпускания. В редакторе карты — как раньше
 		if (!Mouse.isLeftDown) {
 			if (Game.isPanBlockedByCursor && Mouse.isLeftUp) {
@@ -198,7 +198,7 @@ export class Game {
 		}
 		else if (!Game.wasLeftDown) {
 			Game.isPanBlockedByCursor = !MapEditor.isActive
-				&& (Cursor.customCursor === Cursor.bow || Cursor.customCursor === Cursor.sword);
+				&& (Cursor.customCursor === Cursor.bow || Cursor.customCursor === Cursor.sword || Game.isUnitUnderMouse());
 		}
 		Game.wasLeftDown = Mouse.isLeftDown;
 		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject || Game.isPanBlockedByCursor, true, MapEditor.isActive);
@@ -386,6 +386,16 @@ export class Game {
 			return null;
 		}
 		return building;
+	}
+
+	/** Под курсором житель или домашний волк (нажатие на него — выбор, а не перетаскивание карты) */
+	private static isUnitUnderMouse(): boolean {
+		const worldX = Camera.screenToWorldX(Mouse.canvasX);
+		const worldY = Camera.screenToWorldY(Mouse.canvasY);
+		if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) {
+			return false;
+		}
+		return !!Units.getAt(worldX, worldY) || !!Units.getPetAt(worldX, worldY);
 	}
 
 	private static resetMouseClicks(): void {
