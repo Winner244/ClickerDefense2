@@ -31,7 +31,7 @@ VAE = "qwen_image_vae.safetensors"
 LIGHTNING_LORA = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
 
 
-def build_workflow(a, image_name, seed):
+def build_workflow(a, image_name, seed, ref_name=None):
     model = ["u1", 0]
     wf = {
         "u1": {"class_type": "UNETLoader", "inputs": {"unet_name": UNET, "weight_dtype": "default"}},
@@ -43,14 +43,21 @@ def build_workflow(a, image_name, seed):
                           "resolution_steps": 16}},
         "i3": {"class_type": "VAEEncode", "inputs": {"pixels": ["i2", 0], "vae": ["v1", 0]}},
         "p1": {"class_type": "TextEncodeQwenImageEditPlus",
-               "inputs": {"clip": ["c1", 0], "prompt": a.prompt, "vae": ["v1", 0], "image1": ["i2", 0]}},
+               "inputs": {"clip": ["c1", 0], "prompt": a.prompt, "vae": ["v1", 0], "image1": ["i2", 0],
+                          **({"image2": ["r2", 0]} if ref_name else {})}},
         "p2": {"class_type": "FluxKontextMultiReferenceLatentMethod",
                "inputs": {"conditioning": ["p1", 0], "reference_latents_method": "index_timestep_zero"}},
         "n1": {"class_type": "TextEncodeQwenImageEditPlus",
-               "inputs": {"clip": ["c1", 0], "prompt": a.negative, "vae": ["v1", 0], "image1": ["i2", 0]}},
+               "inputs": {"clip": ["c1", 0], "prompt": a.negative, "vae": ["v1", 0], "image1": ["i2", 0],
+                          **({"image2": ["r2", 0]} if ref_name else {})}},
         "n2": {"class_type": "FluxKontextMultiReferenceLatentMethod",
                "inputs": {"conditioning": ["n1", 0], "reference_latents_method": "index_timestep_zero"}},
     }
+    if ref_name:   # вторая картинка (image2) — образец внешности; результат по размеру первой
+        wf["r1"] = {"class_type": "LoadImage", "inputs": {"image": ref_name}}
+        wf["r2"] = {"class_type": "ImageScaleToTotalPixels",
+                    "inputs": {"image": ["r1", 0], "upscale_method": "lanczos", "megapixels": a.megapixels,
+                               "resolution_steps": 16}}
     if a.lightning:
         wf["l1"] = {"class_type": "LoraLoaderModelOnly",
                     "inputs": {"model": model, "lora_name": LIGHTNING_LORA, "strength_model": 1.0}}
@@ -93,6 +100,7 @@ def main():
     p = argparse.ArgumentParser(description="Правка картинки по инструкции (Qwen-Image-Edit) в папку проекта")
     p.add_argument("image", type=Path, help="исходная картинка")
     p.add_argument("prompt", help="инструкция на английском, например 'Rotate the character to face left'")
+    p.add_argument("--ref", type=Path, help="вторая картинка (image2): образец внешности, в промте — «image 2»")
     p.add_argument("-N", "--negative", default="", help="негативный промт")
     p.add_argument("-n", "--count", type=int, default=1, help="сколько вариантов")
     p.add_argument("-t", "--transparent", action="store_true", help="вырезать фон BiRefNet -> прозрачный PNG")
@@ -122,11 +130,12 @@ def main():
     stem = a.name or g.slugify(a.prompt)
     seed = a.seed if a.seed is not None else random.randint(0, 2**32 - 1)
     image_name = g.upload_image(a.host, a.image)
+    ref_name = g.upload_image(a.host, a.ref) if a.ref else None
 
     for i in range(a.count):
         s = seed + i
         t0 = time.time()
-        wf = build_workflow(a, image_name, s)
+        wf = build_workflow(a, image_name, s, ref_name)
         if a.transparent:
             g.add_bg_removal(wf)
         data = run(a, wf)
