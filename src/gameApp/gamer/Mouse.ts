@@ -14,6 +14,8 @@ export class Mouse {
     static isLeftDownOnCanvas: boolean;
     /** ЛКМ отпущена после нажатия на canvas (сбрасывается игровой логикой, как isClick) */
     static isLeftUp: boolean = false;
+    /** Сдвиг курсора (px экрана) от нажатия ЛКМ до отпускания — для последнего isLeftUp */
+    static leftUpMoved: number = 0;
     /** Правая кнопка была нажата именно на canvas */
     static isRightDownOnCanvas: boolean;
     /** ЛКМ-клик по canvas: отпущена без перетаскивания (зажатая ЛКМ двигает карту). Сбрасывается игровой логикой */
@@ -82,6 +84,7 @@ export class Mouse {
         if (event.button == 0) {
             Mouse.isLeftUp = Mouse.isLeftDownOnCanvas;
             const movedLeft = Math.hypot(event.pageX - Mouse.leftDownX, event.pageY - Mouse.leftDownY);
+            Mouse.leftUpMoved = movedLeft;
             Mouse.isLeftClick = Mouse.isLeftDownOnCanvas && movedLeft < Mouse.DRAG_THRESHOLD;
             Mouse.isLeftDown = false;
             Mouse.isLeftDownOnCanvas = false;
@@ -110,6 +113,7 @@ export class Mouse {
         Mouse.isLeftDown = (event.buttons & 1) === 1;
         if (!Mouse.isLeftDown && Mouse.isLeftDownOnCanvas) {
             Mouse.isLeftUp = true; //кнопку отпустили вне окна
+            Mouse.leftUpMoved = Infinity;
             Mouse.isLeftDownOnCanvas = false;
         }
         if (!Mouse.isLeftDown) {

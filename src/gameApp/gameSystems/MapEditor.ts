@@ -47,6 +47,8 @@ export class MapEditor {
     private static palette: PaletteSelection | null = null;
     private static hoveredResourceId: string | null = null;
     private static selectedResourceId: string | null = null;
+    /** Сдвиг курсора (px экрана) от нажатия до отпускания, при котором объект из палитры ещё ставится */
+    private static readonly PLACE_MAX_MOVE_PX = 15;
     private static draggingResourceId: string | null = null;
 
     /** Сейчас перетаскивается объект карты (камеру в это время не двигаем) */
@@ -472,6 +474,16 @@ export class MapEditor {
             return;
         }
 
+        // объект из палитры ставится на отпускание ЛКМ, если карту не двигали (зажатая ЛКМ двигает карту)
+        if (MapEditor.palette && Mouse.isLeftUp) {
+            Mouse.isLeftUp = false;
+            if (Mouse.leftUpMoved <= MapEditor.PLACE_MAX_MOVE_PX) {
+                MapEditor.placePalette(worldX, worldY, MapEditor.palette);
+                Mouse.isClick = false;
+                return;
+            }
+        }
+
         if (Mouse.isClick) {
             if (MapEditor.tryClickDeleteButton(worldX, worldY)) {
                 Mouse.isClick = false;
@@ -479,7 +491,6 @@ export class MapEditor {
             }
 
             if (MapEditor.palette) {
-                MapEditor.placePalette(worldX, worldY, MapEditor.palette);
                 Mouse.isClick = false;
                 return;
             }
