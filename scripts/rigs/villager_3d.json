@@ -22,5 +22,9 @@
   "slim": {"torso_z": [-0.36, 0.5], "chest_hw": 0.2, "cy": 0.02, "torso_depth": 0.8,
            "belly_top": 0.15, "belly_hw": 0.285, "belly_width": 0.9,
            "leg_top": -0.24, "ankle_z": -0.84, "leg": 0.8, "foot_keep": 0.7},
+  "flatten_dirs": [
+    {"dir": [0.0, -1.0],   "z": [-0.5, 0.52], "ref_z": [0.2, 0.4], "offset": -0.035},
+    {"dir": [0.71, -0.71], "z": [-0.5, 0.52], "ref_z": [0.2, 0.4], "offset": -0.035},
+    {"dir": [-0.71, -0.71], "z": [-0.5, 0.52], "ref_z": [0.2, 0.4], "offset": -0.035}],
   "flatten_front": {"z": [-0.48, 0.24], "x": 0.3, "y_limit": -0.14, "keep": 0.0}
 }

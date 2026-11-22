@@ -36,12 +36,15 @@ def main():
     p.add_argument("--scale", type=float, required=True)
     p.add_argument("--hole", default="38,24,15", help="цвет тени для сквозных щелей внутри фигуры (между рукой и телом)")
     p.add_argument("--map", action="append", required=True,
-                   help="ракурс=путь листа[;эталон]: эталон — 2D-кадр «стоит», под пропорции которого растянуть по ширине")
+                   help="ракурс=путь листа[;эталон[;множитель масштаба]]: эталон — 2D-кадр «стоит», под пропорции которого растянуть по ширине")
     a = p.parse_args()
 
     for spec in a.map:
         view, out = spec.split("=", 1)
-        out, _, ref = out.partition(";")
+        out, *rest = out.split(";")
+        ref = rest[0] if rest else ""
+        k = float(rest[1]) if len(rest) > 1 else 1.0   # поправка масштаба ракурса (выглядит крупнее остальных)
+        scale = a.scale * k
         names = [f"{a.name}_{view}_stand.png"] + [f"{a.name}_{view}_{i}.png" for i in range(a.frames)]
         frames = [fill_holes(Image.open(TEMP / n).convert("RGBA"), a.hole) for n in names]
         bb = None
@@ -53,15 +56,15 @@ def main():
             rb = Image.open(ref).getbbox()
             sb = frames[0].getbbox()
             sx = ((rb[2] - rb[0]) / (rb[3] - rb[1])) / ((sb[2] - sb[0]) / (sb[3] - sb[1]))
-        cw = round((bb[2] - bb[0]) * a.scale * sx) + 2
-        ch = round((bb[3] - bb[1]) * a.scale)
+        cw = round((bb[2] - bb[0]) * scale * sx) + 2
+        ch = round((bb[3] - bb[1]) * scale)
         sheet = Image.new("RGBA", (cw * len(frames), ch))
         for k, f in enumerate(frames):
             c = f.crop(bb).resize((cw - 2, ch), Image.LANCZOS)
             sheet.alpha_composite(c, (k * cw + 1, 0))
         sheet.save(out, optimize=True)
         # нога, вынесенная к камере, ниже линии ног «стоит» — ячейка ниже ног на pad px (в коде: FOOT_PAD)
-        pad = round((bb[3] - frames[0].getbbox()[3]) * a.scale)
+        pad = round((bb[3] - frames[0].getbbox()[3]) * scale)
         print(f"{out}: {len(frames)} кадров {cw}x{ch}, отступ под ногами {pad} px, ширина x{sx:.3f}, {Path(out).stat().st_size // 1024} КБ")
 
 

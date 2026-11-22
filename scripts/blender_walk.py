@@ -204,6 +204,27 @@ def main():
         me.update()
         print(f"живот поджат: до {-(over * (1 - fl['keep']) * fz * fx).min():.3f}")
 
+    # поджать торс по направлениям (живот в три четверти): часть, выступающая дальше limit вдоль dir, уходит назад
+    for fd in rig.get("flatten_dirs", []):
+        dv = np.array([fd["dir"][0], fd["dir"][1], 0.0])
+        dv /= np.linalg.norm(dv)
+        z0, z1 = fd["z"]
+        ax = np.abs(co[:, 0])
+        # руки не трогать: ниже — отдельная зона рук, выше пояса руки срослись с телом — там только середина
+        torso = ~((ax > rig["arm_min_x"]) & (co[:, 2] < rig["arm_split_z"]))
+        torso = torso * np.where(co[:, 2] >= rig["arm_split_z"], 1 - ramp(ax, fd.get("ref_hw", 0.2), fd.get("ref_hw", 0.2) + 0.04), 1.0)
+        proj = co @ dv
+        band = lambda lo, hi: (torso > 0.5) & (co[:, 2] > lo) & (co[:, 2] < hi)
+        chest = proj[band(*fd["ref_z"]) & (np.abs(co[:, 0]) < fd.get("ref_hw", 0.2))].max()   # без плеч и рук
+        limit = chest + fd.get("offset", 0.0)
+        t = np.clip((co[:, 2] - z0) / (z1 - z0), 0, 1)
+        w = np.clip(np.sin(t * math.pi), 0, 1) ** 0.5 * torso
+        over = np.maximum(proj - limit, 0)
+        print(f"поджатие {fd['dir']}: грудь {chest:.3f}, живот до {proj[band(z0, z1)].max():.3f}, сдвиг до {(over * w).max():.3f}")
+        co -= (over * (1 - fd.get("keep", 0.0)) * w)[:, None] * dv
+        me.vertices.foreach_set("co", co.ravel())
+        me.update()
+
     sl = rig.get("slim")
     if sl:
         slim(co, sl)
