@@ -49,6 +49,7 @@ def parse_args():
     p.add_argument("--views", default=",".join(VIEWS))
     p.add_argument("--thigh", type=float, default=28, help="размах бедра вперёд/назад, градусы")
     p.add_argument("--knee", type=float, default=45, help="сгиб колена при переносе ноги")
+    p.add_argument("--narrow", type=float, default=8, help="свести ноги к середине, градусы")
     p.add_argument("--arm", type=float, default=22, help="размах руки")
     p.add_argument("--bob", type=float, default=0.025, help="опускание корпуса в шаге, доля роста")
     p.add_argument("--twist", type=float, default=6, help="поворот таза, градусы")
@@ -114,6 +115,22 @@ def main():
     amx, asz, lsz = rig["arm_min_x"], rig["arm_split_z"], rig["leg_split_z"]
     abz = rig["arm_bottom_z"]
     arm_zone = (z < asz) & (z > abz) & (np.abs(x) > amx)   # кисти и предплечья, отдельно от тела
+    # перемычки сетки между кистью/предплечьем и телом (Hunyuan сращивает близкие части) — удалить,
+    # иначе при взмахе руки тянутся тёмной дугой
+    fv = np.empty(len(me.polygons) * 3, np.int32)
+    me.polygons.foreach_get("vertices", fv)
+    fv = fv.reshape(-1, 3)
+    za = arm_zone[fv]
+    bridge = za.any(1) & ~za.all(1) & (z[fv].max(1) < asz - 0.06)
+    if bridge.any():
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[int(i)] for i in np.nonzero(bridge)[0]], context="FACES_ONLY")
+        bm.to_mesh(me)
+        bm.free()
+        print(f"удалено перемычек рука-тело: {bridge.sum()} треугольников")
     W = np.zeros((n, len(BONES)))
     for k, (bname, h, t, _) in enumerate(BONES):
         d = seg_dist(co, np.array(joints[h]), np.array(joints[t]))
@@ -133,6 +150,7 @@ def main():
     ev = np.empty(len(me.edges) * 2, np.int32)
     me.edges.foreach_get("vertices", ev)
     ev = ev.reshape(-1, 2)
+    ev = ev[~((arm_zone[ev[:, 0]] != arm_zone[ev[:, 1]]) & (z[ev].max(1) < asz - 0.06))]
     for _ in range(4):   # сглаживание по рёбрам: без резких швов на сгибах
         acc = np.zeros_like(W)
         cnt = np.zeros(n)
@@ -170,14 +188,18 @@ def main():
     for pb in pose:
         pb.rotation_mode = "QUATERNION"
 
-    def rot(pb, axis, deg):
+    def rot(pb, axis, deg, axis2=None, deg2=0.0):
+        """Поворот в мировых осях; второй поворот (axis2) выполняется первым."""
+        r = Matrix.Rotation(math.radians(deg), 3, axis)
+        if axis2 is not None:
+            r = r @ Matrix.Rotation(math.radians(deg2), 3, axis2)
         m = pb.bone.matrix_local.to_3x3()
-        pb.rotation_quaternion = (m.inverted() @ Matrix.Rotation(math.radians(deg), 3, axis) @ m).to_quaternion()
+        pb.rotation_quaternion = (m.inverted() @ r @ m).to_quaternion()
 
     N = a.frames
     sc = bpy.context.scene
     sc.frame_start, sc.frame_end = 1, N
-    X, Z = Vector((1, 0, 0)), Vector((0, 0, 1))
+    X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
     for i in range(N):
         ph = 2 * math.pi * i / N
         for s, off in (("L", 0.0), ("R", math.pi)):
@@ -185,9 +207,11 @@ def main():
             fwd = math.sin(p)                       # 1 — нога впереди
             thigh = -a.thigh * fwd                  # минус = вперёд (лицо к -Y)
             knee = a.knee * max(0.0, math.cos(p)) + 5   # сгиб при переносе (нога идёт вперёд)
-            rot(pose[f"thigh.{s}"], X, thigh)
+            # ноги сведены ближе к середине: бедро поворачивается внутрь вокруг оси Y, стопа — обратно (подошва ровно)
+            nar = a.narrow if s == "L" else -a.narrow
+            rot(pose[f"thigh.{s}"], X, thigh, Y, nar)
             rot(pose[f"shin.{s}"], X, knee)
-            rot(pose[f"foot.{s}"], X, -0.6 * (thigh + knee) * 0.5)
+            rot(pose[f"foot.{s}"], X, -0.6 * (thigh + knee) * 0.5, Y, -nar)
             arm_a = a.arm * fwd                      # рука против ноги своей стороны
             rot(pose[f"upper_arm.{s}"], X, arm_a)
             rot(pose[f"forearm.{s}"], X, -(8 + 12 * max(0.0, -fwd)))
