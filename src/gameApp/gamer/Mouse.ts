@@ -27,10 +27,6 @@ export class Mouse {
 
     /** Сдвиг курсора (px экрана), после которого нажатие считается перетаскиванием, а не кликом */
     static readonly DRAG_THRESHOLD: number = 5;
-    /** Сдвиг (px экрана), до которого ЛКМ в игре — ещё клик (рука дрожит при выборе юнита/ударе); в редакторе карты — DRAG_THRESHOLD */
-    static readonly GAME_CLICK_THRESHOLD: number = 15;
-    /** Текущий порог ЛКМ-клика для isLeftClick: игра — GAME_CLICK_THRESHOLD, редактор карты — DRAG_THRESHOLD (задаёт Game) */
-    static leftClickThreshold: number = Mouse.GAME_CLICK_THRESHOLD;
     private static rightDownX: number = 0;
     private static rightDownY: number = 0;
     private static leftDownX: number = 0;
@@ -95,7 +91,7 @@ export class Mouse {
             Mouse.isLeftUp = Mouse.isLeftDownOnCanvas;
             const movedLeft = Math.hypot(event.pageX - Mouse.leftDownX, event.pageY - Mouse.leftDownY);
             Mouse.leftUpMoved = movedLeft;
-            Mouse.isLeftClick = Mouse.isLeftDownOnCanvas && movedLeft < Mouse.leftClickThreshold;
+            Mouse.isLeftClick = Mouse.isLeftDownOnCanvas && movedLeft < Mouse.DRAG_THRESHOLD;
             Mouse.isLeftDown = false;
             Mouse.isLeftDownOnCanvas = false;
             Mouse.isLeftCtrlDown = false;

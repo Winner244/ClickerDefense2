@@ -185,12 +185,7 @@ export class Game {
 		if (!Sandbox.isActive && !MapEditor.isActive) {
 			Units.updateCameraKeys(); //при выделении WASD ведут юнитов, а не камеру
 		}
-		// в игре микросдвиг мыши при клике (выбор юнита, удар по зверю) — всё ещё клик, а не перетаскивание карты;
-		// в редакторе карты прежние пороги
-		const clickThreshold = MapEditor.isActive ? Mouse.DRAG_THRESHOLD : Mouse.GAME_CLICK_THRESHOLD;
-		Mouse.leftClickThreshold = clickThreshold;
-		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive,
-			MapEditor.isActive ? Camera.PAN_THRESHOLD : clickThreshold);
+		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive);
 		if (Sandbox.isActive) {
 			drawsDiffMs = Sandbox.scaleTime(drawsDiffMs); //скорость/пауза времени песочницы (камера — по реальному)
 		}

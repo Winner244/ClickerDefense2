@@ -64,7 +64,7 @@ type Task =
     | { kind: 'chop'; tree: Tree; phase: 'go' | 'chop' | 'waitLog' | 'toLog' | 'deliver'; hits: number; wood: Wood | null }
     | { kind: 'gather'; source: ResourceMined; phase: 'go' | 'gather' | 'deliver'; picks: number }
     // auto — охота по приказу: после сдачи мяса житель сам ищет следующую добычу
-    | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean; isOrdered?: boolean } //isOrdered — цель указал игрок: на другую не переключаемся
+    | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean; isOrdered?: boolean; isFight?: boolean } //isOrdered — цель указал игрок: на другую не переключаемся; isFight — отбиваемся от хищника/монстра (лук, вплотную — меч)
     | { kind: 'huntWait'; scanMs: number } //охотник ждёт появления добычи
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
     | { kind: 'pickup'; load: ResourceCollected } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш
@@ -137,7 +137,7 @@ export class Villager {
 
     static readonly CHOP_HITS: number = 1; //ударов топором до выпадения бревна
     static readonly GATHER_PICKS: number = 5; //движений сбора до полной охапки
-    static readonly GATHER_AMOUNT: number = 5; //сколько еды приносит со сбора
+    static readonly GATHER_AMOUNT: number = 1; //сколько еды приносит со сбора
     static readonly WOOD_AMOUNT: number = 1; //сколько дерева в бревне
     private static readonly CARRY_HEIGHT: number = 0.45; //высота ноши в руках (доля роста от ног)
     private static readonly CARRY_BACK_HEIGHT: number = 0.8; //высота ноши при ходьбе вверх/вверх наискось — почти у головы
@@ -152,10 +152,10 @@ export class Villager {
     static readonly EAT_INTERVAL_MS: number = 60000; //раз в сколько мс житель съедает 1 еды
     static readonly EAT_AMOUNT: number = 1; //сколько еды съедает за раз
     static readonly STARVE_DAMAGE_PER_SEC: number = 0.05; //потеря здоровья без еды (с 10 до 0 за ~3 минуты)
-    static readonly MELEE_RANGE: number = 115; //хищник ближе (от центра до ног) — бьём топором
-    static readonly MONSTER_ALERT_RADIUS: number = 200; //ночной монстр (паук) ближе — нападаем первыми
-    static readonly MONSTER_BUILDING_ALERT_RADIUS: number = 500; //монстр ломает строение ближе — бежим его бить
-    static readonly MONSTER_GIVE_UP_RADIUS: number = 700; //монстр убежал дальше — бросаем погоню
+    static readonly MELEE_RANGE: number = 115; //хищник сам подошёл ближе (от центра до ног) — бьём мечом, иначе стреляем из лука
+    static readonly MONSTER_ALERT_RADIUS: number = 200; //ночной монстр (паук) ближе — стреляем первыми
+    static readonly MONSTER_BUILDING_ALERT_RADIUS: number = 500; //монстр ломает строение ближе — идём его обстреливать
+    static readonly MONSTER_GIVE_UP_RADIUS: number = 700; //хищник/монстр убежал дальше — бросаем бой
     private static readonly MONSTER_SCAN_MS: number = 250; //как часто житель высматривает монстров
     static readonly HELP_RADIUS: number = 1000; //жители ближе — бегут на помощь, когда на жителя напал хищник
     static readonly FEED_RANGE: number = 130; //с такого расстояния (от центра хищника до ног) житель оставляет мясо
@@ -787,7 +787,7 @@ export class Villager {
             if (this._dayTask.kind === 'idle') {
                 this._dayTask = { kind: 'walk', x: this.footX, y: this.footY }; //стоял без дела — утром вернётся на то же место
             }
-            if (this._task.kind === 'hunt' && this._task.phase === 'melee') {
+            if (this._task.kind === 'hunt' && (this._task.phase === 'melee' || this._task.isFight)) {
                 this._nightTask = this._task; //бой с хищником не бросаем
             }
             else {
@@ -893,7 +893,7 @@ export class Villager {
     private get isHuntingAtNight(): boolean {
         const t = this._task;
         return t.kind === 'huntWait'
-            || (t.kind === 'hunt' && (t.phase === 'chase' || t.phase === 'aim') && !(t.animal.isNocturnal && !t.animal.isDowned)); //на ночного монстра — и ночью
+            || (t.kind === 'hunt' && (t.phase === 'chase' || t.phase === 'aim') && !t.isFight && !(t.animal.isNocturnal && !t.animal.isDowned)); //на ночного монстра и в бою — и ночью
     }
 
     /** Вернуться к делу, брошенному на закате (если цели ещё есть) */
@@ -1229,7 +1229,7 @@ export class Villager {
         this.callForHelp(predator);
     }
 
-    /** Остальные жители в радиусе HELP_RADIUS от этого бегут на помощь и вступают в бой с напавшим хищником */
+    /** Остальные жители в радиусе HELP_RADIUS от этого обстреливают напавшего хищника из лука (меч — только если он сам подойдёт вплотную) */
     private callForHelp(predator: Animal): void {
         if (predator.isDowned || predator.isRemoved || predator.isTamed || predator.isAutoHuntExcluded) {
             return;
@@ -1239,15 +1239,15 @@ export class Villager {
                 continue;
             }
             const task = v._task;
-            if (task.kind === 'hunt' && task.phase === 'melee' && task.animal !== predator) {
+            if (task.kind === 'hunt' && (task.phase === 'melee' || task.isFight) && task.animal !== predator) {
                 continue; //уже дерётся с другим хищником
             }
-            v.engageMelee(predator);
+            v.engageFight(predator, false);
         }
     }
 
     /**
-     * Ночной монстр (дымный паук) рядом — нападаем первыми, не дожидаясь укуса:
+     * Ночной монстр (дымный паук) рядом — стреляем первыми, не дожидаясь укуса:
      * подошёл ближе MONSTER_ALERT_RADIUS или ломает строение ближе MONSTER_BUILDING_ALERT_RADIUS.
      * После боя житель вернётся к прерванному делу. true — вступил в бой.
      */
@@ -1258,7 +1258,7 @@ export class Villager {
         }
         this._monsterScanMs = 0;
         const t = this._task;
-        if (t.kind === 'hunt' && (t.phase === 'melee' || (t.animal.isNocturnal && t.animal.isPredator && !t.animal.isDowned))) {
+        if (t.kind === 'hunt' && (t.phase === 'melee' || t.isFight || (t.animal.isNocturnal && t.animal.isPredator && !t.animal.isDowned))) {
             return false; //уже дерётся или гонится за монстром
         }
         let best: Animal | null = null;
@@ -1286,18 +1286,32 @@ export class Villager {
         if (!best) {
             return false;
         }
-        this.engageMelee(best);
+        this.engageFight(best, false);
         return true;
     }
 
-    /** Перейти в ближний бой с хищником (если ещё не) */
+    /** Хищник/монстр ушёл от боя: дальше MONSTER_GIVE_UP_RADIUS и никого из жителей не кусает */
+    private isFightLost(animal: Animal): boolean {
+        return this.distanceTo(animal) > Villager.MONSTER_GIVE_UP_RADIUS && !animal.isAttackingVillager;
+    }
+
+    /** Перейти в ближний бой с хищником (он сам подошёл вплотную или укусил) */
     private engageMelee(predator: Animal): void {
+        this.engageFight(predator, true);
+    }
+
+    /**
+     * Вступить в бой с хищником/монстром: isMelee — сразу мечом (подошёл вплотную), иначе из лука
+     * (меч достанем, только если он сам подойдёт ближе MELEE_RANGE)
+     */
+    private engageFight(predator: Animal, isMelee: boolean): void {
         if (predator.isDowned || predator.isRemoved || predator.isTamed) {
             return;
         }
         const task = this._task;
         if (task.kind === 'hunt' && task.animal === predator) {
-            if (task.phase !== 'melee') {
+            task.isFight = true;
+            if (isMelee && task.phase !== 'melee') {
                 task.phase = 'melee';
                 this._actionMs = 0;
                 this._isAiming = false;
@@ -1308,14 +1322,15 @@ export class Villager {
         // охотник (в т.ч. ждущий добычу) после боя продолжит охоту; остальные — просто отбиваются
         const auto = (task.kind === 'hunt' && task.auto) || task.kind === 'huntWait';
         const fb = this._fightBack;
-        const isResumable = task.kind !== 'idle' && task.kind !== 'feed' && !(task.kind === 'hunt' && task.phase === 'melee');
+        const isResumable = task.kind !== 'idle' && task.kind !== 'feed' && !(task.kind === 'hunt' && (task.phase === 'melee' || task.isFight));
         const standBack: Task = { kind: 'walk', x: this.footX, y: this.footY }; //стоял без дела — после боя вернётся на то же место
         const back = fb && fb.fight === task ? fb.back : isResumable ? task : task.kind === 'idle' ? standBack : null; //бой с другим хищником — помним дело до первого боя
         const load = this.dropCarry(); //отбиваться с ношей в руках нельзя
         this.releaseAnimal();
         predator.huntedBy = this;
-        this._task = { kind: 'hunt', animal: predator, phase: 'melee', meat: 0, auto };
+        this._task = { kind: 'hunt', animal: predator, phase: isMelee ? 'melee' : 'chase', meat: 0, auto, isFight: true };
         this._actionMs = 0;
+        this._isAiming = false;
         this._isMeleeReady = false;
         this._fightBack = back ? { fight: this._task, back: load ? { kind: 'pickup', load } : back } : null;
     }
@@ -1961,9 +1976,17 @@ export class Villager {
             this._fightBack = null; //задание сменилось (приказ игрока, закат) — возвращаться некуда
         }
         else if (fb && task.phase !== 'deliver'
-            && (animal.isDowned || animal.isRemoved || animal.isTamed || task.phase === 'chase' || task.phase === 'aim')) {
+            && (animal.isDowned || animal.isRemoved || animal.isTamed
+                || ((task.phase === 'chase' || task.phase === 'aim') && (!task.isFight || this.isFightLost(animal))))) {
             this.resumeAfterFight(fb.back);
             return;
+        }
+        else if (!fb && task.isFight && (task.phase === 'chase' || task.phase === 'aim') && !animal.isDowned && this.isFightLost(animal)) {
+            task.isFight = false; //хищник ушёл от боя — дальше обычная охота (если житель охотник) или стоим
+            if (!task.auto && !task.isOrdered) {
+                this.stop();
+                return;
+            }
         }
         if (animal.isTamed && !animal.isDowned && task.phase !== 'deliver') {
             //зверь приручился, пока на него охотились, — бросаем охоту
@@ -1988,7 +2011,7 @@ export class Villager {
             }
             return;
         }
-        if ((task.phase === 'chase' || task.phase === 'aim') && !animal.isDowned && !task.isOrdered) {
+        if ((task.phase === 'chase' || task.phase === 'aim') && !animal.isDowned && !task.isOrdered && !task.isFight) {
             this._retargetMs += drawsDiffMs;
             if (this._retargetMs >= Villager.RETARGET_MS) {
                 this._retargetMs = 0;
@@ -2026,7 +2049,7 @@ export class Villager {
                     break;
                 }
                 if (animal.isPredator && this.distanceTo(animal) <= Villager.MELEE_RANGE) {
-                    this.engageMelee(animal); //хищник добежал — за топор
+                    this.engageMelee(animal); //хищник сам добежал вплотную — за меч
                     break;
                 }
                 this._actionMs += drawsDiffMs;
@@ -2047,9 +2070,9 @@ export class Villager {
                     break;
                 }
                 const dist = this.distanceTo(animal);
-                const pursuit = animal.isNocturnal ? Villager.MONSTER_GIVE_UP_RADIUS : Villager.MELEE_RANGE * 1.6; //за монстром бежим вплотную
-                if (dist > pursuit && !animal.isAttackingVillager) {
-                    task.phase = 'chase'; //хищник отбежал — снова лук (пока он кусает жителя, бежим на помощь вплотную)
+                if (dist > Villager.MELEE_RANGE * 1.6) {
+                    task.phase = 'chase'; //хищник отбежал — снова лук (за ним вплотную не бегаем)
+                    this._isMeleeReady = false;
                     break;
                 }
                 // встаём сбоку от хищника
