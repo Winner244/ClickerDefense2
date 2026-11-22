@@ -18,8 +18,8 @@ export class Camera {
     private static _panStartMouseX: number | null = null;
     private static _panStartMouseY: number | null = null;
     private static _isPanning: boolean = false;
-    /** Сдвиг курсора (px canvas), после которого зажатая кнопка начинает двигать карту */
-    private static readonly PAN_THRESHOLD: number = 5;
+    /** Сдвиг курсора (px canvas), после которого зажатая кнопка начинает двигать карту (редактор карты; в игре — panThreshold из update) */
+    static readonly PAN_THRESHOLD: number = 5;
     private static _isPaused: boolean = true;
     private static _isBlockMouseLogic: boolean = false;
     private static _boundOnKeyDown: (e: KeyboardEvent) => void;
@@ -164,7 +164,7 @@ export class Camera {
      * isAllowLeftPan — зажатая ЛКМ двигает карту; isAllowRightPan — зажатая ПКМ тоже двигает карту
      * (редактор карты; в игре ПКМ — рамка выделения жителей).
      */
-    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowLeftPan: boolean = false, isAllowRightPan: boolean = true): void {
+    static update(drawsDiffMs: number, isPaused: boolean, isBlockMouseLogic: boolean, isBlockPan: boolean = false, isAllowLeftPan: boolean = false, isAllowRightPan: boolean = true, panThreshold: number = Camera.PAN_THRESHOLD): void {
         Camera.setInputState(isPaused, isBlockMouseLogic);
 
         if (Camera._isPaused) {
@@ -193,7 +193,7 @@ export class Camera {
         }
 
         // Зажатая ЛКМ двигает карту (в игре и редакторе); ПКМ — только в редакторе. Ctrl+ЛКМ — рамка выделения, карту не двигает.
-        // Панорамирование начинается только после сдвига на PAN_THRESHOLD, чтобы обычный клик не дёргал карту.
+        // Панорамирование начинается только после сдвига на panThreshold, чтобы обычный клик не дёргал карту.
         const mx = Mouse.canvasX;
         const my = Mouse.canvasY;
         const isLeftPan = isAllowLeftPan && !isBlockPan && Mouse.isLeftDown && Mouse.isLeftDownOnCanvas && !Mouse.isLeftCtrlDown;
@@ -206,7 +206,7 @@ export class Camera {
             }
 
             if (!Camera._isPanning
-                && Math.hypot(mx - Camera._panStartMouseX, my - Camera._panStartMouseY) >= Camera.PAN_THRESHOLD) {
+                && Math.hypot(mx - Camera._panStartMouseX, my - Camera._panStartMouseY) >= panThreshold) {
                 Camera._isPanning = true;
                 Camera._lastPanMouseX = Camera._panStartMouseX;
                 Camera._lastPanMouseY = Camera._panStartMouseY;
