@@ -135,7 +135,7 @@ export class Villager {
     static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'butcher', 'bow', 'sword', 'death'];
     static readonly SPEED: number = 140; //скорость ходьбы (px/с)
 
-    static readonly CHOP_HITS: number = 5; //ударов топором до выпадения бревна
+    static readonly CHOP_HITS: number = 1; //ударов топором до выпадения бревна
     static readonly GATHER_PICKS: number = 5; //движений сбора до полной охапки
     static readonly GATHER_AMOUNT: number = 5; //сколько еды приносит со сбора
     static readonly WOOD_AMOUNT: number = 1; //сколько дерева в бревне

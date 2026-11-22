@@ -15,8 +15,8 @@ export class Gamer{
 
 	static readonly VILLAGER_FOOD_COST: number = 5; //сколько еды (мяса) стоит появление одного жителя
 
-    static wooodClicksRequired: number = 5; //количество кликов по дереву для получения древесины
-    static fruiteClicksRequired: number = 5; //количество кликов по фруктовому дереву для получения еды
+    static wooodClicksRequired: number = 1; //количество кликов по дереву для получения древесины
+    static fruiteClicksRequired: number = 1; //количество кликов по фруктовому дереву для получения еды
 
 	/** Ресурсы и население не меняются (песочница: ничего не сохраняем) */
 	static isFrozen: boolean = false;
