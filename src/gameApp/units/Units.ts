@@ -183,6 +183,11 @@ export class Units {
         window.addEventListener('beforeunload', Units.save);
     }
 
+    /** Больше не писать жителей в сохранение (редактор карты: жители в нём — устаревшая копия), до следующего loadSaved */
+    static stopSaving(): void {
+        Units.isLoaded = false;
+    }
+
     /** Восстановить жителей (после загрузки карты и строений): место, здоровье, груз и текущее дело */
     static loadSaved(): void {
         Units.villagers = [];

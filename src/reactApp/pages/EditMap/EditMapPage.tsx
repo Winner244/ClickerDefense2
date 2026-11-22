@@ -12,6 +12,8 @@ import { Ground } from '../../../gameApp/floor/Ground';
 import { Deer } from '../../../gameApp/animals/Deer';
 import { Hare } from '../../../gameApp/animals/Hare';
 import { Wolf } from '../../../gameApp/animals/Wolf';
+import { AnimalsStorage } from '../../../gameApp/animals/AnimalsStorage';
+import { Units } from '../../../gameApp/units/Units';
 
 import { ApplicationState } from '../../store';
 import * as SettingsStore from '../../store/SettingsStore';
@@ -60,6 +62,12 @@ export class EditMapPage extends React.Component<Props, State> {
         Deer.init();
         Hare.init();
         Wolf.init();
+        // игра сохраняется, и пока открыт редактор, игровые сохранения не пишутся: звери в редакторе — с карты,
+        // жители — устаревшая копия; иначе при переключении вкладок (TabSync) они затирают сохранение игры
+        Units.save();
+        AnimalsStorage.save();
+        Units.stopSaving();
+        AnimalsStorage.init();
         MapStorage.loadWorkingToResources();
         MapStorage.persistTempFromResources();
         MapEditor.enter();
@@ -76,6 +84,7 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setUiBlocked(false);
         MapEditor.exit();
         MapStorage.persistTempFromResources();
+        Game.reloadState(); //вернуть игру из сохранения (вместо мира редактора) и снова начать сохранять
         Game.pause();
         Menu.show();
 

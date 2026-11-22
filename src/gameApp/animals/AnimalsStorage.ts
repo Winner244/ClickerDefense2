@@ -54,6 +54,7 @@ export class AnimalsStorage {
     private static readonly SAVE_INTERVAL_MS: number = 1000;
     private static readonly _saved = new ObservableSavedValue<SavedAnimal[] | null>('animals', null);
     private static readonly _savedRespawn = new ObservableSavedValue<PendingRespawn[]>('animals_respawn', []);
+    private static readonly _savedPets = new ObservableSavedValue<SavedAnimal[]>('animals_pets', []); //домашние волки, пережившие сброс зверей (карту сохранили в редакторе)
     private static saveMs: number = 0;
     private static isLoaded: boolean = false; //сохраняем только после загрузки в игре (редактор карты не пишет)
     private static respawns: PendingRespawn[] = [];
@@ -69,8 +70,12 @@ export class AnimalsStorage {
         window.addEventListener('beforeunload', AnimalsStorage.save);
     }
 
-    /** Сбросить сохранение (карта изменена в редакторе — звери снова берутся с неё) */
+    /** Сбросить сохранение (карта изменена в редакторе — звери снова берутся с неё). Домашние волки остаются */
     static reset(): void {
+        const pets = (AnimalsStorage._saved.value ?? []).filter(a => a && a.type === 'wolf' && a.isTamed && !a.isDowned);
+        if (pets.length) {
+            AnimalsStorage._savedPets.value = [...(AnimalsStorage._savedPets.value ?? []), ...pets];
+        }
         AnimalsStorage.isLoaded = false;
         AnimalsStorage.respawns = [];
         AnimalsStorage.roster = [];
@@ -109,8 +114,25 @@ export class AnimalsStorage {
                 .filter(r => r && [r.spawnX, r.spawnY, r.at].every(Number.isFinite))
                 .map(({ ms, ...r }: PendingRespawn & { ms?: number }) => ({ ...r, at: Math.min(r.at, Date.now() + AnimalsStorage.RESPAWN_MS) }));
         }
+        else {
+            AnimalsStorage.restorePets(); //звери взяты с карты — возвращаем к ним домашних волков (ключ чистится при первой записи)
+        }
         AnimalsStorage.isLoaded = true;
         AnimalsStorage.queueMissing();
+    }
+
+    private static restorePets(): void {
+        (AnimalsStorage._savedPets.value ?? []).forEach(item => {
+            try {
+                const animal = AnimalsStorage.spawn(item);
+                if (animal) {
+                    Animals.add(animal);
+                }
+            }
+            catch (error) {
+                console.error('AnimalsStorage.restorePets error', error);
+            }
+        });
     }
 
     /** Зверь с карты пропал (нет ни живого, ни туши, ни таймера) — ставим таймер респавна */
@@ -166,6 +188,9 @@ export class AnimalsStorage {
             return;
         }
         AnimalsStorage._saved.value = AnimalsStorage.serialize();
+        if (AnimalsStorage._savedPets.value?.length) {
+            AnimalsStorage._savedPets.value = []; //домашние волки теперь в основном сохранении
+        }
         AnimalsStorage._savedRespawn.value = AnimalsStorage.respawns.map(r => ({ ...r, at: Math.round(r.at) }));
     }
 

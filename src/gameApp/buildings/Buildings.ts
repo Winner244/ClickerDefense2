@@ -90,7 +90,7 @@ export class Buildings {
         items.forEach(item => {
             const type = Buildings.available.find(t => t.key === item.type);
             if (type && Number.isFinite(item.col) && Number.isFinite(item.row)) {
-                const b = Buildings.addBuilding(type, item.col, item.row);
+                const b = Buildings.addBuilding(type, item.col, item.row, true);
                 if (Number.isFinite(item.health)) {
                     b.health = Math.max(1, Math.min(Building.HEALTH_MAX, item.health!));
                 }
@@ -113,13 +113,21 @@ export class Buildings {
         Buildings._saved.value = Buildings.serialize();
     }
 
-    private static clearUnder(footprint: Rect): void {
+    private static clearUnder(footprint: Rect, isRestore: boolean = false): void {
         Buildings.getResourcesUnder(footprint).forEach(r => Resources.DestroyResource(r.id));
-        Buildings.getAnimalsUnder(footprint).forEach(a => Animals.removeById(a.id));
+        Buildings.getAnimalsUnder(footprint).forEach(a => {
+            if (isRestore) {
+                //загрузка сохранения: зверь стоял вплотную к строению (например, домашний волк упёрся в шалаш) — выталкиваем вниз, а не удаляем
+                a.y += footprint.bottom + 2 - Buildings.getAnimalBody(a).top;
+            }
+            else {
+                Animals.removeById(a.id);
+            }
+        });
     }
 
-    private static addBuilding(type: BuildingType, col: number, row: number): Building {
-        Buildings.clearUnder(Building.getFootprint(type, col, row));
+    private static addBuilding(type: BuildingType, col: number, row: number, isRestore: boolean = false): Building {
+        Buildings.clearUnder(Building.getFootprint(type, col, row), isRestore);
         const b = type.create(col, row);
         Buildings.all.push(b);
         return b;
