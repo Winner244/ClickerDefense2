@@ -63,12 +63,15 @@ def parse_args():
                         "снятой той же камерой (движение из 3D, цвет из 2D)")
     p.add_argument("--flow", action="append", default=[], help="ракурс=файл.npy из flow_align.py (совмещение деталей с 2D)")
     p.add_argument("--action", default="walk", choices=["walk", "bow"], help="walk — цикл шага; bow — стрельба из лука [прицел, выстрел]")
-    p.add_argument("--bow-aim", default="30,18",
+    p.add_argument("--bow-aim", default="45,12",
                    help="лук: направление стрелы — поворот от «вперёд» (-Y) к левому боку (+X) и наклон вниз, градусы")
-    p.add_argument("--bow-len", type=float, default=0.9, help="лук: длина, доля роста")
-    p.add_argument("--bow-grip", type=float, default=0.32, help="лук: хват — доля длины от нижнего конца")
+    p.add_argument("--bow-len", type=float, default=0.78, help="лук: длина, доля роста")
+    p.add_argument("--bow-grip", type=float, default=0.36, help="лук: хват — доля длины от нижнего конца")
     p.add_argument("--bow-lean", type=float, default=0.2, help="лук: наклон верха к спине")
-    p.add_argument("--bow-hand", default="0.15,0.18,-0.27",
+    p.add_argument("--bow-elbow", default="-1,0,0.35", help="лук: направление плеча тянущей руки в мировых осях (x, y, z)")
+    p.add_argument("--bow-head", default="0,30", help="лук: голова — доп. поворот к цели и подъём лица, градусы")
+    p.add_argument("--bow-thick", type=float, default=0.032, help="лук: толщина плеча")
+    p.add_argument("--bow-hand", default="0.04,0.1,-0.12",
                    help="лук: тянущая рука от шеи — к правому плечу, вперёд к цели, вверх")
     p.add_argument("--bow-cant", type=float, default=40, help="лук: наклон вбок от вертикали, градусы")
     p.add_argument("--bow-turn", type=float, default=50, help="лук: корпус боком к цели, градусы")
@@ -79,6 +82,8 @@ def parse_args():
     p.add_argument("--world", type=float, default=0.3, help="рассеянный свет (серый — разбеливает цвет)")
     a = p.parse_args(argv)
     a.bow_hand = [float(v) for v in a.bow_hand.split(",")]
+    a.bow_elbow = [float(v) for v in a.bow_elbow.split(",")]
+    a.bow_head = [float(v) for v in a.bow_head.split(",")]
     a.mesh, a.rig = os.path.abspath(a.mesh), os.path.abspath(a.rig)
     return a
 
@@ -181,8 +186,8 @@ def slim(co, sl):
     print("похудел: торс, живот, ноги")
 
 
-BOW_COLORS = {"bow": (122, 80, 50), "grip": (70, 50, 40), "string": (96, 80, 66),
-              "arrow": (112, 78, 48), "head": (85, 82, 80)}   # с игрового листа act_bow_down
+BOW_COLORS = {"bow": (150, 96, 56), "grip": (58, 40, 30), "string": (42, 38, 36),
+              "arrow": (132, 92, 56), "head": (52, 52, 55), "fletch": (150, 140, 120)}   # с игрового листа act_bow_down
 
 
 def flat_mat(name, rgb, emission):
@@ -223,7 +228,8 @@ def bow_setup(arm, pose, rot, a, H):
     phi, theta = (math.radians(float(v)) for v in a.bow_aim.split(","))
     A = Vector((math.sin(phi) * math.cos(theta), -math.cos(phi) * math.cos(theta), -math.sin(theta)))
     Ah = Vector((A.x, A.y, 0)).normalized()
-    mats = {k: flat_mat(k, c, a.emission) for k, c in BOW_COLORS.items()}
+    # дерево лука и стрелы — со светом сцены (блик вдоль плеча, как на эталоне), остальное — ровный цвет
+    mats = {k: flat_mat(k, c, a.emission * (0.45 if k in ("bow", "arrow", "head") else 1.0)) for k, c in BOW_COLORS.items()}
 
     def empty(name):
         e = bpy.data.objects.new(name, None)
@@ -250,8 +256,8 @@ def bow_setup(arm, pose, rot, a, H):
             pb.location = (0, 0, 0)
         rot(pose["hips"], Z, -a.bow_turn * 0.5)            # левое плечо к цели
         rot(pose["chest"], Z, -a.bow_turn * 0.5)
-        rot(pose["head"], Z, a.bow_turn * 0.6)            # голова к цели
-        rot(pose["spine"], X, -3)
+        # голова вдоль стрелы: поворот к цели и чуть вверх — лицо видно камере сверху
+        rot(pose["head"], Z, a.bow_turn * 0.9 + a.bow_head[0], X, -a.bow_head[1])
         for s_ in ("L", "R"):
             nar = a.narrow if s_ == "L" else -a.narrow
             rot(pose[f"thigh.{s_}"], X, 0, Y, -nar * 0.4)  # стойка: ноги шире, чем при ходьбе
@@ -263,18 +269,13 @@ def bow_setup(arm, pose, rot, a, H):
         SL, SR, neck = P("upper_arm.L"), P("upper_arm.R"), P("head")
         L1, L2 = pose["upper_arm.R"].bone.length, pose["forearm.R"].bone.length
         t_aim.location = SL + A * 3
-        # под подбородком, к правому плечу (как на эталоне act_bow_down)
-        hand = Vector((neck.x, neck.y, neck.z + a.bow_hand[2])) + Ah * a.bow_hand[1] + Ah.cross(Z) * a.bow_hand[0]
+        # тянущая рука как на эталоне: плечо вверх и в сторону (локоть выше плеча), предплечье к подбородку
+        edir = Vector(a.bow_elbow).normalized()   # в мировых осях: -X — к правому боку (на экране влево)
+        elbow = SR + edir * L1
+        chin = Vector((neck.x, neck.y, neck.z + a.bow_hand[2])) + Ah * a.bow_hand[1] + Ah.cross(Z) * a.bow_hand[0]
+        hand = elbow + (chin - elbow).normalized() * L2
         if release:
-            hand += -Ah * 0.04 + Vector((0, 0, 0.01))
-        d = hand - SR
-        dist = min(d.length, L1 + L2 - 1e-3)
-        dn = d.normalized()
-        center = P("hips")
-        out = Vector((SR.x - center.x, SR.y - center.y, 0)).normalized() + Vector((0, 0, 0.3))
-        pole = (out - dn * out.dot(dn)).normalized()
-        ea = (L1 ** 2 - L2 ** 2 + dist ** 2) / (2 * dist)
-        elbow = SR + dn * ea + pole * math.sqrt(max(L1 ** 2 - ea ** 2, 0))
+            hand += -Ah * 0.03
         t_elbow.location, t_draw.location = elbow, hand
         for e in (t_aim, t_elbow, t_draw):
             e.keyframe_insert("location", frame=fi)
@@ -282,25 +283,30 @@ def bow_setup(arm, pose, rot, a, H):
         grip = (P("hand.L") + P("hand.L", True)) / 2
         nock = (P("hand.R") + P("hand.R", True)) / 2
         Lb, depth = a.bow_len * H, (0.42 if not release else 0.3) * a.bow_len
-        # плоскость лука — вертикаль, перпендикулярная стреле; при наклоне вбок (cant) — повёрнута вокруг стрелы
         Zp = (Z - A * Z.dot(A) + Y * a.bow_lean).normalized()   # верх лука к спине — на экране лук длиннее
         cant = math.radians(a.bow_cant)
         Zb = Zp * math.cos(cant) + A.cross(Zp).normalized() * math.sin(cant)
-        # дуга к лучнику, концы загнуты вперёд (рекурсивный лук, как на эталоне)
-        # хват в нижней части лука: верхнее плечо длиннее (доля a.bow_grip от низа)
+        # хват в нижней части лука: верхнее плечо длиннее (доля a.bow_grip от низа); дуга к лучнику, концы загнуты
         lo, hi = -a.bow_grip * Lb, (1 - a.bow_grip) * Lb
-        limb = []
-        for sv in np.linspace(lo, hi, 41):
+
+        def at(sv, dp=depth):
             t = sv / (hi if sv > 0 else -lo)
-            limb.append(grip + Zb * sv - A * depth * t * t + A * 0.04 * (max(0.0, abs(t) - 0.8) / 0.2) ** 2)
-        objs = [tube(f"bow{fi}", limb, 0.028, mats["bow"]),
-                tube(f"grip{fi}", [grip - Zb * 0.06, grip + Zb * 0.06], 0.022, mats["grip"])]
+            return grip + Zb * sv - A * dp * t * t + A * 0.04 * (max(0.0, abs(t) - 0.8) / 0.2) ** 2
+
+        limb = [at(sv) for sv in np.linspace(lo, hi, 61)]
+        objs = [tube(f"bow{fi}", limb, a.bow_thick, mats["bow"])]
+        # тёмные кожаные обмотки: хват, верхнее плечо у конца, наконечники-зацепы
+        for k, (u0, u1, rad) in enumerate(((-0.07, 0.07, 1.25), (0.8, 0.86, 1.15), (0.97, 1.0, 1.1), (-1.0, -0.96, 1.1))):
+            band = [at(u * (hi if u > 0 else -lo)) for u in np.linspace(u0, u1, 6)]
+            objs.append(tube(f"band{fi}_{k}", band, a.bow_thick * rad, mats["grip"]))
         top, bot = limb[-1], limb[0]
-        objs.append(tube(f"string{fi}", [top, nock, bot] if not release else [top, bot], 0.0045, mats["string"]))
+        objs.append(tube(f"string{fi}", [top, nock, bot] if not release else [top, bot], 0.0035, mats["string"]))
         if not release:
-            tip = grip + A * 0.3
-            objs.append(tube(f"arrow{fi}", [nock - A * 0.03, tip], 0.008, mats["arrow"]))
-            objs.append(tube(f"head{fi}", [tip, tip + A * 0.035, tip + A * 0.07], 0.02, mats["head"], taper=True))
+            ad = (grip - nock).normalized()            # стрела от тетивы через хват
+            tip = grip + ad * 0.34
+            objs.append(tube(f"arrow{fi}", [nock - ad * 0.05, tip], 0.012, mats["arrow"]))
+            objs.append(tube(f"head{fi}", [tip, tip + ad * 0.06, tip + ad * 0.13], 0.045, mats["head"], taper=True))
+            objs.append(tube(f"fletch{fi}", [nock - ad * 0.04, nock + ad * 0.1], 0.016, mats["fletch"]))
         sets.append((fi, objs))
     for fi, objs in sets:
         for ob in objs:
@@ -549,7 +555,7 @@ def main():
         except TypeError:
             continue
     sc.render.film_transparent = True
-    sc.render.resolution_x = int(a.res * 0.8)
+    sc.render.resolution_x = int(a.res * (1.3 if a.action == "bow" else 0.8))   # лук и стрела шире фигуры
     sc.render.resolution_y = a.res
     sc.view_settings.view_transform = "Standard"
     world = bpy.data.worlds.new("W")
@@ -561,7 +567,7 @@ def main():
     sc.collection.objects.link(sun)
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = H * 1.25
+    cam.data.ortho_scale = H * 1.25 * (1.3 / 0.8 if a.action == "bow" else 1.0)   # ortho_scale — по широкой стороне
     sc.collection.objects.link(cam)
     sc.camera = cam
     center = Vector((0, 0, zmin + H * 0.45))
