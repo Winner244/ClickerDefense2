@@ -9,11 +9,8 @@ import { PlantInfo } from '../../../gameApp/gamer/PlantInfo';
 import { Planting, PlantType } from '../../../gameApp/resources/Planting';
 import { Science } from '../../../gameApp/gameSystems/Science';
 
-import woodImg from '../../../assets/img/resources/wood/wood1.png';
-import foodImg from '../../../assets/img/resources/food/meat.png';
 
 import s from '../CreatureDialog/CreatureDialog.module.scss';
-import p from './PlantDialog.module.scss';
 
 type Props = SettingsStore.SettingsState;
 
@@ -21,7 +18,7 @@ type State = {
     target: PlantType | null;
 };
 
-/** Окно дерева/куста (ПКМ по растению): описание, цена посадки, «Изучить» / «Забыть» */
+/** Окно дерева/куста (ПКМ по растению): описание, «Изучить» / «Забыть» */
 class PlantDialog extends React.Component<Props, State> {
     state: State = { target: PlantInfo.target };
 
@@ -77,11 +74,6 @@ class PlantDialog extends React.Component<Props, State> {
         }
         const lang = this.props.language.PlantInfo;
         const nameKey = Planting.nameKey(target);
-        const resLang = this.props.language.BuildingsSettings;
-        const cost = [
-            { img: woodImg, label: resLang.WoodLabel, amount: target.cost.wood ?? 0 },
-            { img: foodImg, label: resLang.FoodLabel, amount: target.cost.food ?? 0 },
-        ].filter(c => c.amount > 0);
 
         return (
             <div className="noselect">
@@ -93,17 +85,6 @@ class PlantDialog extends React.Component<Props, State> {
                             <div className={s.dialog__info}>
                                 <div className={s.dialog__title}>{this.props.language.ActionsPanel.Plants[nameKey]}</div>
                                 <div className={s.dialog__text}>{lang.Descriptions[nameKey]}</div>
-                                <div className={s.dialog__stats}>
-                                    <div className={clsx(s.dialog__stat, p.cost)}>
-                                        {lang.PlantCostLabel}:
-                                        {cost.map(c => (
-                                            <span key={c.img} className={p.cost__item}>
-                                                <img className={clsx(p.cost__icon, 'nodrag')} src={c.img} alt={c.label} />
-                                                <b>{c.amount}</b>
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
                             </div>
                         </div>
                         <div className={s.dialog__tame}>{this.renderAction(target)}</div>

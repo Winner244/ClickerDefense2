@@ -94,7 +94,6 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             Bush: 'Decorative bush.',
             BerryBush: 'Berries are picked from it — food.'
         },
-        PlantCostLabel: 'Planting',
         LearnLabel: 'Learn',
         ForgetLabel: 'Forget',
         ForgetHint: 'To remove it from the building list',

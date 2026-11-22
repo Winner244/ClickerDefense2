@@ -94,7 +94,6 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             Bush: 'Декоративный куст.',
             BerryBush: 'С куста собирают ягоды — еду.'
         },
-        PlantCostLabel: 'Посадка',
         LearnLabel: 'Изучить',
         ForgetLabel: 'Забыть',
         ForgetHint: 'Чтобы убрать из списка строительства',
