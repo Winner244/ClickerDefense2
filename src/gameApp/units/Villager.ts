@@ -39,9 +39,9 @@ import ActButcherImage from '../../assets/img/units/villager/act_butcher.png'; /
 // стрельба из лука — 2 ракурса, оба целятся вправо (влево — зеркало): кадры [натянул, выстрелил]
 import ActBowDownImage from '../../assets/img/units/villager/act_bow_down.png'; //вниз-вправо
 import ActBowUpImage from '../../assets/img/units/villager/act_bow_up.png'; //вверх-вправо
-import ActBowFrontImage from '../../assets/img/units/villager/act_bow_front.png'; //вниз (к нам), из 3D
-import ActBowLeftImage from '../../assets/img/units/villager/act_bow_left.png'; //влево, из 3D
-import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png'; //вверх (от нас), из 3D
+import ActBowFrontImage from '../../assets/img/units/villager/act_bow_front.png'; //вниз (к нам), из 3D-модели лучника
+import ActBowRightImage from '../../assets/img/units/villager/act_bow_right.png'; //вправо, из 3D-модели лучника
+import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png'; //вверх (от нас), из 3D-модели лучника
 // бой мечом — 5 ракурсов: кадры [замах, удар]
 import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left.png';
 import ActSwordFrontLeftImage from '../../assets/img/units/villager/act_sword_front_left.png';
@@ -116,7 +116,7 @@ const images = {
     actBowDown: new Image(),
     actBowUp: new Image(),
     actBowFront: new Image(),
-    actBowLeft: new Image(),
+    actBowRight: new Image(),
     actBowBack: new Image(),
 };
 
@@ -267,14 +267,14 @@ export class Villager {
             images.actBowDown.src = ActBowDownImage;
             images.actBowUp.src = ActBowUpImage;
             images.actBowFront.src = ActBowFrontImage;
-            images.actBowLeft.src = ActBowLeftImage;
+            images.actBowRight.src = ActBowRightImage;
             images.actBowBack.src = ActBowBackImage;
             swordImages.left.src = ActSwordLeftImage;
             swordImages.frontLeft.src = ActSwordFrontLeftImage;
             swordImages.front.src = ActSwordFrontImage;
             swordImages.backLeft.src = ActSwordBackLeftImage;
             swordImages.back.src = ActSwordBackImage;
-            [images.actChop, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowLeft, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            [images.actChop, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowRight, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
             Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
             Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
@@ -2248,7 +2248,7 @@ export class Villager {
     }
 
     /** Лук: натянул тетиву (aiming) или выстрелил. 8 направлений по 45° (границы через 22.5°):
-     *  вбок — act_bow_left (целится влево, вправо — зеркало), вниз/вверх — act_bow_front/back,
+     *  вбок — act_bow_right (целится вправо, влево — зеркало), вниз/вверх — act_bow_front/back,
      *  наискось — act_bow_down/up (целятся вправо, влево — зеркало) */
     private bowSprite(isAiming: boolean): SheetSprite {
         const frame = isAiming ? 0 : 1;
@@ -2256,7 +2256,7 @@ export class Villager {
         const ay = Math.abs(this._faceY);
         const t = 0.414; //tg 22.5°
         if (ay <= ax * t) {
-            return { img: images.actBowLeft, frame, flip: this._faceX > 0 ? -1 : 1 };
+            return { img: images.actBowRight, frame, flip: this._faceX > 0 ? 1 : -1 };
         }
         if (ax <= ay * t) {
             return { img: this._faceY > 0 ? images.actBowFront : images.actBowBack, frame, flip: 1 };

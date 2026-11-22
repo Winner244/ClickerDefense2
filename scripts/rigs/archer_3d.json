@@ -1,0 +1,14 @@
+{
+  "_comment": "Лучник (models3d/villager/archer_color.glb): точки в координатах Blender (z вверх, лицо к -Y). Тетива найдена по форме (тонкие нити, archer_strands.npy), концы нитей — у лица/груди и у концов лука; стрела — от кисти до наконечника.",
+  "arrow_tip": [0.747, -0.601, 0.117],
+  "arrow_nock": [-0.07, -0.1, 0.44],
+  "string_top": [0.29, -0.196, 0.9],
+  "string_bottom": [0.14, -0.278, -0.36],
+  "strands": "archer_strands.npy",
+  "strand_r": 0.016,
+  "arrow_r": 0.045,
+  "keep": [[-0.07, -0.1, 0.44], [0.42, -0.42, 0.22]],
+  "keep_r": 0.07,
+  "string_width": 0.004,
+  "string_color": [40, 36, 34]
+}

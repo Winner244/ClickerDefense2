@@ -153,7 +153,9 @@ def main():
         u = (hu - (hu.min() + hu.max()) / 2) * s + (bx0 + bx1) / 2
         v = (hv.max() - hv) * s + by0
         w = (np.clip(no @ d, 0, 1) + 0.05) ** a.power * vis * float(weight)
-        acc += sample(img, u, v) * w[:, None]
+        smp = sample(img, u, v)
+        w = w * (smp.min(1) < 0.9)   # белый фон (вне фигуры на картинке) не брать — иначе белые пятна
+        acc += smp * w[:, None]
         k = len([x for x in a.view[:a.view.index(spec)]])
         better = w > best_w
         best_w[better], best_k[better] = w[better], k

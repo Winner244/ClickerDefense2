@@ -74,3 +74,28 @@ python scripts/sheet_from_renders.py --name villager3d_bow --suffixes 0,1 --scal
 ```
 
 `skin2d/left.png` — кадр «стоит» игрового `villager_left.png`. Лук к нам/от нас наклонён (`--bow-cant 40`), в профиль — вертикально (иначе ребром к камере).
+
+### Лук: модель лучника (используется в игре)
+
+Прежний вариант с позой на скелете заменён: модель сгенерирована прямо из кадра-эталона `act_bow_down` (исходник `archer_source.png` = `act_bow_front_a`), поза, лук, стрела и тетива — в самой сетке.
+
+| Файл | Что это |
+|---|---|
+| `archer_source.png` | исходник эталона (прицел наискось вниз, 1024 px) |
+| `archer_shape.glb` / `archer_color.glb` | форма Hunyuan3D (`--octree 384`) / с цветом (проекция эталона + виды жителя) |
+| `archer_strands.npy` | вершины натянутой тетивы (найдены по форме — тонкие нити) |
+| `archer.blend` | сцена рендера: прицел и выстрел (без стрелы, тетива прямая) |
+
+Точки стрелы и тетивы — `scripts/rigs/archer_3d.json`.
+
+```powershell
+python scripts/hunyuan3d_shape.py $M/archer_source.png --name archer --octree 384          # -> temp/archer_3d.glb
+& $B -b --python scripts/blender_project_texture.py -- --mesh $T/archer_3d.glb --view $M/archer_source.png:0:0:4 `
+    --view $T/villager_flat_front.png:0:0:0.3 --view $T/villager_back.png:180:20:1 --view $T/villager_left.png:90:20:1 `
+    --view $T/villager_right.png:-90:20:1 --out $M/archer_color.glb
+& $B -b --python scripts/blender_archer.py -- --mesh $M/archer_color.glb --rig scripts/rigs/archer_3d.json --name archer --views down=45,up=270,right=315
+python scripts/sheet_from_renders.py --name archer --suffixes 0,1 --scale 0.405 --no-fill `
+    --map "down=$U/act_bow_front.png" --map "up=$U/act_bow_back.png" --map "right=$U/act_bow_right.png"
+```
+
+Вбок — `act_bow_right` (влево — зеркало в коде), наискось — прежние 2D `act_bow_down/up`.
