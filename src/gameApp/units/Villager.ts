@@ -1632,7 +1632,10 @@ export class Villager {
     /** Донести груз: true — сдан */
     private deliver(drawsDiffMs: number, building?: Building): boolean {
         const target = this.getDropTarget(building);
-        if (target && !target.reached) {
+        if (!target) {
+            return false; //сдать некуда (нет шалаша) — стоит с ношей и ждёт, пока построят
+        }
+        if (!target.reached) {
             this.moveTo(target.x, target.y, drawsDiffMs, 2);
             return false;
         }
