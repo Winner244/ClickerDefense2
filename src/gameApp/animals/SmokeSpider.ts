@@ -14,6 +14,8 @@ import { AnimalsNight } from "./AnimalsNight";
 import { DayNight } from "../gameSystems/DayNight";
 import { DayNightSettings } from "../gameSystems/DayNightSettings";
 import { SmokeSpiderSettings as S } from "./SmokeSpiderSettings";
+import { AudioSystem } from "../gameSystems/AudioSystem";
+import explosionSound from '../../assets/sounds/explosion.mp3';
 
 import ImageInitial from '../../assets/img/monsters/smokespider/initial.png';
 import ImageWalkLeft from '../../assets/img/monsters/smokespider/walk_left.png';
@@ -100,6 +102,7 @@ export class SmokeSpider extends Animal {
     private _attackMs: number = 0; //сколько осталось до конца удара (< 0 — пауза после удара)
     private _isStrikeApplied: boolean = false;
     private _dissipateMs: number = 0;
+    private _isRestoring: boolean = false; //восстановление из сохранения — без звука гибели
     private _puffs: SmokePuff[] = [];
     private _puffAccMs: number = 0;
     private _burnPerMs: number = 0; //урон от рассвета в мс (считается в начале рассвета)
@@ -136,6 +139,7 @@ export class SmokeSpider extends Animal {
     }
 
     static init(): void {
+        AudioSystem.load(explosionSound);
         if (SmokeSpider.imageHandler.isEmpty && !SmokeSpider.imageCollection.length) {
             const empty = () => ({ image: new Image(), frames: 0 });
             const sides = () => ({ imageTop: empty(), imageBottom: empty(), imageLeft: empty(), imageLeftTop: empty(), imageLeftBottom: empty() });
@@ -184,6 +188,12 @@ export class SmokeSpider extends Animal {
         return S.CREATURE_DAMAGE / ((SmokeSpider.FRAMES * SmokeSpider.ATTACK_FRAME_MS + S.ATTACK_PAUSE_MS) / 1000);
     }
 
+    restoreSaved(health: number, isDowned: boolean, butcherClicks: number): void {
+        this._isRestoring = true;
+        super.restoreSaved(health, isDowned, butcherClicks);
+        this._isRestoring = false;
+    }
+
     /** Стрела не пугает: продолжает нападать */
     protected onHuntHit(fromX: number, fromY: number): void { }
 
@@ -212,6 +222,9 @@ export class SmokeSpider extends Animal {
      */
     protected fallDown(): void {
         super.fallDown();
+        if (this._health <= 0 && !this._isRestoring) {
+            AudioSystem.playAt(this.centerX, this.centerY, explosionSound, 100, 1, true); //побеждён (оружие или рассвет), не при загрузке и не при мгновенном рассеянии днём
+        }
         this.isRemoved = true;
         this.angle = 0;
         this._prey = null;

@@ -2,6 +2,8 @@ import { Draw } from '../gameSystems/Draw';
 import type { Animal } from '../animals/Animal';
 
 import ArrowImage from '../../assets/img/units/arrow.png';
+import arrowStrikeSound from '../../assets/sounds/arrow_strike.mp3';
+import { AudioSystem } from '../gameSystems/AudioSystem';
 
 type FlyingArrow = {
     target: Animal; //в кого выстрелили: стрела всегда попадает в него
@@ -34,6 +36,7 @@ export class Arrows {
         if (!Arrows.image.src) {
             Arrows.image.src = ArrowImage;
         }
+        AudioSystem.load(arrowStrikeSound);
     }
 
     /** Выпустить стрелу в животное: летит в точку на его теле (непрозрачный пиксель текущего кадра), где оно сейчас */
@@ -41,6 +44,7 @@ export class Arrows {
         const aim = target.randomBodyPoint() ?? { x: target.centerX, y: target.centerY };
         const angle = Math.atan2(aim.y - fromY, aim.x - fromX);
         const dist = Math.hypot(aim.x - fromX, aim.y - fromY);
+        AudioSystem.playAt(fromX, fromY, arrowStrikeSound, 100, 1, true); //выстрел: клик луком или житель
         Arrows._all.push({
             target, x: fromX, y: fromY, aimX: aim.x, aimY: aim.y, fromX, fromY, angle,
             fadePx: Math.min(Arrows.FADE_PX, dist * Arrows.FADE_SHARE), shooter,
