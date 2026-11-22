@@ -61,6 +61,8 @@ def parse_args():
     p.add_argument("--skin", action="append", default=[],
                    help="ракурс=картинка: перед рендером ракурса перекрасить модель этой 2D-картинкой «стоит», "
                         "снятой той же камерой (движение из 3D, цвет из 2D)")
+    p.add_argument("--flow", action="append", default=[], help="ракурс=файл.npy из flow_align.py (совмещение деталей с 2D)")
+    p.add_argument("--mirror-arm", default="", help="ракурсы через запятую: дальняя рука раскрашивается как ближняя")
     p.add_argument("--emission", type=float, default=0.7, help="доля собственного цвета (свет, запечённый в картинки)")
     p.add_argument("--sun", type=float, default=1.5, help="сила солнца (объём при движении)")
     p.add_argument("--world", type=float, default=0.3, help="рассеянный свет (серый — разбеливает цвет)")
@@ -75,7 +77,7 @@ def seg_dist(p, a, b):
     return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
 
 
-def recolor(me, cattr, base, co, no, path, d, yr, a):
+def recolor(me, cattr, base, co, no, path, d, yr, a, flow=None, mirror_arm=None):
     """Цвет из 2D-картинки «стоит», снятой камерой d: видимые с камеры вершины берут цвет картинки,
     остальные — прежний цвет модели. Рамка проекции подгоняется под рамку фигуры отдельно по ширине и высоте."""
     img, (bx0, bx1, by0, by1) = load_image(os.path.abspath(path))
@@ -92,9 +94,29 @@ def recolor(me, cattr, base, co, no, path, d, yr, a):
     hu, hv = co @ right, co @ up
     u = (hu - hu.min()) / (hu.max() - hu.min()) * (bx1 - bx0) + bx0
     v = (hv.max() - hv) / (hv.max() - hv.min()) * (by1 - by0) + by0
+    if flow:   # точное совмещение деталей с 2D (scripts/flow_align.py)
+        f = sample(np.load(os.path.abspath(flow)), u, v)
+        u, v = u + f[:, 0], v + f[:, 1]
     col = sample(img, u, v)
     lin = np.where(col <= 0.04045, col / 12.92, ((col + 0.055) / 1.055) ** 2.4)
     alpha = (vis * np.clip(facing / 0.2, 0, 1))[:, None]
+    if mirror_arm is not None:
+        # дальняя рука на 2D закрыта телом — берёт раскраску ближней (перчатка, кожа, рукав) по зеркалу x
+        from mathutils.kdtree import KDTree
+        x, z = co[:, 0], co[:, 2]
+        ax = np.abs(x)
+        arm = ((ax > mirror_arm["arm_min_x"]) & (z > mirror_arm["arm_bottom_z"]) & (z < mirror_arm["arm_split_z"]))             | ((ax > mirror_arm["shoulder_x"]) & (z >= mirror_arm["arm_split_z"]) & (z < mirror_arm["shoulder_z"]))
+        far_s = -np.sign(math.sin(yr))
+        near = np.nonzero(arm & (x * far_s < 0))[0]
+        far = np.nonzero(arm & (x * far_s > 0))[0]
+        kd = KDTree(len(near))
+        for k, i in enumerate(near):
+            kd.insert(co[i].tolist(), k)
+        kd.balance()
+        src = np.array([near[kd.find((-co[i, 0], co[i, 1], co[i, 2]))[1]] for i in far])
+        lin[far] = lin[src]
+        alpha[far] = alpha[src]
+        print(f"дальняя рука: {len(far)} вершин раскрашены как ближняя")
     if cattr.domain == "CORNER":   # цвет по углам треугольников: значения вершин -> углы
         lv = np.empty(len(me.loops), np.int32)
         me.loops.foreach_get("vertex_index", lv)
@@ -103,6 +125,44 @@ def recolor(me, cattr, base, co, no, path, d, yr, a):
     out[:, :3] = base[:, :3] * (1 - alpha) + lin * alpha
     cattr.data.foreach_set("color", out.ravel())
     print(f"{path}: цвет из 2D у {vis.sum()} вершин")
+
+
+def ramp(v, a, b):
+    """0 при v<=a, 1 при v>=b (плавно)."""
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def slim(co, sl):
+    """Худее торс и ноги, руки не трогать. Грудь и плечи срослись с руками — там только глубина (y);
+    живот/талия (между ними и руками зазор) — ширина и глубина; ноги — к оси каждой ноги."""
+    x, y, z = co[:, 0], co[:, 1], co[:, 2]
+    ax = np.abs(x)
+    # торс по глубине: к средней линии cy
+    t_w = ramp(z, sl["torso_z"][0], sl["torso_z"][0] + 0.1) * (1 - ramp(z, sl["torso_z"][1] - 0.1, sl["torso_z"][1]))
+    t_w *= 1 - ramp(ax, sl["chest_hw"], sl["chest_hw"] + 0.04)
+    belly = (z < sl["belly_top"] + 0.07) & (ax < sl["belly_hw"])
+    t_w = np.where(belly, ramp(z, sl["torso_z"][0], sl["torso_z"][0] + 0.1), t_w)
+    y[:] = y + (sl["cy"] + (y - sl["cy"]) * sl["torso_depth"] - y) * t_w
+    # живот и талия по ширине (выше — грудь срослась с руками)
+    b_w = belly * ramp(z, sl["torso_z"][0], sl["torso_z"][0] + 0.1) * (1 - ramp(z, sl["belly_top"], sl["belly_top"] + 0.07))
+    x[:] = x + (x * sl["belly_width"] - x) * b_w
+    # ноги: к оси ноги (центр сечения ноги на этой высоте), стопы слабее
+    leg = (z < sl["leg_top"]) & ~((ax > sl["belly_hw"]) & (z > sl["leg_top"] - 0.1))
+    l_w = leg * (1 - ramp(z, sl["leg_top"] - 0.1, sl["leg_top"]))
+    l_w *= 1 - (1 - sl["foot_keep"]) * (1 - ramp(z, sl["ankle_z"] - 0.06, sl["ankle_z"]))
+    for sx in (1, -1):
+        side = leg & (sx * x > 0)
+        zs = z[side]
+        bins = np.round(zs / 0.02).astype(int)
+        for b in np.unique(bins):
+            idx = np.nonzero(side)[0][bins == b]
+            cx = (x[idx].min() + x[idx].max()) / 2
+            cyl = (y[idx].min() + y[idx].max()) / 2
+            w = l_w[idx]
+            x[idx] += (cx + (x[idx] - cx) * sl["leg"] - x[idx]) * w
+            y[idx] += (cyl + (y[idx] - cyl) * sl["leg"] - y[idx]) * w
+    print("похудел: торс, живот, ноги")
 
 
 def main():
@@ -138,6 +198,12 @@ def main():
         me.vertices.foreach_set("co", co.ravel())
         me.update()
         print(f"живот поджат: до {-(over * (1 - fl['keep']) * fz * fx).min():.3f}")
+
+    sl = rig.get("slim")
+    if sl:
+        slim(co, sl)
+        me.vertices.foreach_set("co", co.ravel())
+        me.update()
 
     # суставы: x, z из разметки (R — зеркально), y — средняя глубина вершин рядом (носок — передний край)
     joints = {}
@@ -330,6 +396,9 @@ def main():
     center = Vector((0, 0, zmin + H * 0.45))
     e = math.radians(45)
     skins = dict(x.split("=", 1) for x in a.skin)
+    flows = dict(x.split("=", 1) for x in a.flow)
+    mirror_rig = {"arm_min_x": rig["arm_min_x"], "arm_bottom_z": rig["arm_bottom_z"], "arm_split_z": rig["arm_split_z"],
+                  "shoulder_x": rig.get("shoulder_x", 0.22), "shoulder_z": rig.get("shoulder_z", 0.40)}
     cattr = me.color_attributes[0]
     base = np.empty(len(cattr.data) * 4, np.float32)
     cattr.data.foreach_get("color", base)
@@ -342,7 +411,8 @@ def main():
         yr = math.radians(VIEWS[view])
         dirv = Vector((math.sin(yr) * math.cos(e), -math.cos(yr) * math.cos(e), math.sin(e)))
         if view in skins:
-            recolor(me, cattr, base, rest, nrm, skins[view], np.array(dirv), yr, a)
+            recolor(me, cattr, base, rest, nrm, skins[view], np.array(dirv), yr, a, flows.get(view),
+                    mirror_rig if view in a.mirror_arm.split(",") else None)
         elif skins:
             cattr.data.foreach_set("color", base.ravel())
         cam.location = center + dirv * 10
