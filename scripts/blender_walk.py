@@ -62,6 +62,7 @@ def parse_args():
                    help="ракурс=картинка: перед рендером ракурса перекрасить модель этой 2D-картинкой «стоит», "
                         "снятой той же камерой (движение из 3D, цвет из 2D)")
     p.add_argument("--flow", action="append", default=[], help="ракурс=файл.npy из flow_align.py (совмещение деталей с 2D)")
+    p.add_argument("--legs-3d", default="", help="ракурсы через запятую: ноги не из 2D-кадра, а из 3D-раскраски")
     p.add_argument("--mirror-arm", default="", help="ракурсы через запятую: дальняя рука раскрашивается как ближняя")
     p.add_argument("--emission", type=float, default=0.7, help="доля собственного цвета (свет, запечённый в картинки)")
     p.add_argument("--sun", type=float, default=1.5, help="сила солнца (объём при движении)")
@@ -77,7 +78,7 @@ def seg_dist(p, a, b):
     return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
 
 
-def recolor(me, cattr, base, co, no, path, d, yr, a, flow=None, mirror_arm=None):
+def recolor(me, cattr, base, co, no, path, d, yr, a, flow=None, mirror_arm=None, legs_from_3d=None):
     """Цвет из 2D-картинки «стоит», снятой камерой d: видимые с камеры вершины берут цвет картинки,
     остальные — прежний цвет модели. Рамка проекции подгоняется под рамку фигуры отдельно по ширине и высоте."""
     img, (bx0, bx1, by0, by1) = load_image(os.path.abspath(path))
@@ -100,6 +101,10 @@ def recolor(me, cattr, base, co, no, path, d, yr, a, flow=None, mirror_arm=None)
     col = sample(img, u, v)
     lin = np.where(col <= 0.04045, col / 12.92, ((col + 0.055) / 1.055) ** 2.4)
     alpha = (vis * np.clip(facing / 0.2, 0, 1))[:, None]
+    if legs_from_3d is not None:
+        # ноги на 2D-кадре «стоит» в шаге (не там, где у модели) — рисунок ботинок лёг бы мимо ног;
+        # ниже подола ноги берут прежний 3D-цвет
+        alpha *= (1 - ramp(legs_from_3d - co[:, 2], 0, 0.06))[:, None]
     if mirror_arm is not None:
         # дальняя рука на 2D закрыта телом — берёт раскраску ближней (перчатка, кожа, рукав) по зеркалу x
         from mathutils.kdtree import KDTree
@@ -412,7 +417,8 @@ def main():
         dirv = Vector((math.sin(yr) * math.cos(e), -math.cos(yr) * math.cos(e), math.sin(e)))
         if view in skins:
             recolor(me, cattr, base, rest, nrm, skins[view], np.array(dirv), yr, a, flows.get(view),
-                    mirror_rig if view in a.mirror_arm.split(",") else None)
+                    mirror_rig if view in a.mirror_arm.split(",") else None,
+                    rig["leg_split_z"] - 0.06 if view in a.legs_3d.split(",") else None)
         elif skins:
             cattr.data.foreach_set("color", base.ravel())
         cam.location = center + dirv * 10

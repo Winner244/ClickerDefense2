@@ -11,9 +11,22 @@
 import argparse
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
+from scipy.ndimage import binary_fill_holes
 
 TEMP = Path(__file__).resolve().parent.parent / "src" / "assets" / "img" / "temp"
+
+
+def fill_holes(img, color):
+    """Сквозные щели внутри фигуры (фон виден между рукой и телом) — залить цветом тени, как на 2D."""
+    arr = np.asarray(img).copy()
+    solid = arr[..., 3] > 128
+    holes = binary_fill_holes(solid) & ~solid
+    if holes.any():
+        arr[holes, :3] = [int(c) for c in color.split(",")]
+        arr[holes, 3] = 255
+    return Image.fromarray(arr)
 
 
 def main():
@@ -21,6 +34,7 @@ def main():
     p.add_argument("--name", required=True, help="префикс кадров в temp: <name>_<ракурс>_<i>.png и _stand.png")
     p.add_argument("--frames", type=int, default=8)
     p.add_argument("--scale", type=float, required=True)
+    p.add_argument("--hole", default="38,24,15", help="цвет тени для сквозных щелей внутри фигуры (между рукой и телом)")
     p.add_argument("--map", action="append", required=True,
                    help="ракурс=путь листа[;эталон]: эталон — 2D-кадр «стоит», под пропорции которого растянуть по ширине")
     a = p.parse_args()
@@ -29,7 +43,7 @@ def main():
         view, out = spec.split("=", 1)
         out, _, ref = out.partition(";")
         names = [f"{a.name}_{view}_stand.png"] + [f"{a.name}_{view}_{i}.png" for i in range(a.frames)]
-        frames = [Image.open(TEMP / n).convert("RGBA") for n in names]
+        frames = [fill_holes(Image.open(TEMP / n).convert("RGBA"), a.hole) for n in names]
         bb = None
         for f in frames:
             b = f.getbbox()

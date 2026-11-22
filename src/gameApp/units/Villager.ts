@@ -274,9 +274,9 @@ export class Villager {
             // ходьба к нам, вниз и вверх наискось, от нас — из 3D (движение) с цветом 2D: [стоит, 8 кадров шага]
             [images.front, images.frontLeft, images.backLeft, images.back].forEach(img => Villager.FRAMES.set(img, Villager.SHEET3D_FRAMES));
             Villager.FOOT_PAD.set(images.front, 19);
-            Villager.FOOT_PAD.set(images.frontLeft, 11);
-            Villager.FOOT_PAD.set(images.backLeft, 11);
-            Villager.FOOT_PAD.set(images.back, 18);
+            Villager.FOOT_PAD.set(images.frontLeft, 10);
+            Villager.FOOT_PAD.set(images.backLeft, 12);
+            Villager.FOOT_PAD.set(images.back, 19);
             AudioSystem.load(Axe1Sound);
             AudioSystem.load(takeSound);
             AudioSystem.load(swordAttackSound);
