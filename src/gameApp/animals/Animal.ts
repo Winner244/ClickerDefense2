@@ -218,6 +218,25 @@ export class Animal extends AttackedObject {
         return null;
     }
 
+    /** Кого монстр сейчас атакует/преследует (житель, животное, строение; переопределяется у монстров) */
+    get monsterTarget(): object | null {
+        return null;
+    }
+
+    /** Ноги (для драки с волком): по умолчанию — низ туловища */
+    get footX(): number {
+        return this.centerX;
+    }
+
+    get footY(): number {
+        return this.y + this.height * 0.85;
+    }
+
+    /** Ночной монстр (дымный паук): нападает и на домашних животных, домашний волк его атакует */
+    get isMonster(): boolean {
+        return this.isNocturnal && this.isPredator;
+    }
+
     /** Урон в секунду в ближнем бою (для окна информации; у мирных — 0) */
     get attackPerSecond(): number {
         return 0;
@@ -326,8 +345,11 @@ export class Animal extends AttackedObject {
 
     /** Укус хищника */
     onBitten(damage: number, x: number, y: number, biter: object | null = null): void {
-        if (this.isDowned || this.isRemoved || this.isTamed) { //домашних хищники не добывают
+        if (this.isDowned || this.isRemoved) {
             return;
+        }
+        if (this.isTamed && !(biter instanceof Animal && biter.isMonster)) {
+            return; //домашних хищники не добывают (монстры нападают и на них)
         }
         this.applyDamage(damage, x, y, null, true);
         if (this._health <= 0) {

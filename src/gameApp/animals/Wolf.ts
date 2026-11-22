@@ -6,6 +6,7 @@ import { ResourceCollected } from "../resources/collected/ResourceCollected";
 import { ResourceMined } from "../resources/mined/ResourceMined";
 import { Bush } from "../resources/mined/Bush"; //кусты проходимы
 import { Buildings } from "../buildings/Buildings";
+import { Building } from "../buildings/Building";
 import { Units } from "../units/Units";
 import { Villager } from "../units/Villager";
 import { Cursor } from "../gamer/Cursor";
@@ -44,8 +45,8 @@ import { AnimalPose } from "./Animal";
 type WolfStage = 'idle' | 'walking' | 'snarling' | 'chasing' | 'biting' | 'eating' | 'relocating' | 'sleeping' | 'fighting'
     | 'guardMeat' | 'eatMeat';
 
-/** С кем дерётся волк: житель или другой волк (домашний против дикого) */
-type WolfEnemy = Villager | Wolf;
+/** С кем дерётся волк: житель, другой волк (домашний против дикого) или монстр (дымный паук) */
+type WolfEnemy = Villager | Animal;
 
 /** Всплывающее сердечко (приручение) — координаты мира */
 type Heart = { x: number; y: number; ms: number; drift: number; isPlus?: boolean }; //isPlus — зелёный плюсик (лечение)
@@ -118,6 +119,8 @@ export class Wolf extends Animal {
     static readonly PET_RUN_DISTANCE: number = 450; //дальше — бежит
     static readonly PET_WALK_SPEED: number = 160; //чуть быстрее жителя
     static readonly PET_GUARD_RADIUS: number = 900; //на каком расстоянии замечает дикого волка, напавшего на своих
+    static readonly PET_MONSTER_ALERT_RADIUS: number = 320; //монстр ближе — домашний волк нападает сам
+    static readonly PET_MONSTER_DEFEND_RADIUS: number = 650; //монстр нападает на жителя/домашнее животное/строение ближе — бежит защищать
     static readonly PET_HELP_HUNT_RADIUS: number = 900; //житель-охотник ближе — волк помогает ему загнать добычу
 
     // кадры спрайт-листов
@@ -383,6 +386,31 @@ export class Wolf extends Animal {
         this._stage = 'idle';
         this.startHuntFlee(x, y);
         this.animationsCollection.animationRunning.restart();
+    }
+
+    /** Укус монстра (дымного паука): домашнего волка он тоже ранит — волк отвечает */
+    onBitten(damage: number, x: number, y: number, biter: object | null = null): void {
+        if (this.isDowned || this.isRemoved) {
+            return;
+        }
+        const isMonster = biter instanceof Animal && biter.isMonster;
+        if (isMonster && this._health - damage <= 0) {
+            this.releasePrey();
+            this._enemy = null;
+            this._meat = null;
+            this._petTarget = null;
+            this._isPetEat = false;
+            this.isSelected = false;
+        }
+        super.onBitten(damage, x, y, biter);
+        if (!isMonster || this.isDowned || Wolf.isEnemyGone(biter as Animal) || AnimalsNight.isLeaving(this)) {
+            return;
+        }
+        if (this._stage === 'fighting' && this._enemy && !Wolf.isEnemyGone(this._enemy)) {
+            return; //уже дерётся
+        }
+        this._meat = null;
+        this.engage(biter as Animal);
     }
 
     /** Убежал от игрока — обживается на новом месте */
@@ -1159,8 +1187,34 @@ export class Wolf extends Animal {
         this._fightBiteMs = 0;
     }
 
-    /** Дикий волк, напавший на жителя или домашнего волка поблизости */
-    private findThreat(): Wolf | null {
+    /**
+     * Монстр поблизости: подошёл к волку ближе PET_MONSTER_ALERT_RADIUS
+     * или нападает на жителя, домашнее животное или строение ближе PET_MONSTER_DEFEND_RADIUS
+     */
+    private findMonster(): Animal | null {
+        let best: Animal | null = null;
+        let bestDist = Infinity;
+        for (const a of Animals.all) {
+            if (a === this || !a.isMonster || a.isTamed || a.isDowned || a.isRemoved) {
+                continue;
+            }
+            const d = Math.hypot(a.centerX - this.centerX, a.centerY - this.centerY);
+            const t = a.monsterTarget;
+            const isDefend = !!t && (t instanceof Villager || t instanceof Building || (t instanceof Animal && t.isTamed));
+            if ((d <= Wolf.PET_MONSTER_ALERT_RADIUS || (isDefend && d <= Wolf.PET_MONSTER_DEFEND_RADIUS)) && d < bestDist) {
+                bestDist = d;
+                best = a;
+            }
+        }
+        return best;
+    }
+
+    /** Монстр рядом или дикий волк, напавший на жителя или домашнего волка поблизости */
+    private findThreat(): Animal | null {
+        const monster = this.findMonster();
+        if (monster) {
+            return monster;
+        }
         let best: Wolf | null = null;
         let bestDist = Wolf.PET_GUARD_RADIUS;
         for (const a of Animals.all) {
@@ -1218,6 +1272,12 @@ export class Wolf extends Animal {
             this.toIdle(0, 0);
         }
         if (this._petTarget && this._prey) {
+            const monster = this._petTarget.isMonster ? null : this.findMonster();
+            if (monster) {
+                this.stopPetFight();
+                this.engage(monster); //защита важнее охоты
+                return;
+            }
             this.petHuntLogic(drawsDiffMs, this._prey);
             return;
         }
@@ -1395,10 +1455,10 @@ export class Wolf extends Animal {
             this.toIdle(1000, 2500);
             return;
         }
-        const side = this.centerX < v.footX ? -1 : 1;
-        const isWolf = v instanceof Wolf;
-        const tx = v.footX + side * this.width * (isWolf ? 0.55 : 0.4);
-        const ty = v instanceof Wolf ? v.centerY : v.footY - this.height * 0.45;
+        const ex = v.footX;
+        const side = this.centerX < ex ? -1 : 1;
+        const tx = ex + side * this.width * (v instanceof Animal ? 0.55 : 0.4);
+        const ty = v instanceof Animal ? v.centerY : v.footY - this.height * 0.45;
         const dist = Math.hypot(tx - this.centerX, ty - this.centerY);
 
         if (this._fightBiteMs > 0) {
@@ -1430,7 +1490,7 @@ export class Wolf extends Animal {
             return;
         }
 
-        this.isLeft = v.footX < this.centerX;
+        this.isLeft = ex < this.centerX;
         this._fightPauseMs -= drawsDiffMs;
         if (this._fightPauseMs <= 0) {
             this._fightBiteMs = this._animBite.durationMs;

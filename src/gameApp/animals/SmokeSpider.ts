@@ -176,6 +176,10 @@ export class SmokeSpider extends Animal {
         return this._prey instanceof Building && this._stage === 'attack' && !this.isDowned ? this._prey : null;
     }
 
+    get monsterTarget(): object | null {
+        return this.isDowned ? null : this._prey;
+    }
+
     get attackPerSecond(): number {
         return S.CREATURE_DAMAGE / ((SmokeSpider.FRAMES * SmokeSpider.ATTACK_FRAME_MS + S.ATTACK_PAUSE_MS) / 1000);
     }
@@ -195,6 +199,10 @@ export class SmokeSpider extends Animal {
         }
         if (attacker instanceof Villager && !attacker.isDead && !(this._prey instanceof Villager)) {
             this.setPrey(attacker); //напал житель — переключаемся на него
+        }
+        else if (attacker instanceof Animal && attacker !== this && !SmokeSpider.isTargetGone(attacker)
+            && (!this._prey || this._prey instanceof Building)) {
+            this.setPrey(attacker); //кусает домашний волк — отвечаем ему
         }
     }
 
