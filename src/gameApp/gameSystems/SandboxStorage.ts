@@ -82,6 +82,7 @@ export class SandboxStorage {
 
         // жители — после зверей: задание охоты ссылается на зверя по индексу в Animals.all
         Units.villagers = [];
+        Units.corpses = [];
         state.villagers.forEach(item => {
             if (!item || !Number.isFinite(item.footX) || !Number.isFinite(item.footY)) {
                 return;

@@ -1,4 +1,4 @@
-import { Villager, SavedVillager, VillagerOrder } from './Villager';
+import { Villager, SavedVillager, VillagerOrder, VillagerCorpse } from './Villager';
 import { Arrows } from './Arrows';
 
 import { Buildings } from '../buildings/Buildings';
@@ -39,6 +39,8 @@ type OrderSnapshot = {
 /** Жители (юниты игрока): появление у строений, выделение (кликом или рамкой) и приказы мышью - единичный статичный класс */
 export class Units {
     static villagers: Villager[] = [];
+    /** Тела погибших жителей: доигрывают падение и лежат, потом исчезают (не сохраняются) */
+    static corpses: VillagerCorpse[] = [];
     /** Выделенные жители */
     static selected: Villager[] = [];
     /** Выделенные домашние волки (слушаются приказов «идти» и «атаковать») */
@@ -165,6 +167,7 @@ export class Units {
 
     static init(): void {
         Units.villagers = [];
+        Units.corpses = [];
         Units.selected = [];
         Units.selectedPets = [];
         Units.boxStart = null;
@@ -183,6 +186,7 @@ export class Units {
     /** Восстановить жителей (после загрузки карты и строений): место, здоровье, груз и текущее дело */
     static loadSaved(): void {
         Units.villagers = [];
+        Units.corpses = [];
         (Units._saved.value ?? []).forEach(item => {
             if (!Number.isFinite(item.footX) || !Number.isFinite(item.footY)) {
                 return;
@@ -308,8 +312,11 @@ export class Units {
             if (v.homeId !== null && !(v.homeId in Units.respawnMs)) {
                 Units.respawnMs[v.homeId] = Units.RESPAWN_MS; //уже идущий таймер не сбрасываем
             }
+            Units.corpses.push(v.makeCorpse());
             Units.remove(v);
         });
+        Units.corpses.forEach(c => c.logic(drawsDiffMs));
+        Units.corpses = Units.corpses.filter(c => !c.isDone);
         Units.sync();
         if (!Gamer.isFrozen && Gamer.populationCount.value !== Units.villagers.length) {
             Gamer.populationCount.value = Units.villagers.length; //население = живые жители, включая бездомных
@@ -492,6 +499,11 @@ export class Units {
     }
 
     /** Путь и кругляш точки приказа у выделенных жителей (в мире, под объектами) */
+    /** Тела погибших жителей — на земле, под живыми */
+    static drawCorpses(): void {
+        Units.corpses.forEach(c => c.draw());
+    }
+
     static drawOrdersGround(timeMs: number): void {
         Units.selected.forEach(v => v.drawWalkGround(timeMs));
         Units.selectedPets.forEach(p => p.drawWalkGround(timeMs));

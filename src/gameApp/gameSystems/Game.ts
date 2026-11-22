@@ -513,6 +513,9 @@ export class Game {
 			.filter(isCarcass)
 			.sort((a, b) => Game.depthY(a) - Game.depthY(b))
 			.forEach(obj => Occlusion.drawWithAlpha(obj, () => obj.draw(drawsDiffMs)));
+		if (!MapEditor.isActive) {
+			Units.drawCorpses(); //тела погибших жителей лежат на земле
+		}
 		// собираемые ресурсы (мясо, брёвна, ноша) лежат на земле — всегда под животными и жителями
 		Resources.allCollected.forEach(obj => obj.draw(drawsDiffMs));
 		worldObjects

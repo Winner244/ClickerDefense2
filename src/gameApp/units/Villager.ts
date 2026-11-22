@@ -22,12 +22,30 @@ import { Animal } from '../animals/Animal';
 import { Animals } from '../animals/Animals';
 import { Arrows } from './Arrows';
 import { Pathfinder, BlockedFn, Point } from './Pathfinder';
+import { ContentBounds } from '../helpers/ContentBounds';
 
 import FrontLeftImage from '../../assets/img/units/villager/villager_front_left.png';
 import BackImage from '../../assets/img/units/villager/villager_back.png';
 import BackLeftImage from '../../assets/img/units/villager/villager_back_left.png';
 import FrontImage from '../../assets/img/units/villager/villager_front.png';
 import LeftImage from '../../assets/img/units/villager/villager_left.png';
+// действия (вид слева; справа — зеркало): кадры [замах/тянется, удар/взял]
+import ActChopImage from '../../assets/img/units/villager/act_chop.png';
+import ActBushImage from '../../assets/img/units/villager/act_bush.png';
+import ActAppleImage from '../../assets/img/units/villager/act_apple.png';
+import ActRepairImage from '../../assets/img/units/villager/act_repair.png';
+import ActDeathImage from '../../assets/img/units/villager/act_death.png'; //[шатается, падает, лежит]
+// стрельба из лука и бой топором — 5 ракурсов: кадры [натянул/замах, выстрелил/удар]
+import ActBowLeftImage from '../../assets/img/units/villager/act_bow_left.png';
+import ActBowFrontLeftImage from '../../assets/img/units/villager/act_bow_front_left.png';
+import ActBowFrontImage from '../../assets/img/units/villager/act_bow_front.png';
+import ActBowBackLeftImage from '../../assets/img/units/villager/act_bow_back_left.png';
+import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png';
+import ActAxeLeftImage from '../../assets/img/units/villager/act_axe_left.png';
+import ActAxeFrontLeftImage from '../../assets/img/units/villager/act_axe_front_left.png';
+import ActAxeFrontImage from '../../assets/img/units/villager/act_axe_front.png';
+import ActAxeBackLeftImage from '../../assets/img/units/villager/act_axe_back_left.png';
+import ActAxeBackImage from '../../assets/img/units/villager/act_axe_back.png';
 import AxeImage from '../../assets/img/cursors/axe1.png';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';
@@ -87,7 +105,21 @@ const images = {
     left: new Image(),
     axe: new Image(),
     wood: new Image(),
+    actChop: new Image(),
+    actBush: new Image(),
+    actApple: new Image(),
+    actRepair: new Image(),
+    actDeath: new Image(),
 };
+
+/** Листы действия по 5 ракурсам (правая сторона — зеркало) */
+type DirectionalSheets = { left: HTMLImageElement; frontLeft: HTMLImageElement; front: HTMLImageElement; backLeft: HTMLImageElement; back: HTMLImageElement };
+const makeDirectionalSheets = (): DirectionalSheets => ({ left: new Image(), frontLeft: new Image(), front: new Image(), backLeft: new Image(), back: new Image() });
+const bowImages = makeDirectionalSheets();
+const axeImages = makeDirectionalSheets();
+
+/** Спрайт-лист и кадр для отрисовки; flip = -1 — отразить по горизонтали */
+type SheetSprite = { img: HTMLImageElement; frame: number; flip: number };
 
 /** Житель: ходит, рубит деревья, собирает урожай, охотится и относит добычу к точке сброса */
 export class Villager {
@@ -124,6 +156,7 @@ export class Villager {
     private static readonly HUNT_SCAN_MS: number = 1000; //как часто ожидающий охотник ищет добычу
 
     private static readonly SWING_MS: number = 700; //удар топором (и молотком при ремонте)
+    private static readonly SWING_WINDUP: number = 0.7; //доля удара на замах (кадр «замах»), остальное — удар
     static readonly REPAIR_PER_HIT: number = 1; //прочности за удар молотком
     private static readonly REPAIR_SCAN_MS: number = 1000; //как часто свободный житель днём ищет, что починить
     static readonly MELEE_DAMAGE: number = 1; //урон топором по хищнику
@@ -217,6 +250,25 @@ export class Villager {
             images.left.src = LeftImage;
             images.axe.src = AxeImage;
             images.wood.src = WoodImage;
+            images.actChop.src = ActChopImage;
+            images.actBush.src = ActBushImage;
+            images.actApple.src = ActAppleImage;
+            images.actRepair.src = ActRepairImage;
+            images.actDeath.src = ActDeathImage;
+            bowImages.left.src = ActBowLeftImage;
+            bowImages.frontLeft.src = ActBowFrontLeftImage;
+            bowImages.front.src = ActBowFrontImage;
+            bowImages.backLeft.src = ActBowBackLeftImage;
+            bowImages.back.src = ActBowBackImage;
+            axeImages.left.src = ActAxeLeftImage;
+            axeImages.frontLeft.src = ActAxeFrontLeftImage;
+            axeImages.front.src = ActAxeFrontImage;
+            axeImages.backLeft.src = ActAxeBackLeftImage;
+            axeImages.back.src = ActAxeBackImage;
+            [images.actChop, images.actBush, images.actApple, images.actRepair,
+                ...Object.values(bowImages), ...Object.values(axeImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            Villager.FRAMES.set(images.actDeath, Villager.DEATH_FRAMES);
+            Villager.FRAMES.set(images.front, Villager.FRONT_SHEET_FRAMES);
             AudioSystem.load(Axe1Sound);
             AudioSystem.load(takeSound);
             AudioSystem.load(swordAttackSound);
@@ -419,9 +471,33 @@ export class Villager {
     }
 
     /** Попадание курсора по жителю (по телу, без пустых краёв картинки) */
+    /** Рамка нарисованного кадра без пустых краёв (мир) — по ней наведение и клик; null — кадр ещё не рисовался */
+    private _hitRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
+
     containsPoint(px: number, py: number): boolean {
-        return px > this.x + this.width * 0.2 && px < this.x + this.width * 0.8
-            && py > this.y + this.height * 0.05 && py < this.footY;
+        const r = this._hitRect;
+        if (!r) {
+            return px > this.x + this.width * 0.2 && px < this.x + this.width * 0.8
+                && py > this.y + this.height * 0.05 && py < this.footY;
+        }
+        return px >= r.x1 && px <= r.x2 && py >= r.y1 && py <= r.y2;
+    }
+
+    private updateHitRect(img: HTMLImageElement, fw: number, frame: number, w: number, h: number, flip: number, scaleY: number, bob: number): void {
+        const rect = ContentBounds.get(img, fw * frame, 0, fw, img.height);
+        if (!rect) {
+            this._hitRect = null;
+            return;
+        }
+        const k = h / img.height;
+        let x1 = -w / 2 + rect.x * k;
+        let x2 = x1 + rect.w * k;
+        if (flip < 0) {
+            [x1, x2] = [-x2, -x1];
+        }
+        const y1 = (-h + rect.y * k) * scaleY + bob;
+        const y2 = (-h + (rect.y + rect.h) * k) * scaleY + bob;
+        this._hitRect = { x1: this.footX + x1, x2: this.footX + x2, y1: this.footY + y1, y2: this.footY + y2 };
     }
 
     // ---------- приказы ----------
@@ -2020,9 +2096,70 @@ export class Villager {
     private static readonly FRONT_SHEET_FRAMES: number = 5;
     private static readonly FRONT_WALK_CYCLE: number[] = [3, 1, 3, 0, 4, 2, 4, 0];
 
-    /** Сколько кадров в листе ракурса */
-    private static sheetFrames(img: HTMLImageElement): number {
-        return img === images.front ? Villager.FRONT_SHEET_FRAMES : Villager.SHEET_FRAMES;
+    static readonly ACTION_FRAMES: number = 2; //листы действий: [замах/тянется, удар/взял]
+    static readonly DEATH_FRAMES: number = 3; //гибель: [шатается, падает, лежит]
+    /** Число кадров листов, у которых оно не стандартное (SHEET_FRAMES) */
+    private static readonly FRAMES: Map<HTMLImageElement, number> = new Map();
+
+    /** Сколько кадров в листе */
+    static sheetFrames(img: HTMLImageElement): number {
+        return Villager.FRAMES.get(img) ?? Villager.SHEET_FRAMES;
+    }
+
+    /** Картинка гибели (вид слева) для тела погибшего жителя */
+    static get deathImage(): HTMLImageElement {
+        return images.actDeath;
+    }
+
+    /** Лист действия по 5 ракурсам под текущее направление взгляда */
+    private directionalSprite(sheets: DirectionalSheets, frame: number): SheetSprite {
+        switch (this.faceSector) {
+            case 0: return { img: sheets.left, frame, flip: -1 };
+            case 1: return { img: sheets.frontLeft, frame, flip: -1 };
+            case 2: return { img: sheets.front, frame, flip: 1 };
+            case 3: return { img: sheets.frontLeft, frame, flip: 1 };
+            case 4: return { img: sheets.left, frame, flip: 1 };
+            case 5: return { img: sheets.backLeft, frame, flip: 1 };
+            case 6: return { img: sheets.back, frame, flip: 1 };
+            default: return { img: sheets.backLeft, frame, flip: -1 };
+        }
+    }
+
+    /** Лист действия, нарисованного только видом слева: житель стоит к цели боком */
+    private sideSprite(img: HTMLImageElement, frame: number): SheetSprite {
+        return { img, frame, flip: this.isFacingRight ? -1 : 1 };
+    }
+
+    /** Картинка текущего действия (рубка, сбор, починка, лук, бой топором) или null — тогда ходьба/стоит */
+    private get actionSprite(): SheetSprite | null {
+        const task = this._task;
+        const swing = this._actionMs / Villager.SWING_MS < Villager.SWING_WINDUP ? 0 : 1; //замах, потом удар
+        if (task.kind === 'chop' && task.phase === 'chop') {
+            return this.sideSprite(images.actChop, swing);
+        }
+        if (task.kind === 'repair' && task.phase === 'fix') {
+            return this.sideSprite(images.actRepair, swing);
+        }
+        if (task.kind === 'gather' && task.phase === 'gather') {
+            const frame = this._actionMs / Villager.PICK_MS < 0.5 ? 0 : 1; //тянется, потом взял плод
+            return this.sideSprite(task.source instanceof FruitTree ? images.actApple : images.actBush, frame);
+        }
+        if (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady) {
+            return this.directionalSprite(axeImages, swing);
+        }
+        if (task.kind === 'hunt' && task.phase === 'aim') {
+            const bow = this.directionalSprite(bowImages, this._isAiming ? 0 : 1); //натянул тетиву / выстрелил
+            if (bow.img === bowImages.frontLeft) {
+                bow.flip = -bow.flip; //в этом листе житель целится вниз-вправо (так нарисовал Qwen) — зеркалим наоборот
+            }
+            return bow;
+        }
+        return null;
+    }
+
+    /** Тело погибшего жителя: доигрывает падение и лежит (см. VillagerCorpse) */
+    makeCorpse(): VillagerCorpse {
+        return new VillagerCorpse(this.footX, this.footY, this.isFacingRight ? -1 : 1, this.height);
     }
 
     private walkCycle(img: HTMLImageElement): number[] {
@@ -2097,7 +2234,8 @@ export class Villager {
     }
 
     draw(drawsDiffMs: number): void {
-        const { img, flip } = this.sprite;
+        const action = this.actionSprite;
+        const { img, flip } = action ?? this.sprite;
         if (!img.complete || img.width <= 0) {
             return;
         }
@@ -2110,32 +2248,20 @@ export class Villager {
         const stepMs = this.walkStepMs;
         const cycle = this.walkCycle(img);
         const frameMs = stepMs * 2 / cycle.length; //цикл = 2 шага, темп шага одинаковый при любом числе кадров
-        const frame = this._isMoving
-            ? cycle[Math.floor(this._walkMs / frameMs) % cycle.length]
-            : 0;
+        const frame = action
+            ? action.frame
+            : this._isMoving ? cycle[Math.floor(this._walkMs / frameMs) % cycle.length] : 0;
         const task = this._task;
         const isButchering = task.kind === 'hunt' && task.phase === 'butcher';
-        const isChopping = (task.kind === 'chop' && task.phase === 'chop') || (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady);
-        const isGathering = task.kind === 'gather' && task.phase === 'gather';
-        const isRepairing = task.kind === 'repair' && task.phase === 'fix';
 
         // покачивание при ходьбе / приседание / наклон при работе
         let bob = 0;
         let scaleY = 1;
-        let tilt = 0;
-        if (this._isMoving) {
+        if (this._isMoving && !action) {
             bob = -Math.abs(Math.sin((this._walkMs - stepMs / 4) / stepMs * Math.PI)) * h * 0.015;
         }
         if (isButchering) {
             scaleY = 0.72 + Math.abs(Math.sin(this._actionMs / 300 * Math.PI)) * 0.04;
-        }
-        if (isGathering && task.kind === 'gather') {
-            const t = this._actionMs / Villager.PICK_MS;
-            scaleY = 1 + Math.sin(t * Math.PI) * 0.05; //тянется к плодам
-        }
-        if (isChopping || isRepairing) {
-            const t = this._actionMs / Villager.SWING_MS;
-            tilt = (t < 0.7 ? -t / 0.7 * 0.06 : (t - 0.7) / 0.3 * 0.1 - 0.06) * (this.isFacingRight ? 1 : -1);
         }
 
         const carryBehind = this.isBackView;
@@ -2149,7 +2275,6 @@ export class Villager {
 
         ctx.save();
         ctx.translate(this.footX, this.footY + bob);
-        ctx.rotate(tilt);
         ctx.scale(flip, scaleY);
         if (this.isSelected) {
             // выделенный житель светлее и обведён светящимся контуром (картинка готовится один раз)
@@ -2163,21 +2288,10 @@ export class Villager {
             ctx.drawImage(img, fw * frame, 0, fw, img.height, -w / 2, -h, w, h);
         }
         ctx.restore();
+        this.updateHitRect(img, fw, frame, w, h, flip, scaleY, bob);
 
         if (this._carry && !carryBehind) {
             this.drawCarry(bob);
-        }
-        if (isChopping) {
-            this.drawAxe();
-        }
-        if (isRepairing) {
-            this.drawHammer();
-        }
-        if (isGathering && task.kind === 'gather') {
-            this.drawGatherFruit(task.source);
-        }
-        if (task.kind === 'hunt' && task.phase === 'aim') {
-            this.drawBow(task.animal); //лук в руках только когда целится и стреляет, по пути к цели — нет
         }
         if (this.isIdle && !this.isDead) {
             this.drawZzz();
@@ -2412,100 +2526,50 @@ export class Villager {
         }
     }
 
-    /** Топор: замах назад, затем удар по стволу */
-    private drawAxe(): void {
-        const img = images.axe;
+}
+
+
+/**
+ * Тело погибшего жителя: доигрывает падение (шатается, падает), минуту лежит на земле, потом плавно исчезает.
+ * С телом ничего сделать нельзя: оно не выделяется и не кликается.
+ * Отдельно от Units.villagers: по списку жителей ходят волки, пауки, расчёт жилья и сохранение.
+ */
+export class VillagerCorpse {
+    static readonly STAGGER_MS: number = 260; //кадр «шатается»
+    static readonly FALL_MS: number = 320; //кадр «падает»
+    static readonly LIE_MS: number = 60000; //лежит минуту, потом исчезает
+    static readonly FADE_MS: number = 2500; //плавно исчезает в конце лежания
+
+    private _ms: number = 0;
+
+    constructor(readonly footX: number, readonly footY: number, private readonly flip: number, private readonly height: number) {}
+
+    get isDone(): boolean {
+        return this._ms >= VillagerCorpse.STAGGER_MS + VillagerCorpse.FALL_MS + VillagerCorpse.LIE_MS;
+    }
+
+    logic(drawsDiffMs: number): void {
+        this._ms += drawsDiffMs;
+    }
+
+    draw(): void {
+        const img = Villager.deathImage;
         if (!img.complete || img.width <= 0) {
             return;
         }
+        const frames = Villager.sheetFrames(img);
+        const frame = this._ms < VillagerCorpse.STAGGER_MS ? 0 : this._ms < VillagerCorpse.STAGGER_MS + VillagerCorpse.FALL_MS ? 1 : 2;
+        const left = VillagerCorpse.STAGGER_MS + VillagerCorpse.FALL_MS + VillagerCorpse.LIE_MS - this._ms;
+        const alpha = Math.max(0, Math.min(1, left / VillagerCorpse.FADE_MS));
+        const h = img.height * this.height / Villager.HEIGHT;
+        const fw = img.width / frames;
+        const w = h * fw / img.height;
         const ctx = Draw.ctx;
-        const dir = this.isFacingRight ? 1 : -1;
-        const t = this._actionMs / Villager.SWING_MS;
-        // угол рукояти: от поднятого за голову (-110°) до удара вперёд (+10°)
-        const angle = t < 0.7 ? -20 - t / 0.7 * 90 : -110 + (t - 0.7) / 0.3 * 120;
-        const size = this.height * 0.42;
         ctx.save();
-        ctx.translate(this.footX + dir * this.width * 0.18, this.footY - this.height * 0.5);
-        ctx.scale(dir, 1);
-        ctx.rotate(angle * Math.PI / 180);
-        ctx.scale(-1, 1); //у картинки лезвие смотрит влево, а рукоять уходит вправо-вниз — зеркалим, чтобы лезвие било вперёд
-        ctx.drawImage(img, -size * 0.85, -size * 0.85, size, size / img.width * img.height);
+        ctx.globalAlpha *= alpha;
+        ctx.translate(this.footX, this.footY);
+        ctx.scale(this.flip, 1);
+        ctx.drawImage(img, fw * frame, 0, fw, img.height, -w / 2, -h, w, h);
         ctx.restore();
-    }
-
-    /** Молоток при ремонте (рисуется в коде): замах и удар, как топором */
-    private drawHammer(): void {
-        const ctx = Draw.ctx;
-        const dir = this.isFacingRight ? 1 : -1;
-        const t = this._actionMs / Villager.SWING_MS;
-        // угол рукояти от вертикали: замах назад за голову, затем удар вперёд-вниз
-        const angle = t < 0.7 ? -10 - t / 0.7 * 80 : -90 + (t - 0.7) / 0.3 * 150;
-        const len = this.height * 0.26; //рукоять
-        const hw = this.height * 0.022; //половина толщины рукояти
-        const headW = this.height * 0.15;
-        const headH = this.height * 0.06;
-        ctx.save();
-        ctx.translate(this.footX + dir * this.width * 0.18, this.footY - this.height * 0.5);
-        ctx.scale(dir, 1);
-        ctx.rotate(angle * Math.PI / 180);
-        ctx.lineWidth = Math.max(1, this.height * 0.008);
-        ctx.strokeStyle = 'rgba(30, 18, 8, 0.9)';
-        ctx.fillStyle = '#8a5a2b';
-        ctx.fillRect(-hw, -len, hw * 2, len + hw * 2);
-        ctx.strokeRect(-hw, -len, hw * 2, len + hw * 2);
-        ctx.fillStyle = '#7d8288';
-        ctx.fillRect(-headW * 0.35, -len - headH * 0.5, headW, headH); //боёк смотрит вперёд
-        ctx.strokeRect(-headW * 0.35, -len - headH * 0.5, headW, headH);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-        ctx.fillRect(-headW * 0.35, -len - headH * 0.5, headW, headH * 0.3);
-        ctx.restore();
-    }
-
-    /** Лук в руках; при прицеливании на тетиве лежит стрела */
-    private drawBow(target: Animal): void {
-        const img = Cursor.bow;
-        if (!img.complete || img.width <= 0) {
-            return;
-        }
-        const ctx = Draw.ctx;
-        const p = this.bowPoint;
-        const dir = this.isFacingRight ? 1 : -1;
-        // направление на цель; если цель с другой стороны (ещё не развернулись) — держим лук горизонтально
-        let angle = Math.atan2(target.centerY - p.y, target.centerX - p.x);
-        if (Math.cos(angle) * dir <= 0) {
-            angle = dir > 0 ? 0 : Math.PI;
-        }
-        const size = this.height * 0.4;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(angle); //у картинки лука дуга выгнута вправо (стреляет вправо)
-        if (dir < 0) {
-            ctx.scale(1, -1); //при стрельбе влево не переворачиваем лук вверх ногами
-        }
-        const bowWidth = size * img.width / img.height; //файл обрезан по содержимому; ширина — как у прежнего квадратного файла
-        ctx.drawImage(img, -bowWidth / 2, -size, bowWidth, size * 2); //лук вытянут по высоте в 2 раза
-        ctx.restore();
-        if (this._isAiming) {
-            const pull = Math.min(1, this._actionMs / Villager.AIM_MS);
-            const offset = Arrows.LENGTH * 0.6 - pull * 15;
-            Arrows.drawArrow(p.x + Math.cos(angle) * offset, p.y + Math.sin(angle) * offset, angle);
-        }
-    }
-
-    /** При сборе над рукой мелькает плод */
-    private drawGatherFruit(source: ResourceMined): void {
-        const icon = source instanceof FruitTree ? FruitTree.fruitIcon : Bush.foodIconImage;
-        if (!icon.complete || icon.width <= 0) {
-            return;
-        }
-        const t = this._actionMs / Villager.PICK_MS;
-        if (t < 0.5) {
-            return;
-        }
-        const dir = this.isFacingRight ? 1 : -1;
-        const size = this.width * 0.22;
-        const x = this.footX + dir * this.width * 0.3;
-        const y = this.footY - this.height * (0.85 - (t - 0.5) * 0.6);
-        Draw.ctx.drawImage(icon, x - size / 2, y - size / 2, size, size / icon.width * icon.height);
     }
 }
