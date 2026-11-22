@@ -583,6 +583,21 @@ export class Animal extends AttackedObject {
         return this.renderDeadBody();
     }
 
+    /** Центр и размер видимой туши (px мира) — куда житель подносит нож при разделке */
+    get carcassRect(): { cx: number; cy: number; w: number; h: number } {
+        const img = this.imageCollection.deadImage;
+        if (!img || !img.width) {
+            return { cx: this.centerX, cy: this.centerY, w: this.width, h: this.height };
+        }
+        const iw = img.width * this.scale;
+        const ih = img.height * this.scale;
+        const rad = this.deadBodyRotationCcw * Math.PI / 180;
+        const w = Math.round(iw * Math.abs(Math.cos(rad)) + ih * Math.abs(Math.sin(rad)));
+        const h = Math.round(iw * Math.abs(Math.sin(rad)) + ih * Math.abs(Math.cos(rad)));
+        const shift = this.getDeadBodyShift(w, h);
+        return { cx: this.x + this.width / 2 + shift.x, cy: this.y + this.height / 2 + shift.y, w, h };
+    }
+
     /** Картинка туши в натуральном размере (× scale) со сдвигом — общая для убитого животного и позы «Туша» в песочнице */
     /**
      * Сдвиг центра туши от центра рамки (px): вниз и назад (против взгляда) в долях её размера

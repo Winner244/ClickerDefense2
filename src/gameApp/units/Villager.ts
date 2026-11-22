@@ -2049,9 +2049,12 @@ export class Villager {
                 break;
             }
             case 'toCarcass': {
-                // встаём перед тушей (ниже неё) — спиной к камере
-                const tx = animal.centerX;
-                const ty = animal.y + animal.height + 12;
+                // встаём на колени сбоку от туши (с ближней стороны), чтобы нож в кадре разделки пришёлся на неё, а не на траву
+                const c = animal.carcassRect;
+                const side = this.footX >= c.cx ? 1 : -1;
+                const k = this.height / Villager.HEIGHT;
+                const tx = c.cx + side * (c.w * 0.25 + Villager.BUTCHER_KNIFE_DX * k); //нож — на ближней четверти туши, колени рядом с ней
+                const ty = c.cy + Villager.BUTCHER_KNIFE_DY * k;
                 if (this.moveTo(tx, ty, drawsDiffMs, 6)) {
                     if (this.isStuckFar(tx, ty, Villager.WORK_REACH)) {
                         this.stop(); //к туше не подойти — стоим
@@ -2063,8 +2066,8 @@ export class Villager {
                 break;
             }
             case 'butcher':
-                this._faceX = 0;
-                this._faceY = -1; //спиной к нам
+                this._faceX = animal.carcassRect.cx >= this.footX ? 1 : -1; //лицом к туше
+                this._faceY = 0;
                 this._actionMs += drawsDiffMs;
                 if (this._actionMs >= Villager.BUTCHER_MS) {
                     task.meat = animal.meatAmount;
@@ -2199,6 +2202,9 @@ export class Villager {
     static readonly BUTCHER_FRAMES: number = 3; //разделка: [нож вперёд, середина, нож на себя] — аккуратно режет у земли
     private static readonly BUTCHER_CYCLE: number[] = [0, 1, 2, 1]; //нож ходит туда-обратно
     private static readonly BUTCHER_FRAME_MS: number = 170;
+    // кончик ножа в кадрах act_butcher (лицом влево): ~62 px перед ногами и ~22 px выше них (при HEIGHT)
+    private static readonly BUTCHER_KNIFE_DX: number = 62;
+    private static readonly BUTCHER_KNIFE_DY: number = 22;
 
     /** Кадр разделки по времени: нож вперёд и обратно на себя */
     private static butcherFrame(ms: number): number {
