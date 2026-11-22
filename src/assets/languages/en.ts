@@ -84,7 +84,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         ScienceMenuTitle: 'Science',
         Researched: 'Researched',
         Science: {
-            herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu)' }
+            herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu); each one must be learned first (right-click a tree/bush)' }
         }
     },
     PlantInfo: {

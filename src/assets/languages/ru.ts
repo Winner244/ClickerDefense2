@@ -84,7 +84,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         ScienceMenuTitle: 'Наука',
         Researched: 'Изучено',
         Science: {
-            herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства)' }
+            herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства), для этого требуется их сперва изучить (правый клик по дереву/кусту)' }
         }
     },
     PlantInfo: {
