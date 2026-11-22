@@ -13,7 +13,9 @@ import { Buildings } from '../../../gameApp/buildings/Buildings';
 import { DayNight } from '../../../gameApp/gameSystems/DayNight';
 import { BuildingType } from '../../../gameApp/buildings/Building';
 import { BuildingSettings } from '../../../gameApp/buildings/BuildingSettings';
-import { Gamer } from '../../../gameApp/gamer/Gamer';
+import { Gamer, ResourceCost } from '../../../gameApp/gamer/Gamer';
+import { Science, TechKey } from '../../../gameApp/gameSystems/Science';
+import { Planting, PlantType } from '../../../gameApp/resources/Planting';
 import { Units } from '../../../gameApp/units/Units';
 import { Villager } from '../../../gameApp/units/Villager';
 import { Wolf } from '../../../gameApp/animals/Wolf';
@@ -92,6 +94,7 @@ class ActionsPanel extends React.Component<Props, State> {
             Gamer.woodCount.subscribe(refresh, false),
             Gamer.foodCount.subscribe(refresh, false),
             BuildingSettings.subscribe(refresh),
+            Science.subscribe(refresh),
             Units.subscribe(() => this.setState({ selectedUnits: Units.selected, selectedPets: Units.selectedPets })),
         ];
     }
@@ -118,7 +121,6 @@ class ActionsPanel extends React.Component<Props, State> {
         if (this.state.isNight) {
             return;
         }
-        // TODO: окно науки
         Buildings.cancelPlacing();
         this.setState(prev => ({ active: prev.active === key ? null : key }));
     }
@@ -132,52 +134,125 @@ class ActionsPanel extends React.Component<Props, State> {
         Buildings.startPlacing(type);
     }
 
+    /** Выбор растения (после Травоведчества): режим посадки на карте */
+    private onSelectPlant(type: PlantType) {
+        if (this.state.isNight || !Gamer.canAfford(type.cost)) {
+            return;
+        }
+        this.setState({ active: null });
+        Buildings.startPlanting(type);
+    }
+
+    private onResearch(key: TechKey) {
+        if (!this.state.isNight && Science.research(key)) {
+            this.forceUpdate();
+        }
+    }
+
+    /** Цена: значки ресурсов, нехватка — красным */
+    private getCostItems(cost: ResourceCost) {
+        const resLang = this.props.language.BuildingsSettings;
+        return [
+            { img: woodImg, label: resLang.WoodLabel, amount: cost.wood ?? 0, have: Gamer.woodCount.value },
+            { img: foodImg, label: resLang.FoodLabel, amount: cost.food ?? 0, have: Gamer.foodCount.value },
+        ].filter(x => x.amount > 0);
+    }
+
+    private renderCost(cost: ResourceCost) {
+        const costItems = this.getCostItems(cost);
+        return costItems.length > 0 && (
+            <span className={s.buildMenu__cost}>
+                {costItems.map(c => (
+                    <span key={c.img} className={clsx(s.buildMenu__costItem, c.have < c.amount && s.buildMenu__costItem_lack)}>
+                        <img className={clsx(s.buildMenu__costIcon, 'nodrag')} src={c.img} alt="" />
+                        {c.amount}
+                    </span>
+                ))}
+            </span>
+        );
+    }
+
+    /** Подсказка «не хватает ресурсов» при наведении */
+    private renderLacks(cost: ResourceCost) {
+        const lacks = this.getCostItems(cost).filter(c => c.have < c.amount);
+        return lacks.length > 0 && (
+            <span className={s.buildMenu__tooltip}>
+                <span className={s.buildMenu__tooltipTitle}>{this.props.language.ActionsPanel.NotEnoughResources}:</span>
+                {lacks.map(c => (
+                    <span key={c.img} className={s.buildMenu__tooltipRow}>
+                        <img className={clsx(s.buildMenu__costIcon, 'nodrag')} src={c.img} alt="" />
+                        {c.label}: <b>{c.amount - c.have}</b>
+                    </span>
+                ))}
+            </span>
+        );
+    }
+
+    private renderMenuItem(key: string, name: string, imageUrl: string, cost: ResourceCost, onClick: () => void, isSmall: boolean = false) {
+        const isAffordable = Gamer.canAfford(cost);
+        return (
+            <button
+                key={key}
+                className={clsx(s.buildMenu__item, isSmall && s.buildMenu__item_small, !isAffordable && s.buildMenu__item_disabled)}
+                aria-disabled={!isAffordable}
+                onClick={onClick}
+            >
+                <img className={clsx(s.buildMenu__itemImage, 'nodrag')} src={imageUrl} alt="" />
+                <span className={s.buildMenu__itemName}>{name}</span>
+                {this.renderCost(cost)}
+                {this.renderLacks(cost)}
+            </button>
+        );
+    }
+
     private renderBuildMenu() {
         const lang = this.props.language.ActionsPanel;
         return (
             <div className={s.buildMenu}>
                 <div className={s.buildMenu__title}>{lang.BuildMenuTitle}</div>
                 <div className={s.buildMenu__list}>
-                    {Buildings.available.map(type => {
-                        const name = lang.Buildings[type.key] ?? type.key;
-                        const { cost } = BuildingSettings.get(type);
-                        const isAffordable = Gamer.canAfford(cost);
-                        const resLang = this.props.language.BuildingsSettings;
-                        const costItems = [
-                            { img: woodImg, label: resLang.WoodLabel, amount: cost.wood ?? 0, have: Gamer.woodCount.value },
-                            { img: foodImg, label: resLang.FoodLabel, amount: cost.food ?? 0, have: Gamer.foodCount.value },
-                        ].filter(x => x.amount > 0);
-                        const lacks = costItems.filter(c => c.have < c.amount);
+                    {Buildings.available.map(type => this.renderMenuItem(
+                        type.key, lang.Buildings[type.key] ?? type.key, type.imageUrl,
+                        BuildingSettings.get(type).cost, () => this.onSelectBuilding(type)))}
+                </div>
+                {Science.has('herbalism') && (
+                    <>
+                        <div className={clsx(s.buildMenu__title, s.buildMenu__title_section)}>{lang.PlantsMenuTitle}</div>
+                        <div className={clsx(s.buildMenu__list, s.buildMenu__list_plants)}>
+                            {Planting.available.map(type => this.renderMenuItem(
+                                type.key, lang.Plants[Planting.nameKey(type)], type.imageUrl,
+                                type.cost, () => this.onSelectPlant(type), true))}
+                        </div>
+                    </>
+                )}
+            </div>
+        );
+    }
+
+    /** Окно науки: технологии, их цена, изученные отмечены */
+    private renderScienceMenu() {
+        const lang = this.props.language.ActionsPanel;
+        return (
+            <div className={s.buildMenu}>
+                <div className={s.buildMenu__title}>{lang.ScienceMenuTitle}</div>
+                <div className={s.scienceMenu__list}>
+                    {Science.techs.map(tech => {
+                        const texts = lang.Science[tech.key];
+                        const isDone = Science.has(tech.key);
+                        const isAffordable = Gamer.canAfford(tech.cost);
                         return (
                             <button
-                                key={type.key}
-                                className={clsx(s.buildMenu__item, !isAffordable && s.buildMenu__item_disabled)}
-                                aria-disabled={!isAffordable}
-                                onClick={() => this.onSelectBuilding(type)}
+                                key={tech.key}
+                                className={clsx(s.scienceMenu__item, isDone && s.scienceMenu__item_done, !isDone && !isAffordable && s.buildMenu__item_disabled)}
+                                aria-disabled={isDone || !isAffordable}
+                                onClick={() => this.onResearch(tech.key)}
                             >
-                                <img className={clsx(s.buildMenu__itemImage, 'nodrag')} src={type.imageUrl} alt="" />
-                                <span className={s.buildMenu__itemName}>{name}</span>
-                                {costItems.length > 0 && (
-                                    <span className={s.buildMenu__cost}>
-                                        {costItems.map(c => (
-                                            <span key={c.img} className={clsx(s.buildMenu__costItem, c.have < c.amount && s.buildMenu__costItem_lack)}>
-                                                <img className={clsx(s.buildMenu__costIcon, 'nodrag')} src={c.img} alt="" />
-                                                {c.amount}
-                                            </span>
-                                        ))}
-                                    </span>
-                                )}
-                                {lacks.length > 0 && (
-                                    <span className={s.buildMenu__tooltip}>
-                                        <span className={s.buildMenu__tooltipTitle}>{lang.NotEnoughResources}:</span>
-                                        {lacks.map(c => (
-                                            <span key={c.img} className={s.buildMenu__tooltipRow}>
-                                                <img className={clsx(s.buildMenu__costIcon, 'nodrag')} src={c.img} alt="" />
-                                                {c.label}: <b>{c.amount - c.have}</b>
-                                            </span>
-                                        ))}
-                                    </span>
-                                )}
+                                <span className={s.scienceMenu__name}>{texts?.Name ?? tech.key}</span>
+                                <span className={s.scienceMenu__description}>{texts?.Description}</span>
+                                {isDone
+                                    ? <span className={s.scienceMenu__done}>{lang.Researched}</span>
+                                    : this.renderCost(tech.cost)}
+                                {!isDone && this.renderLacks(tech.cost)}
                             </button>
                         );
                     })}
@@ -265,11 +340,12 @@ class ActionsPanel extends React.Component<Props, State> {
         this.idleCount = idleCount;
         return (
             <div className={clsx(s.actionsPanel, 'noselect')}>
-                {idleCount > 0 && this.state.active !== 'build' && !this.state.isPlacing && this.renderIdleUnits(idleCount)}
+                {idleCount > 0 && !this.state.active && !this.state.isPlacing && this.renderIdleUnits(idleCount)}
                 {this.renderButton('build', lang.BuildButtonLabel, <HammerIcon />)}
                 {this.renderButton('science', lang.ScienceButtonLabel, <FlaskIcon />)}
                 {(this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0) && this.renderSelectedUnits(this.state.selectedUnits, this.state.selectedPets)}
                 {this.state.active === 'build' && this.renderBuildMenu()}
+                {this.state.active === 'science' && this.renderScienceMenu()}
                 {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}</div>}
             </div>
         );

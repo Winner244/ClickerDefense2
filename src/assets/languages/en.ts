@@ -78,6 +78,13 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Buildings: {
             shalash: 'Hut',
             torch: 'Torch'
+        },
+        PlantsMenuTitle: 'Plants',
+        Plants: { Tree: 'Tree', FruitTree: 'Fruit tree', Bush: 'Bush', BerryBush: 'Berry bush' },
+        ScienceMenuTitle: 'Science',
+        Researched: 'Researched',
+        Science: {
+            herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu)' }
         }
     },
     CreatureInfo: {

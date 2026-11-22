@@ -5,6 +5,9 @@ export class ResourceMined extends AttackedObject{
 
   cursorHover: HTMLImageElement|string|null = null;
 
+  /** Посажен игроком (сохраняется отдельно от карты, см. Planting) */
+  isPlanted: boolean = false;
+
   /** Optional progress bar to show near the cursor while hovering this resource. */
   getCursorProgress(): { current: number; max: number; color?: string; borderColor?: string; backgroundColor?: string } | null {
     return null;

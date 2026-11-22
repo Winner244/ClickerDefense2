@@ -12,6 +12,7 @@ import {Gamer} from '../gamer/Gamer';
 
 import {Resources} from '../resources/Resources';
 import {MapStorage} from '../resources/MapStorage';
+import { Planting } from '../resources/Planting';
 import {MapEditor} from './MapEditor';
 import {Occlusion} from './Occlusion';
 import {Sandbox} from './Sandbox';
@@ -79,6 +80,7 @@ export class Game {
 
 		if(isLoadResources){
 			MapStorage.loadSavedToResources();
+			Planting.loadSaved(); //деревья и кусты, посаженные игроком
 			Game.spawnDemoHares();
 			Game.spawnDemoWolf();
 			AnimalsStorage.loadSaved(); //место и здоровье зверей из прошлой игры (вместо зверей с карты)
@@ -121,6 +123,7 @@ export class Game {
 		Animals.init();
 		AnimalsStorage.init();
 		MapStorage.loadSavedToResources();
+		Planting.loadSaved();
 		Game.spawnDemoHares();
 		Game.spawnDemoWolf();
 		AnimalsStorage.loadSaved();

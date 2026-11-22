@@ -78,6 +78,13 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         Buildings: {
             shalash: 'Шалаш',
             torch: 'Факел'
+        },
+        PlantsMenuTitle: 'Растения',
+        Plants: { Tree: 'Дерево', FruitTree: 'Фруктовое дерево', Bush: 'Куст', BerryBush: 'Ягодный куст' },
+        ScienceMenuTitle: 'Наука',
+        Researched: 'Изучено',
+        Science: {
+            herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства)' }
         }
     },
     CreatureInfo: {

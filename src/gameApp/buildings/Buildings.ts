@@ -13,6 +13,7 @@ import { BuildingSettings } from './BuildingSettings';
 import { DayNight } from '../gameSystems/DayNight';
 import { Cursor } from '../gamer/Cursor';
 import { Labels } from '../labels/Labels';
+import { Planting, PlantType } from '../resources/Planting';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
@@ -186,8 +187,9 @@ export class Buildings {
         Buildings.save();
     }
 
+    /** Размещаем строение или сажаем растение */
     static get isPlacing(): boolean {
-        return Buildings.placing !== null;
+        return Buildings.placing !== null || Planting.placing !== null;
     }
 
     /** Подписка на вход/выход из режима размещения (для React) */
@@ -208,7 +210,19 @@ export class Buildings {
         Buildings.notify();
     }
 
+    /** Посадка дерева/куста (режим размещения, как у строений) */
+    static startPlanting(type: PlantType): void {
+        Buildings.cancelPlacing();
+        Buildings.selected = null;
+        Planting.startPlacing(type);
+        Buildings.notify();
+    }
+
     static cancelPlacing(): void {
+        if (Planting.placing) {
+            Planting.cancelPlacing();
+            Buildings.notify();
+        }
         if (!Buildings.placing) {
             return;
         }
@@ -328,6 +342,18 @@ export class Buildings {
 
     /** Обработка мыши в режиме размещения. Возвращает true, если режим активен. */
     static handleMouse(worldX: number, worldY: number, isClick: boolean, isRightClick: boolean): boolean {
+        const plant = Planting.placing;
+        if (plant) {
+            if (isRightClick) {
+                Buildings.cancelPlacing();
+            }
+            else if (Planting.handleMouse(worldX, worldY, isClick, Buildings.all.map(b => b.footprint), Buildings.isSandbox)
+                && !Buildings.isSandbox && !Gamer.canAfford(plant.cost)) {
+                Buildings.cancelPlacing(); //на следующее растение ресурсов не хватает
+            }
+            return true;
+        }
+
         const type = Buildings.placing;
         if (!type) {
             return false;
@@ -375,6 +401,10 @@ export class Buildings {
 
     /** Сетка, подсветка основания и полупрозрачный призрак строения (в координатах мира) */
     static drawPlacement(): void {
+        if (Planting.placing) {
+            Planting.drawPlacement(Buildings.all.map(b => b.footprint));
+            return;
+        }
         const type = Buildings.placing;
         const pointer = Buildings._pointer;
         if (!type || !pointer) {

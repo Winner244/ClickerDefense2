@@ -60,7 +60,12 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         IdleUnitsLabel: string,
         NightNoBuildHint: string,
         NightNoScienceHint: string,
-        Buildings: { [key: string]: string }
+        Buildings: { [key: string]: string },
+        PlantsMenuTitle: string,
+        Plants: { Tree: string, FruitTree: string, Bush: string, BerryBush: string },
+        ScienceMenuTitle: string,
+        Researched: string,
+        Science: { [key: string]: { Name: string, Description: string } }
     },
     CreatureInfo: {
         CloseLabel: string,

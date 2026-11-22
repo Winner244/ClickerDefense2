@@ -19,9 +19,16 @@ export class Resources
         }
     }
 
+	/** Убран посаженный игроком ресурс (Planting обновляет сохранение) */
+	static onPlantedRemoved: (() => void) | null = null;
+
     static DestroyResource(resourceId: string): void{
         this.allCollected = this.allCollected.filter(r => r.id !== resourceId);
+        const wasPlanted = this.allMined.some(r => r.id === resourceId && r.isPlanted);
         this.allMined = this.allMined.filter(r => r.id !== resourceId);
+        if(wasPlanted){
+            Resources.onPlantedRemoved?.();
+        }
     }
 
 	static clear(): void{
