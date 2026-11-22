@@ -55,6 +55,29 @@ def feet_x(img, feet, whole):
     return (xs.min() + xs.max()) / 2
 
 
+def register_shift(ref, img, r=30):
+    """Сдвиг кадра img (dx, dy), при котором его силуэт лучше всего совпадает с ref (ноги внизу на одной линии)."""
+    ra = np.array(ref.getchannel("A")) > 100
+    ia = np.array(img.getchannel("A")) > 100
+    H = max(ra.shape[0], ia.shape[0]) + 2 * r
+    W = max(ra.shape[1], ia.shape[1]) + 2 * r
+    base = np.zeros((H, W), bool)
+    base[H - r - ra.shape[0]:H - r, r:r + ra.shape[1]] = ra
+    best = (-1, 0, 0)
+    for dy in range(-r // 3, r // 3 + 1):
+        for dx in range(-r, r + 1):
+            canvas = np.zeros((H, W), bool)
+            y0 = H - r - ia.shape[0] + dy
+            x0 = r + dx
+            if y0 < 0 or x0 < 0 or y0 + ia.shape[0] > H or x0 + ia.shape[1] > W:
+                continue
+            canvas[y0:y0 + ia.shape[0], x0:x0 + ia.shape[1]] = ia
+            iou = (canvas & base).sum() / max(1, (canvas | base).sum())
+            if iou > best[0]:
+                best = (iou, dx, dy)
+    return best[1], best[2]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("frames", nargs="+", type=Path)
@@ -63,6 +86,7 @@ def main():
     p.add_argument("--feet", type=float, default=0.12, help="доля высоты фигуры снизу, по которой ищется центр стоп")
     p.add_argument("--whole", type=str, default="", help="номера кадров (через запятую, с 0), где центр — по всей фигуре (лежит)")
     p.add_argument("--fix", type=str, default="", help="поправка масштаба по кадрам через запятую (Qwen рисует фигуру то крупнее, то мельче; подгонять по капюшону)")
+    p.add_argument("--register", action="store_true", help="выравнивать кадры по совпадению силуэта с первым кадром (тело не прыгает), а не по стопам")
     p.add_argument("--largest", action="store_true", help="убрать отдельные предметы, оставить самую крупную область (фигуру)")
     p.add_argument("--host", default="http://127.0.0.1:8188")
     a = p.parse_args()
@@ -80,12 +104,24 @@ def main():
         img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
         fx = feet_x(img, a.feet, i in whole)
         items.append((img, fx))
+    if a.register:
+        # первый кадр — по стопам, остальные — сдвиг по силуэту относительно первого (нижние края на одной линии + dy)
+        ref, rfx = items[0]
+        reg = [(ref, rfx, 0)]
+        for im, fx in items[1:]:
+            dx, dy = register_shift(ref, im)
+            reg.append((im, rfx - dx, dy))
+        items = [(im, fx) for im, fx, _ in reg]
+        dys = [dy for _, _, dy in reg]
+    else:
+        dys = [0] * len(items)
     half = max(max(fx, im.width - fx) for im, fx in items)
     cw = int(np.ceil(half * 2)) + 2
-    ch = max(im.height for im, _ in items)
+    pad = max([0] + [-d for d in dys])
+    ch = max(im.height + max(0, d) for (im, _), d in zip(items, dys)) + pad
     sheet = Image.new("RGBA", (cw * len(items), ch), (0, 0, 0, 0))
-    for i, (im, fx) in enumerate(items):
-        sheet.alpha_composite(im, (int(round(cw * i + cw / 2 - fx)), ch - im.height))
+    for i, ((im, fx), dy) in enumerate(zip(items, dys)):
+        sheet.alpha_composite(im, (int(round(cw * i + cw / 2 - fx)), ch - pad - im.height + dy if dy <= 0 else ch - im.height - pad + dy))
     a.out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(a.out, optimize=True)
     print(a.out, sheet.size, "cell", (cw, ch))
