@@ -137,6 +137,12 @@ export class Wolf extends Animal {
     private _stageMs: number = 0;
     private _targetX: number | null = null;
     private _targetY: number | null = null;
+    /** Сторона обхода строения: 1/-1 — выбрана и держится до конца обхода, 0 — не обходим */
+    private _detourSign: number = 0;
+    private _detourFreeMs: number = 0; //сколько мс идём к цели напрямую, не упираясь (долго — обход закончен)
+    private _detourStuckMs: number = 0; //с выбранной стороны пройти не удаётся — тогда пробуем другую
+    private static readonly DETOUR_RESET_MS: number = 700;
+    private static readonly DETOUR_FLIP_MS: number = 1200;
     private _prey: Animal | null = null;
     private _isBiteApplied: boolean = false;
     private _enemy: WolfEnemy | null = null; //житель (или волк), с которым дерётся
@@ -514,7 +520,8 @@ export class Wolf extends Animal {
     private setTarget(tx: number, ty: number): void {
         this._targetX = tx;
         this._targetY = ty;
-        if (Math.abs(tx - this.centerX) >= 1) {
+        // во время обхода строения смотрим по ходу движения вдоль стены (см. sidestepTo), не на цель
+        if (this._detourSign === 0 && Math.abs(tx - this.centerX) >= 1) {
             this.isLeft = tx < this.centerX;
         }
     }
@@ -542,6 +549,12 @@ export class Wolf extends Animal {
         }
         this.x = nx - this.width / 2;
         this.y = ny - this.height / 2;
+        if (this._detourSign !== 0) {
+            this._detourFreeMs += drawsDiffMs;
+            if (this._detourFreeMs >= Wolf.DETOUR_RESET_MS) {
+                this._detourSign = 0;
+            }
+        }
         return true;
     }
 
@@ -1504,19 +1517,52 @@ export class Wolf extends Animal {
         this.sidestepTo(drawsDiffMs, prey.centerX, prey.centerY);
     }
 
+    /**
+     * Обход строения: сторона (влево/вправо от направления на цель) выбирается один раз и держится,
+     * пока волк не пройдёт препятствие, — иначе у симметричного препятствия он дёргается туда-сюда.
+     */
     private sidestepTo(drawsDiffMs: number, tx: number, ty: number): void {
         const step = this.speed * drawsDiffMs / 1000;
         const base = Math.atan2(ty - this.centerY, tx - this.centerX);
-        for (const turn of [50, -50, 90, -90, 130, -130]) {
-            const a = base + turn * Math.PI / 180;
-            const nx = this.centerX + Math.cos(a) * step;
-            const ny = this.centerY + Math.sin(a) * step;
-            if (!this.isBlocked(nx, ny, null)) {
-                this.x = nx - this.width / 2;
-                this.y = ny - this.height / 2;
-                return;
+        const turns = [30, 55, 80, 105, 130, 155];
+        const firstFree = (sign: number): { nx: number; ny: number; i: number } | null => {
+            for (let i = 0; i < turns.length; i++) {
+                const a = base + sign * turns[i] * Math.PI / 180;
+                const nx = this.centerX + Math.cos(a) * step;
+                const ny = this.centerY + Math.sin(a) * step;
+                if (!this.isBlocked(nx, ny, null)) {
+                    return { nx, ny, i };
+                }
+            }
+            return null;
+        };
+        if (this._detourSign === 0) {
+            // выбираем сторону, где отклоняться от цели нужно меньше
+            const l = firstFree(1);
+            const r = firstFree(-1);
+            this._detourSign = !r || (l && l.i <= r.i) ? 1 : -1;
+            this._detourStuckMs = 0;
+        }
+        this._detourFreeMs = 0;
+        let free = firstFree(this._detourSign);
+        if (!free) {
+            this._detourStuckMs += drawsDiffMs;
+            if (this._detourStuckMs >= Wolf.DETOUR_FLIP_MS) {
+                this._detourSign = -this._detourSign;
+                this._detourStuckMs = 0;
+                free = firstFree(this._detourSign);
             }
         }
+        if (!free) {
+            return;
+        }
+        this._detourStuckMs = 0;
+        const mx = free.nx - this.centerX;
+        if (Math.abs(mx) > step * 0.4) {
+            this.isLeft = mx < 0; //смотрим туда, куда идём вдоль стены
+        }
+        this.x = free.nx - this.width / 2;
+        this.y = free.ny - this.height / 2;
     }
 
     draw(drawsDiffMs: number): void {

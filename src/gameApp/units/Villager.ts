@@ -199,7 +199,7 @@ export class Villager {
     /** Приручаемый хищник: житель охотится (его не трогает) и каждый добытый кусок мяса несёт ему, пока не приручится */
     private _tameTarget: Animal | null = null;
 
-    private static readonly REPATH_MS: number = 1000; //как часто перепрокладывать путь
+    private static readonly REPATH_MS: number = 3000; //как часто перепроверять путь (старый маршрут сохраняется, если ещё проходим)
     private static readonly REPATH_GOAL_SHIFT: number = 24; //цель сдвинулась дальше — путь заново
     private static readonly STUCK_MS: number = 400; //стоим на месте столько мс — путь заново
     private _path: Point[] = []; //промежуточные точки обхода препятствий
@@ -1433,7 +1433,7 @@ export class Villager {
     }
 
     /** Проложить путь к цели (или сбросить, если идти можно напрямую) */
-    private updatePath(tx: number, ty: number): void {
+    private updatePath(tx: number, ty: number, force: boolean = false): void {
         this._pathGoalX = tx;
         this._pathGoalY = ty;
         this._repathMs = 0;
@@ -1447,6 +1447,11 @@ export class Villager {
             this._path = [];
             return;
         }
+        // уже обходим препятствие с одной стороны — продолжаем с той же, пока маршрут проходим
+        // (иначе у симметричного препятствия путь перескакивает влево-вправо и житель дёргается)
+        if (!force && this.keepPathSide(tx, ty, blocker)) {
+            return;
+        }
         const path = Pathfinder.findPath(this.footX, this.footY, tx, ty, blocker);
         this._path = path ?? [];
         if (path) {
@@ -1455,6 +1460,25 @@ export class Villager {
             this._pathEndX = end.x;
             this._pathEndY = end.y;
         }
+    }
+
+    /** Старый маршрут (без прежней конечной точки) + новая цель ещё проходимы — оставляем его. true — оставили */
+    private keepPathSide(tx: number, ty: number, blocker: BlockedFn): boolean {
+        const via = this._path.slice(0, -1);
+        if (via.length === 0) {
+            return false;
+        }
+        let fromX = this.footX;
+        let fromY = this.footY;
+        for (const p of [...via, { x: tx, y: ty }]) {
+            if (!Pathfinder.isLineClear(fromX, fromY, p.x, p.y, blocker)) {
+                return false;
+            }
+            fromX = p.x;
+            fromY = p.y;
+        }
+        this._path = [...via, { x: tx, y: ty }];
+        return true;
     }
 
     /** Сброс слежения за «топтанием на месте» (новая задача или новая цель) */
@@ -1488,8 +1512,9 @@ export class Villager {
             if (this._gaveUp) {
                 this.resetGiveUp(); //раз в REPATH_MS пробуем снова (путь мог освободиться)
             }
+            const isStuck = this._stuckMs >= Villager.STUCK_MS;
             this._stuckMs = 0;
-            this.updatePath(tx, ty);
+            this.updatePath(tx, ty, isStuck);
         }
         if (this._gaveUp) {
             this._isMoving = false;
