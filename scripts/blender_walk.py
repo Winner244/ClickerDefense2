@@ -61,7 +61,9 @@ def parse_args():
     p.add_argument("--skin", action="append", default=[],
                    help="ракурс=картинка: перед рендером ракурса перекрасить модель этой 2D-картинкой «стоит», "
                         "снятой той же камерой (движение из 3D, цвет из 2D)")
-    p.add_argument("--emission", type=float, default=0.7)
+    p.add_argument("--emission", type=float, default=0.7, help="доля собственного цвета (свет, запечённый в картинки)")
+    p.add_argument("--sun", type=float, default=1.5, help="сила солнца (объём при движении)")
+    p.add_argument("--world", type=float, default=0.3, help="рассеянный свет (серый — разбеливает цвет)")
     a = p.parse_args(argv)
     a.mesh, a.rig = os.path.abspath(a.mesh), os.path.abspath(a.rig)
     return a
@@ -316,9 +318,9 @@ def main():
     world = bpy.data.worlds.new("W")
     sc.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = a.world
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
-    sun.data.energy = 1.5
+    sun.data.energy = a.sun
     sc.collection.objects.link(sun)
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type = "ORTHO"
