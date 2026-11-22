@@ -286,6 +286,20 @@ def main():
             pb.keyframe_insert("rotation_quaternion", frame=i + 1)
             pb.keyframe_insert("location", frame=i + 1)
 
+    # кадр N+1 — «стоит»: ноги сведены (narrow), без шага и покачивания
+    for pb in pose:
+        pb.rotation_quaternion = (1, 0, 0, 0)
+        pb.location = (0, 0, 0)
+    for s in ("L", "R"):
+        nar = a.narrow if s == "L" else -a.narrow
+        rot(pose[f"thigh.{s}"], X, 0, Y, nar)
+        rot(pose[f"foot.{s}"], X, 0, Y, -nar)
+        rot(pose[f"forearm.{s}"], X, -8)
+    rot(pose["spine"], X, -3)
+    for pb in pose:
+        pb.keyframe_insert("rotation_quaternion", frame=N + 1)
+        pb.keyframe_insert("location", frame=N + 1)
+
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{a.name}.blend"))
 
     # рендер
@@ -335,9 +349,10 @@ def main():
         sun.rotation_euler = cam.rotation_euler.copy()
         sun.rotation_euler.rotate_axis("Y", math.radians(-35))
         sun.rotation_euler.rotate_axis("X", math.radians(-25))
-        for i in range(N):
+        for i in range(N + 1):
             sc.frame_set(i + 1)
-            sc.render.filepath = os.path.join(OUT, f"{a.name}_{view}_{i}.png")
+            suffix = "stand" if i == N else str(i)
+            sc.render.filepath = os.path.join(OUT, f"{a.name}_{view}_{suffix}.png")
             bpy.ops.render.render(write_still=True)
     print("готово", a.name)
 

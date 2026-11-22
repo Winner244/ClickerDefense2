@@ -271,7 +271,12 @@ export class Villager {
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actDeath, Villager.DEATH_FRAMES);
-            Villager.FRAMES.set(images.front, Villager.FRONT_SHEET_FRAMES);
+            // ходьба к нам, вниз и вверх наискось, от нас — из 3D (движение) с цветом 2D: [стоит, 8 кадров шага]
+            [images.front, images.frontLeft, images.backLeft, images.back].forEach(img => Villager.FRAMES.set(img, Villager.SHEET3D_FRAMES));
+            Villager.FOOT_PAD.set(images.front, 19);
+            Villager.FOOT_PAD.set(images.frontLeft, 11);
+            Villager.FOOT_PAD.set(images.backLeft, 10);
+            Villager.FOOT_PAD.set(images.back, 16);
             AudioSystem.load(Axe1Sound);
             AudioSystem.load(takeSound);
             AudioSystem.load(swordAttackSound);
@@ -458,7 +463,7 @@ export class Villager {
 
     get width(): number {
         const img = images.frontLeft;
-        return img.height > 0 ? this.height / img.height * img.width / Villager.SHEET_FRAMES : this.height / 2;
+        return img.height > 0 ? this.height / img.height * img.width / Villager.sheetFrames(img) : this.height / 2;
     }
 
     get x(): number {
@@ -2136,9 +2141,12 @@ export class Villager {
     private static readonly WALK_FRAME_MS: number = 150;
     private static readonly WALK_FRAME_MS_SIDE: number = 230; //шаг вбок шире — кадры медленнее, чтобы ноги не мельтешили
 
-    /** Вид «к нам»: лист из 5 кадров [стоит, шаг левой, шаг правой, полшага левой, полшага правой] — с промежуточными кадрами шаг плавнее */
-    private static readonly FRONT_SHEET_FRAMES: number = 5;
-    private static readonly FRONT_WALK_CYCLE: number[] = [3, 1, 3, 0, 4, 2, 4, 0];
+    /** Листы из 3D-рендера (к нам, вниз/вверх наискось, от нас): [стоит, 8 кадров шага] — цикл = 2 шага,
+     *  покачивание корпуса уже в кадрах (scripts/blender_walk.py, scripts/sheet_from_renders.py) */
+    private static readonly SHEET3D_FRAMES: number = 9;
+    private static readonly WALK3D_CYCLE: number[] = [1, 2, 3, 4, 5, 6, 7, 8];
+    /** Ячейка ниже ног «стоит» на столько px листа: нога, вынесенная к камере, рисуется ниже линии ног */
+    private static readonly FOOT_PAD: Map<HTMLImageElement, number> = new Map();
 
     static readonly ACTION_FRAMES: number = 2; //листы действий: [замах/тянется, удар/взял]
     static readonly DEATH_FRAMES: number = 3; //гибель: [шатается, падает, лежит]
@@ -2236,7 +2244,7 @@ export class Villager {
     }
 
     private walkCycle(img: HTMLImageElement): number[] {
-        return img === images.front ? Villager.FRONT_WALK_CYCLE : Villager.WALK_CYCLE;
+        return Villager.sheetFrames(img) === Villager.SHEET3D_FRAMES ? Villager.WALK3D_CYCLE : Villager.WALK_CYCLE;
     }
 
     /** Длительность одного шага (полцикла: от «стоит» через шаг обратно к «стоит») под текущий ракурс */
@@ -2327,7 +2335,8 @@ export class Villager {
         // покачивание при ходьбе (позы действий нарисованы в кадрах)
         let bob = 0;
         const scaleY = 1;
-        if (this._isMoving && !action) {
+        const is3D = !action && Villager.sheetFrames(img) === Villager.SHEET3D_FRAMES;
+        if (this._isMoving && !action && !is3D) {
             bob = -Math.abs(Math.sin((this._walkMs - stepMs / 4) / stepMs * Math.PI)) * h * 0.015;
         }
 
@@ -2341,7 +2350,8 @@ export class Villager {
         }
 
         ctx.save();
-        ctx.translate(this.footX, this.footY + bob);
+        const footPad = action ? 0 : (Villager.FOOT_PAD.get(img) ?? 0) * h / img.height;
+        ctx.translate(this.footX, this.footY + bob + footPad);
         ctx.scale(flip, scaleY);
         if (this.isSelected) {
             // выделенный житель светлее и обведён светящимся контуром (картинка готовится один раз)
@@ -2355,7 +2365,7 @@ export class Villager {
             ctx.drawImage(img, fw * frame, 0, fw, img.height, -w / 2, -h, w, h);
         }
         ctx.restore();
-        this.updateHitRect(img, fw, frame, w, h, flip, scaleY, bob);
+        this.updateHitRect(img, fw, frame, w, h, flip, scaleY, bob + footPad);
 
         if (this._carry && !carryBehind) {
             this.drawCarry(bob);
