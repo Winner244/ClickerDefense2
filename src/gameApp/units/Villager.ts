@@ -880,7 +880,7 @@ export class Villager {
                 this._actionMs += drawsDiffMs;
                 if (this._actionMs >= Villager.SWING_MS) {
                     this._actionMs = 0;
-                    AudioSystem.playAt(this.footX, this.footY, Axe1Sound, 100, 1, true);
+                    AudioSystem.playAt(this.footX, this.footY, Buildings.repairSound, 100, 1, true);
                     if (!Buildings.repair(b, Villager.REPAIR_PER_HIT)) {
                         this.finishRepair(task.then); //кончилась древесина
                     }

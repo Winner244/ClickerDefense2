@@ -18,6 +18,7 @@ import { Bush } from '../resources/mined/Bush';
 import { AudioSystem } from '../gameSystems/AudioSystem';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import placingSound from '../../assets/sounds/placing.mp3';
+import repairHammerSound from '../../assets/sounds/repair_hammer.mp3';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 
 export type SavedBuilding = { type: string; col: number; row: number; health?: number }; //health — только у повреждённых
@@ -58,6 +59,7 @@ export class Buildings {
         initShalash();
         initTorch();
         AudioSystem.load(placingSound);
+        AudioSystem.load(repairHammerSound);
     }
 
     /** Строение поставлено: звук и (если за плату) поднимающиеся над ним потраченные ресурсы */
@@ -140,6 +142,9 @@ export class Buildings {
     })();
 
     /** Чинить можно только после ночи (рассвет и день) */
+    /** Звук удара молотком при починке (клик игрока и житель) */
+    static readonly repairSound: string = repairHammerSound;
+
     static get isRepairTime(): boolean {
         return DayNight.phase === 'dawn' || DayNight.phase === 'day';
     }
@@ -156,6 +161,7 @@ export class Buildings {
         if (isClick) {
             // клик тратит 1 древесину и чинит столько, сколько жители починили бы на неё
             if (Gamer.spend({ wood: 1 })) {
+                AudioSystem.playAt(worldX, worldY, repairHammerSound, 100, 1, true);
                 const perHealth = Buildings.repairWoodPerHealth(building.type);
                 building.health = perHealth > 0 ? Math.min(Building.HEALTH_MAX, building.health + 1 / perHealth) : Building.HEALTH_MAX;
                 Buildings.save();
