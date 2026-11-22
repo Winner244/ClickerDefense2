@@ -52,6 +52,9 @@ export class Game {
 	static isBlockMouseLogic: boolean = false; //if user's mouse enter to interface buttons (menu/shop/nextWave)
 
 	private static _primaryImages: HTMLImageElement[] = [];  // изображения (кроме курсоров) загрузку которых нужно дождаться перед началом игры
+	/** ЛКМ нажата с курсором-луком/мечом — карту до отпускания не двигаем */
+	private static isPanBlockedByCursor: boolean = false;
+	private static wasLeftDown: boolean = false;
 	private static _animationId: number = 0; //техническая переменная для браузера
 
 	/** Инициализация игры */
@@ -185,7 +188,20 @@ export class Game {
 		if (!Sandbox.isActive && !MapEditor.isActive) {
 			Units.updateCameraKeys(); //при выделении WASD ведут юнитов, а не камеру
 		}
-		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject, true, MapEditor.isActive);
+		// в игре ЛКМ, нажатая с курсором-луком или мечом (прицел на зверя/монстра), карту не двигает — это удар, а не перетаскивание;
+		// курсор берём в момент нажатия и держим запрет до отпускания. В редакторе карты — как раньше
+		if (!Mouse.isLeftDown) {
+			if (Game.isPanBlockedByCursor && Mouse.isLeftUp) {
+				Mouse.isLeftClick = true; //карта не двигалась — отпускание засчитываем кликом при любом сдвиге мыши
+			}
+			Game.isPanBlockedByCursor = false;
+		}
+		else if (!Game.wasLeftDown) {
+			Game.isPanBlockedByCursor = !MapEditor.isActive
+				&& (Cursor.customCursor === Cursor.bow || Cursor.customCursor === Cursor.sword);
+		}
+		Game.wasLeftDown = Mouse.isLeftDown;
+		Camera.update(drawsDiffMs, Game.isPaused, Game.isBlockMouseLogic, MapEditor.isDraggingObject || Game.isPanBlockedByCursor, true, MapEditor.isActive);
 		if (Sandbox.isActive) {
 			drawsDiffMs = Sandbox.scaleTime(drawsDiffMs); //скорость/пауза времени песочницы (камера — по реальному)
 		}
