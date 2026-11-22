@@ -60,6 +60,9 @@ export class Mouse {
     static onClick(event: MouseEvent): void {
         // Клики по интерфейсу поверх canvas (хедер, панели) не передаём в игру
         const isOnCanvas = event.target instanceof HTMLCanvasElement;
+        if (isOnCanvas) {
+            Mouse.updatePosition(event);
+        }
         Mouse.isClick = event.button == 0 && isOnCanvas;
         if (event.button == 0) {
             Mouse.isLeftDown = true;
@@ -81,6 +84,9 @@ export class Mouse {
     }
 
     static onMouseUp(event: MouseEvent): void {
+        if (event.target instanceof HTMLCanvasElement) {
+            Mouse.updatePosition(event);
+        }
         if (event.button == 0) {
             Mouse.isLeftUp = Mouse.isLeftDownOnCanvas;
             const movedLeft = Math.hypot(event.pageX - Mouse.leftDownX, event.pageY - Mouse.leftDownY);
@@ -100,12 +106,17 @@ export class Mouse {
         }
     }
 
-    static onMove(event: MouseEvent): void {
+    /** Позиция курсора из события (и при нажатии/отпускании — без mousemove перед ними клик ушёл бы в старую точку) */
+    private static updatePosition(event: MouseEvent): void {
         const reactDiv = document.getElementById('react');
         const scrollTopMain = reactDiv?.scrollTop ?? 0;
 
         Mouse.x = event.pageX;
         Mouse.y = event.pageY + scrollTopMain; // topHeader — оверлей поверх канваса, высоту не вычитаем
+    }
+
+    static onMove(event: MouseEvent): void {
+        Mouse.updatePosition(event);
 
         // Keep button state in sync while moving.
         // (Left button is bit 1, right button is bit 2 in MouseEvent.buttons.)

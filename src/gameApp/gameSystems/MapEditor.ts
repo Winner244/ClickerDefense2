@@ -47,8 +47,8 @@ export class MapEditor {
     private static palette: PaletteSelection | null = null;
     private static hoveredResourceId: string | null = null;
     private static selectedResourceId: string | null = null;
-    /** Сдвиг курсора (px экрана) от нажатия до отпускания, при котором объект из палитры ещё ставится */
-    private static readonly PLACE_MAX_MOVE_PX = 15;
+    /** Сдвиг курсора (px экрана) от нажатия до отпускания, при котором это ещё клик (поставить из палитры, выделить), а не движение карты */
+    private static readonly CLICK_MAX_MOVE_PX = 15;
     private static draggingResourceId: string | null = null;
 
     /** Сейчас перетаскивается объект карты (камеру в это время не двигаем) */
@@ -477,7 +477,7 @@ export class MapEditor {
         // объект из палитры ставится на отпускание ЛКМ, если карту не двигали (зажатая ЛКМ двигает карту)
         if (MapEditor.palette && Mouse.isLeftUp) {
             Mouse.isLeftUp = false;
-            if (Mouse.leftUpMoved <= MapEditor.PLACE_MAX_MOVE_PX) {
+            if (Mouse.leftUpMoved <= MapEditor.CLICK_MAX_MOVE_PX) {
                 MapEditor.placePalette(worldX, worldY, MapEditor.palette);
                 Mouse.isClick = false;
                 return;
@@ -495,14 +495,26 @@ export class MapEditor {
                 return;
             }
 
-            if (hovered) {
-                MapEditor.selectedResourceId = hovered.id;
+            // перетащить можно только уже выделенный объект; иначе зажатая ЛКМ двигает карту
+            if (hovered && hovered.id === MapEditor.selectedResourceId) {
                 MapEditor.draggingResourceId = hovered.id;
                 MapEditor.dragOffset = { x: worldX - hovered.x, y: worldY - hovered.y };
-                MapEditor.notify();
             }
-            else {
-                MapEditor.clearSelection();
+        }
+
+        // выделение (и снятие выделения) — на отпускание ЛКМ без сдвига карты
+        if (Mouse.isLeftUp) {
+            Mouse.isLeftUp = false;
+            if (Mouse.leftUpMoved <= MapEditor.CLICK_MAX_MOVE_PX) {
+                if (hovered) {
+                    if (hovered.id !== MapEditor.selectedResourceId) {
+                        MapEditor.selectedResourceId = hovered.id;
+                        MapEditor.notify();
+                    }
+                }
+                else {
+                    MapEditor.clearSelection();
+                }
             }
         }
     }
