@@ -94,6 +94,7 @@ export class Wolf extends Animal {
     static readonly RUN_SPEED: number = 400; //быстрее зайца (320) и оленя (260)
     static readonly DETECT_RADIUS: number = 380; //на каком расстоянии замечает добычу
     static readonly PLAYER_HITS: number = 5; //ударов мечом, чтобы убить
+    static readonly TAMED_HEALTH_MULT: number = 3; //во сколько раз больше хп у прирученного волка
     static readonly PACK_HELP_RADIUS: number = 800; //волки ближе — бегут на помощь, когда на волка напали
     static readonly BITE_DAMAGE: number = 2;
     static readonly VILLAGER_DETECT_RADIUS: number = 260; //житель ближе — атакует (меньше дальности лука жителя)
@@ -310,7 +311,18 @@ export class Wolf extends Animal {
         this.isTamed = isTamed || this.tameProgress >= Wolf.TAME_FEEDINGS;
         if (this.isTamed) {
             this.tameProgress = Wolf.TAME_FEEDINGS;
+            this.applyTamedHealth();
         }
+    }
+
+    /** Ручной волк крепче дикого: максимум хп ×TAMED_HEALTH_MULT, текущее хп — в той же доле */
+    private applyTamedHealth(): void {
+        const tamedMax = Wolf.PLAYER_HITS * Wolf.TAMED_HEALTH_MULT;
+        if (this.healthMax === tamedMax) {
+            return;
+        }
+        this._health = this._health * tamedMax / this.healthMax;
+        this.healthMax = tamedMax;
     }
 
     /** Ушёл на ночь — дикий волк забывает, что его кормили, и мясо над которым стоял */
@@ -1034,6 +1046,7 @@ export class Wolf extends Animal {
         this._feeder = null;
         this.isTamed = true;
         this.tameProgress = Wolf.TAME_FEEDINGS;
+        this.applyTamedHealth();
         this.releasePrey();
         this._enemy = null;
         this._petMode = 'follow';

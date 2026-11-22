@@ -317,6 +317,9 @@ export class AnimalsStorage {
         animal.x = item.x;
         animal.y = item.y;
         animal.isLeft = !!item.isLeft;
+        if (animal instanceof Wolf) {
+            animal.restoreTame(Number(item.tameProgress) || 0, !!item.isTamed); //до здоровья: у ручного волка больше максимум хп
+        }
         animal.restoreSaved(Number.isFinite(item.health) ? item.health : animal.healthMax, !!item.isDowned, Number(item.butcherClicks) || 0);
         animal.carcassMs = Math.max(0, Number(item.carcassMs) || 0);
         animal.isRespawnQueued = !!item.respawnQueued; //старые сохранения: туша без флага получит таймер при первом же тике
@@ -324,7 +327,6 @@ export class AnimalsStorage {
             animal.isNightSpawn = !!item.nightSpawn;
         }
         if (animal instanceof Wolf) {
-            animal.restoreTame(Number(item.tameProgress) || 0, !!item.isTamed);
             animal.restoreSavedPetOrder(item.pet);
         }
         return animal;
