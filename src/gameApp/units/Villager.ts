@@ -67,7 +67,7 @@ type Task =
     | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean; isOrdered?: boolean; isFight?: boolean } //isOrdered — цель указал игрок: на другую не переключаемся; isFight — отбиваемся от хищника/монстра (лук, вплотную — меч)
     | { kind: 'huntWait'; scanMs: number } //охотник ждёт появления добычи
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
-    | { kind: 'pickup'; load: ResourceCollected } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш
+    | { kind: 'pickup'; load: ResourceCollected; then?: Task } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш; then — дело, к которому вернуться с ношей (бросил её в бою)
     | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null }; //чинит повреждённое строение молотком; then — дело, к которому вернуться
 
 type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
@@ -212,6 +212,8 @@ export class Villager {
     private static readonly GIVEUP_RADIUS: number = 24;
     private static readonly MARKER_RX: number = 34; //радиус кругляша точки приказа «идти» (px мира)
     private static readonly WORK_REACH: number = 60; //не дошли до места работы, но стоим ближе — всё равно работаем
+    private static readonly UNREACHABLE_MS: number = 8000; //столько мс не можем подойти к месту работы (путь заслонили) — бросаем дело
+    private _unreachableMs: number = 0;
     private static readonly BODY_WIDTH: number = 0.8; //непроходимое тело жителя: доля ширины, по центру ног
     private static readonly BODY_HEIGHT: number = 0.2; //доля высоты, от ног вверх
     private static readonly SEPARATE_SPEED: number = 70; //скорость, с которой стоящие жители расходятся, если оказались друг в друге
@@ -868,7 +870,9 @@ export class Villager {
             case 'go':
                 if (this.moveTo(stand.x, stand.y, drawsDiffMs)) {
                     if (this.isStuckFar(stand.x, stand.y, Villager.WORK_REACH)) {
-                        this._task = { kind: 'idle' }; //к строению не подойти
+                        if (this.isUnreachable(drawsDiffMs)) {
+                            this._task = { kind: 'idle' }; //к строению не подойти
+                        }
                         break;
                     }
                     task.phase = 'fix';
@@ -962,7 +966,10 @@ export class Villager {
                 break;
             case 'pickup':
                 if (!carryTask && Resources.allCollected.includes(t.load)) {
-                    this._task = { kind: 'pickup', load: t.load };
+                    this._task = { kind: 'pickup', load: t.load, then: t.then };
+                }
+                else if (t.then) {
+                    this.resumeDayTask(t.then);
                 }
                 break;
         }
@@ -1332,7 +1339,8 @@ export class Villager {
         this._actionMs = 0;
         this._isAiming = false;
         this._isMeleeReady = false;
-        this._fightBack = back ? { fight: this._task, back: load ? { kind: 'pickup', load } : back } : null;
+        // с ношей: после боя подобрать её и вернуться к делу (с ношей дело продолжится сдачей в шалаш)
+        this._fightBack = back ? { fight: this._task, back: load ? { kind: 'pickup', load, then: back.kind === 'pickup' ? back.then : back } : back } : null;
     }
 
     /** Бой кончился (хищник убит, убежал или приручён) — вернуться к делу, от которого оторвал бой */
@@ -1512,8 +1520,10 @@ export class Villager {
     private moveTo(tx: number, ty: number, drawsDiffMs: number, stopDistance: number = 4): boolean {
         if (this._moveTask !== this._task || Math.hypot(tx - this._pathGoalX, ty - this._pathGoalY) > Villager.REPATH_GOAL_SHIFT) {
             this.resetGiveUp();
+            this._unreachableMs = 0;
         }
         if (Math.hypot(tx - this.footX, ty - this.footY) <= stopDistance) {
+            this._unreachableMs = 0;
             this._path = [];
             this._isMoving = false;
             this._gaveUp = false;
@@ -1578,6 +1588,16 @@ export class Villager {
     /** moveTo вернул true, но дойти не смогли и стоим дальше maxDistance от цели */
     private isStuckFar(tx: number, ty: number, maxDistance: number): boolean {
         return this._gaveUp && Math.hypot(tx - this.footX, ty - this.footY) > maxDistance;
+    }
+
+    /**
+     * Не можем подойти к месту работы (isStuckFar). Путь часто заслоняет другой житель, поэтому дело не бросаем сразу:
+     * стоим, moveTo раз в REPATH_MS пробует снова. true — не подошли дольше UNREACHABLE_MS, пора бросить.
+     */
+    private isUnreachable(drawsDiffMs: number): boolean {
+        this._unreachableMs += drawsDiffMs;
+        this._isMoving = false;
+        return this._unreachableMs >= Villager.UNREACHABLE_MS;
     }
 
     /** Стоящие жители, оказавшиеся друг в друге (появились в одной точке и т.п.), понемногу расходятся */
@@ -1826,6 +1846,9 @@ export class Villager {
         const carry = Villager.carryFromLoad(load);
         if (!carry || !Resources.allCollected.includes(load)) {
             this._task = { kind: 'idle' }; //ресурс уже забрали или он пропал
+            if (task.then) {
+                this.resumeDayTask(task.then);
+            }
             return;
         }
         const pick = this.reachablePoint(load.centerX, load.y + load.height);
@@ -1833,13 +1856,21 @@ export class Villager {
             return;
         }
         if (this.isStuckFar(pick.x, pick.y, Villager.WORK_REACH)) {
-            this.stop(); //к ресурсу не подойти — стоим
+            if (this.isUnreachable(drawsDiffMs)) {
+                this.stop(); //к ресурсу не подойти — стоим
+            }
             return;
         }
         Resources.DestroyResource(load.id);
         AudioSystem.playAt(this.footX, this.footY, takeSound, 100, 1, true);
         this._carry = carry;
-        this._task = { kind: 'deliver' };
+        this._task = { kind: 'idle' };
+        if (task.then) {
+            this.resumeDayTask(task.then); //бросил ношу в бою — несёт её и возвращается к своему делу (рубка, сбор, охота)
+        }
+        if (this._task.kind === 'idle') {
+            this._task = { kind: 'deliver' };
+        }
     }
 
     private isOnMap(resource: ResourceMined): boolean {
@@ -1862,7 +1893,9 @@ export class Villager {
             case 'go':
                 if (this.moveTo(standX, standY, drawsDiffMs)) {
                     if (this.isStuckFar(standX, standY, Villager.WORK_REACH)) {
-                        this.stop(); //к дереву не подойти — стоим
+                        if (this.isUnreachable(drawsDiffMs)) {
+                            this.stop(); //к дереву не подойти — стоим
+                        }
                         break;
                     }
                     task.phase = 'chop';
@@ -1905,7 +1938,9 @@ export class Villager {
                 const pick = this.reachablePoint(wood.centerX, wood.y + wood.height);
                 if (this.moveTo(pick.x, pick.y, drawsDiffMs, 20)) {
                     if (this.isStuckFar(pick.x, pick.y, Villager.WORK_REACH)) {
-                        this.stop(); //к бревну не подойти — стоим
+                        if (this.isUnreachable(drawsDiffMs)) {
+                            this.stop(); //к бревну не подойти — стоим
+                        }
                         break;
                     }
                     Resources.DestroyResource(wood.id);
@@ -1940,7 +1975,9 @@ export class Villager {
             case 'go':
                 if (this.moveTo(standX, standY, drawsDiffMs)) {
                     if (this.isStuckFar(standX, standY, Villager.WORK_REACH)) {
-                        this.stop(); //к дереву не подойти — стоим
+                        if (this.isUnreachable(drawsDiffMs)) {
+                            this.stop(); //к дереву не подойти — стоим
+                        }
                         break;
                     }
                     task.phase = 'gather';
@@ -2105,7 +2142,9 @@ export class Villager {
                 const ty = c.cy + Villager.BUTCHER_KNIFE_DY * k;
                 if (this.moveTo(tx, ty, drawsDiffMs, 6)) {
                     if (this.isStuckFar(tx, ty, Villager.WORK_REACH)) {
-                        this.stop(); //к туше не подойти — стоим
+                        if (this.isUnreachable(drawsDiffMs)) {
+                            this.stop(); //к туше не подойти — стоим
+                        }
                         break;
                     }
                     task.phase = 'butcher';
