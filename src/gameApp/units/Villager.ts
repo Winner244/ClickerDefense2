@@ -2138,7 +2138,7 @@ export class Villager {
     static readonly SHEET_FRAMES: number = 3;
     /** Цикл ходьбы: шаг левой, стоит, шаг правой, стоит */
     private static readonly WALK_CYCLE: number[] = [1, 0, 2, 0];
-    private static readonly WALK_FRAME_MS: number = 150;
+    private static readonly WALK_FRAME_MS: number = 230; //шаг к нам/от нас/наискось (листы из 3D): 150 — ноги мельтешили
     private static readonly WALK_FRAME_MS_SIDE: number = 230; //шаг вбок шире — кадры медленнее, чтобы ноги не мельтешили
 
     /** Листы из 3D-рендера (к нам, вниз/вверх наискось, от нас): [стоит, 8 кадров шага] — цикл = 2 шага,
