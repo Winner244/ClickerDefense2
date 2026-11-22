@@ -25,7 +25,6 @@ import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { Hare } from '../animals/Hare';
 import { SmokeSpiders } from '../animals/SmokeSpiders';
 import { Wolf } from '../animals/Wolf';
-import { Floor } from '../floor/Floor';
 import { Ground } from '../floor/Ground';
 import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
@@ -121,7 +120,6 @@ export class Game {
 		Units.init();
 		Labels.init();
 		Resources.clear();
-		Floor.clear();
 		Animals.init();
 		AnimalsStorage.init();
 		MapStorage.loadSavedToResources();
@@ -491,18 +489,11 @@ export class Game {
 	}
 
 	private static drawAll(millisecondsFromStart: number, drawsDiffMs: number) : void{
-		// Background layer (floor/grass)
+		// Background layer (поверхность земли)
 		Draw.clearBackground();
 		if (Draw.backgroundCtx) {
-			// фон → декали под поверхностью → поверхность земли → декали над поверхностью
 			Ground.drawBackground(Draw.backgroundCtx);
-			Camera.beginWorldFor(Draw.backgroundCtx);
-			Floor.draw(Draw.backgroundCtx, true);
-			Camera.endWorldFor(Draw.backgroundCtx);
 			Ground.draw(Draw.backgroundCtx); // в экранных координатах
-			Camera.beginWorldFor(Draw.backgroundCtx);
-			Floor.draw(Draw.backgroundCtx, false);
-			Camera.endWorldFor(Draw.backgroundCtx);
 		}
 
 		Draw.clear(); //очищаем холст

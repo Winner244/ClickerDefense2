@@ -161,10 +161,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         BushLabel: 'Куст',
         BerryBushLabel: 'Ягодный куст',
         BerryBushShortLabel: 'Ягодный',
-        GrassLabel: 'Трава',
 
-        SectionFloorLabel: 'Пол',
-        SectionFloorGrassLabel: 'Трава',
 
         SectionGroundLabel: 'Поверхность',
         /** Подписи типов поверхности в порядке Ground.TEXTURE_URLS */

@@ -10,8 +10,6 @@ import { MapStorage, MapResourceDto } from '../resources/MapStorage';
 import { Tree } from '../resources/mined/Tree';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
-import { Floor } from '../floor/Floor';
-import { Grass } from '../floor/Grass';
 import { Ground, GroundSnapshot } from '../floor/Ground';
 import { Animals } from '../animals/Animals';
 import { Animal } from '../animals/Animal';
@@ -25,7 +23,6 @@ export type PaletteSelection =
     | { type: 'tree'; variant: number }
     | { type: 'fruit_tree' }
     | { type: 'bush'; variant: number }
-    | { type: 'grass'; variant: number }
     | { type: 'ground'; variant: number }
     | { type: 'deer' }
     | { type: 'hare' }
@@ -35,7 +32,7 @@ export type MapEditorUiState = {
     palette: PaletteSelection | null;
     selectedResourceId: string | null;
     hoveredResourceId: string | null;
-    selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf' | null;
+    selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'deer' | 'hare' | 'wolf' | null;
     brushRadius: number;
 };
 
@@ -60,8 +57,6 @@ export class MapEditor {
     }
     private static dragOffset: { x: number; y: number } | null = null;
     private static deleteButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
-    /** Кнопка декали пола: убрать под поверхность земли / вернуть над ней */
-    private static layerButtonRect: { resourceId: string; x: number; y: number; size: number } | null = null;
 
     private static deerRadius: number = Deer.DEFAULT_RADIUS;
     private static deerGhostImage: HTMLImageElement | null = null;
@@ -109,15 +104,13 @@ export class MapEditor {
 
     private static getUiState(): MapEditorUiState {
         const selectedObject = this.getObjectById(this.selectedResourceId);
-        const selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf' | null =
+        const selectedKind: 'tree' | 'fruit_tree' | 'bush' | 'deer' | 'hare' | 'wolf' | null =
             selectedObject instanceof Wolf
                 ? 'wolf'
                 : selectedObject instanceof Hare
                 ? 'hare'
                 : selectedObject instanceof Deer
                 ? 'deer'
-                : selectedObject instanceof Grass
-                    ? 'grass'
                     : selectedObject instanceof FruitTree
                         ? 'fruit_tree'
                     : selectedObject instanceof Bush
@@ -146,7 +139,6 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
-        MapEditor.layerButtonRect = null;
         MapEditor.lastPointerWorld = null;
         MapEditor.brushStroke = null;
         MapEditor.resetHistory();
@@ -165,7 +157,6 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
-        MapEditor.layerButtonRect = null;
         MapEditor.lastPointerWorld = null;
         MapEditor.notify();
     }
@@ -342,7 +333,6 @@ export class MapEditor {
         MapEditor.draggingResourceId = null;
         MapEditor.dragOffset = null;
         MapEditor.deleteButtonRect = null;
-        MapEditor.layerButtonRect = null;
         MapEditor.notify();
     }
 
@@ -475,7 +465,7 @@ export class MapEditor {
                 dragged.x = worldX - MapEditor.dragOffset.x;
                 dragged.y = worldY - MapEditor.dragOffset.y;
 
-				if (!(dragged instanceof Grass) && !(dragged instanceof Deer) && !(dragged instanceof Hare) && !(dragged instanceof Wolf)) {
+				if (!(dragged instanceof Deer) && !(dragged instanceof Hare) && !(dragged instanceof Wolf)) {
 					Resources.resortMined();
 				}
             }
@@ -483,11 +473,6 @@ export class MapEditor {
         }
 
         if (Mouse.isClick) {
-            if (MapEditor.tryClickLayerButton(worldX, worldY)) {
-                Mouse.isClick = false;
-                return;
-            }
-
             if (MapEditor.tryClickDeleteButton(worldX, worldY)) {
                 Mouse.isClick = false;
                 return;
@@ -524,7 +509,6 @@ export class MapEditor {
             || (!MapEditor.palette ? MapEditor.getObjectById(MapEditor.hoveredResourceId) : null);
 
         MapEditor.deleteButtonRect = null;
-        MapEditor.layerButtonRect = null;
         if (!resource) {
             return;
         }
@@ -545,9 +529,6 @@ export class MapEditor {
             bounds.height + padding * 2);
 
         MapEditor.drawDeleteButton(resource, bounds);
-        if (resource instanceof Grass) {
-            MapEditor.drawLayerButton(resource);
-        }
         if (MapEditor.selectedResourceId === resource.id) {
             MapEditor.drawResizeHandles(bounds);
         }
@@ -610,33 +591,6 @@ export class MapEditor {
                 Draw.ctx.globalAlpha = 0.9;
                 Draw.ctx.drawImage(image, x, y, width, height);
                 Draw.ctx.restore();
-                return;
-            }
-
-            case 'grass': {
-                Grass.init();
-                const image = Grass.getEditorImage(palette.variant);
-                if (!image || !image.complete) {
-                    return;
-                }
-
-				const bg = Draw.backgroundCtx;
-				if (!bg) {
-					return;
-				}
-
-                const width = image.width || 64;
-                const height = image.height || 64;
-                const x = worldX - width / 2;
-                const y = worldY - height / 2;
-
-				// Grass must be previewed on the background layer.
-				Camera.beginWorldFor(bg);
-				bg.save();
-				bg.globalAlpha = 0.9;
-				bg.drawImage(image, x, y, width, height);
-				bg.restore();
-				Camera.endWorldFor(bg);
                 return;
             }
 
@@ -800,62 +754,6 @@ export class MapEditor {
         MapEditor.deleteButtonRect = { resourceId: resource.id, x, y, size };
     }
 
-    /** Кнопка слева от корзины: стрелка вниз — убрать декаль под поверхность, вверх — вернуть над ней */
-    private static drawLayerButton(grass: Grass): void {
-        const deleteRect = MapEditor.deleteButtonRect;
-        if (!deleteRect) {
-            return;
-        }
-
-        const size = deleteRect.size;
-        const gap = 4 / Camera.zoom;
-        const x = deleteRect.x - size - gap;
-        const y = deleteRect.y;
-
-        Draw.ctx.lineWidth = 2 / Camera.zoom;
-        Draw.ctx.fillStyle = '#fff7e0';
-        Draw.ctx.strokeStyle = '#111111';
-        Draw.ctx.fillRect(x, y, size, size);
-        Draw.ctx.strokeRect(x, y, size, size);
-
-        // стрелка: вниз — если сейчас над поверхностью, вверх — если под ней
-        const isDown = !grass.isBelowGround;
-        const centerX = x + size / 2;
-        const tipY = y + size * (isDown ? 0.78 : 0.22);
-        const tailY = y + size * (isDown ? 0.22 : 0.78);
-        const headY = tipY + size * (isDown ? -0.22 : 0.22);
-        Draw.ctx.strokeStyle = '#2c6e1f';
-        Draw.ctx.lineWidth = 3 / Camera.zoom;
-        Draw.ctx.lineCap = 'round';
-        Draw.ctx.lineJoin = 'round';
-        Draw.ctx.beginPath();
-        Draw.ctx.moveTo(centerX, tailY);
-        Draw.ctx.lineTo(centerX, tipY);
-        Draw.ctx.moveTo(centerX - size * 0.2, headY);
-        Draw.ctx.lineTo(centerX, tipY);
-        Draw.ctx.lineTo(centerX + size * 0.2, headY);
-        Draw.ctx.stroke();
-
-        MapEditor.layerButtonRect = { resourceId: grass.id, x, y, size };
-    }
-
-    private static tryClickLayerButton(worldX: number, worldY: number): boolean {
-        const rect = MapEditor.layerButtonRect;
-        if (!rect || worldX < rect.x || worldX > rect.x + rect.size || worldY < rect.y || worldY > rect.y + rect.size) {
-            return false;
-        }
-
-        const grass = Floor.getGrassById(rect.resourceId);
-        if (!grass) {
-            return false;
-        }
-        grass.isBelowGround = !grass.isBelowGround;
-        MapEditor.selectedResourceId = grass.id;
-        MapEditor.saveTempMap();
-        MapEditor.notify();
-        return true;
-    }
-
     private static tryClickDeleteButton(worldX: number, worldY: number): boolean {
         if (!MapEditor.deleteButtonRect) {
             return false;
@@ -879,10 +777,7 @@ export class MapEditor {
             return;
         }
 
-        if (obj instanceof Grass) {
-            Floor.removeGrass(obj.id);
-        }
-        else if (obj instanceof Deer || obj instanceof Hare || obj instanceof Wolf) {
+        if (obj instanceof Deer || obj instanceof Hare || obj instanceof Wolf) {
             Animals.removeById(obj.id);
         }
         else {
@@ -895,7 +790,6 @@ export class MapEditor {
 
     private static placePalette(worldX: number, worldY: number, palette: PaletteSelection): void {
         let newResource: ResourceMined | null = null;
-        let newGrass: Grass | null = null;
         let newAnimal: Animal | null = null;
         switch (palette.type) {
             case 'tree':
@@ -929,14 +823,6 @@ export class MapEditor {
                 break;
             }
 
-            case 'grass':
-                Grass.init();
-                newGrass = new Grass(worldX, worldY, palette.variant ?? 0);
-                // Align to click center for easier placement
-                newGrass.x = worldX - newGrass.width / 2;
-                newGrass.y = worldY - newGrass.height / 2;
-                break;
-
             case 'wolf': {
                 Wolf.init();
                 const wolf = new Wolf(worldX, worldY, MapEditor.wolfRadius);
@@ -965,7 +851,7 @@ export class MapEditor {
             }
         }
 
-        MapEditor.ensureGroundAround(newResource ?? newGrass ?? newAnimal);
+        MapEditor.ensureGroundAround(newResource ?? newAnimal);
 
         if (newResource) {
             Resources.AddResource(newResource);
@@ -974,13 +860,6 @@ export class MapEditor {
             MapEditor.saveTempMap();
             MapEditor.notify();
         }
-
-		if (newGrass) {
-			Floor.addGrass(newGrass);
-			MapEditor.selectedResourceId = newGrass.id;
-			MapEditor.saveTempMap();
-			MapEditor.notify();
-		}
 
         if (newAnimal) {
             Animals.add(newAnimal);
@@ -1077,14 +956,6 @@ export class MapEditor {
             }
         }
 
-        // Then check floor grass
-        for (let i = Floor.grass.length - 1; i >= 0; i--) {
-            const g = Floor.grass[i];
-            if (g.containsPoint(worldX, worldY)) {
-                return g;
-            }
-        }
-
         return null;
     }
 
@@ -1102,15 +973,6 @@ export class MapEditor {
     }
 
     private static getBounds(resource: EditorSelectable): { x: number; y: number; width: number; height: number } {
-        if (resource instanceof Grass) {
-            return {
-                x: resource.x,
-                y: resource.y,
-                width: resource.width,
-                height: resource.height,
-            };
-        }
-
         if (resource.currentCanvas) {
             const width = resource.currentCanvas.width;
             const height = resource.currentCanvas.height;
@@ -1146,8 +1008,8 @@ export class MapEditor {
             return found;
         }
 
-        return Floor.getGrassById(resourceId);
+        return null;
     }
 }
 
-type EditorSelectable = ResourceCollected | ResourceMined | Grass | Animal;
+type EditorSelectable = ResourceCollected | ResourceMined | Animal;

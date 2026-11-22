@@ -2,8 +2,6 @@ import { Resources } from './Resources';
 import { Tree } from './mined/Tree';
 import { FruitTree } from './mined/FruitTree';
 import { Bush } from './mined/Bush';
-import { Floor } from '../floor/Floor';
-import { Grass } from '../floor/Grass';
 import { Ground } from '../floor/Ground';
 import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
@@ -12,7 +10,7 @@ import { Wolf } from '../animals/Wolf';
 import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { ObjectScale } from '../../models/objects/ObjectScale';
 
-export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'grass' | 'deer' | 'hare' | 'wolf';
+export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'deer' | 'hare' | 'wolf';
 
 export interface MapResourceDto {
     type: MapResourceType;
@@ -22,8 +20,6 @@ export interface MapResourceDto {
     variant?: number;
     radius?: number;
     scale?: number;
-    /** Декаль пола под поверхностью земли */
-    below?: boolean;
 }
 
 export class MapStorage {
@@ -72,7 +68,6 @@ export class MapStorage {
 
     static applyMap(map: MapResourceDto[]): void {
         Resources.clear();
-        Floor.clear();
         Animals.init();
         map.forEach(item => this.spawnResource(item));
         Resources.resortMined();
@@ -139,18 +134,6 @@ export class MapStorage {
           }
         });
 
-        Floor.grass.forEach(item => {
-            map.push({
-                type: 'grass',
-                id: item.id,
-                x: item.x,
-                y: item.y,
-                variant: item.variant,
-                scale: MapStorage.scaleOrUndefined(item.scale),
-                below: item.isBelowGround || undefined,
-            });
-        });
-
         Animals.all.forEach(animal => {
             if (animal instanceof Wolf) {
                 map.push({ type: 'wolf', x: animal.x, y: animal.y, radius: animal.radius, scale: MapStorage.scaleOrUndefined(animal.scale) });
@@ -189,7 +172,6 @@ export class MapStorage {
         }
         else {
             Resources.clear();
-            Floor.clear();
         }
         return map;
     }
@@ -218,15 +200,6 @@ export class MapStorage {
                 const bush = new Bush(item.x, item.y, item.variant ?? 0);
                 bush.scale = scale;
                 Resources.AddResource(bush);
-                break;
-            }
-
-            case 'grass': {
-                Grass.init();
-                const grass = new Grass(item.x, item.y, item.variant ?? 0, item.id);
-                grass.scale = scale;
-                grass.isBelowGround = item.below === true;
-                Floor.addGrass(grass);
                 break;
             }
 
@@ -265,7 +238,7 @@ export class MapStorage {
             return null;
         }
 
-		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'bush' && raw.type !== 'grass' && raw.type !== 'deer' && raw.type !== 'hare' && raw.type !== 'wolf') {
+		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'bush' && raw.type !== 'deer' && raw.type !== 'hare' && raw.type !== 'wolf') {
             return null;
         }
 
@@ -289,7 +262,6 @@ export class MapStorage {
             variant: Number.isFinite(variant) ? variant : 0,
             radius: Number.isFinite(radius) ? radius : undefined,
             scale: Number.isFinite(scale) ? ObjectScale.clamp(scale) : undefined,
-            below: raw.below === true ? true : undefined,
         };
     }
 

@@ -121,10 +121,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         BushLabel: string;
         BerryBushLabel: string;
         BerryBushShortLabel: string;
-        GrassLabel: string;
 
-        SectionFloorLabel: string;
-        SectionFloorGrassLabel: string;
 
         SectionGroundLabel: string;
         /** Подписи типов поверхности в порядке Ground.TEXTURE_URLS */

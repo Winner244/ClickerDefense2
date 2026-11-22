@@ -14,7 +14,6 @@ import { Buildings } from '../buildings/Buildings';
 import { Labels } from '../labels/Labels';
 import { Resources } from '../resources/Resources';
 import { MapStorage } from '../resources/MapStorage';
-import { Floor } from '../floor/Floor';
 import { Building, BuildingType } from '../buildings/Building';
 import { Lighting } from './Lighting';
 import { SandboxStorage } from './SandboxStorage';
@@ -122,7 +121,6 @@ export class Sandbox {
         Wolf.init();
         SmokeSpider.init();
         Resources.clear();
-        Floor.clear();
         MapStorage.loadSavedToResources();
         SandboxStorage.load(); //своё сохранение песочницы (если есть) поверх карты
 
@@ -176,7 +174,6 @@ export class Sandbox {
         Animals.init();
         Labels.init();
         Resources.clear();
-        Floor.clear();
         MapStorage.loadSavedToResources();
         Sandbox.notify();
     }

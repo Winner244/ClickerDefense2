@@ -63,7 +63,7 @@ export class Ground {
     static readonly TYPE_GRASS_DARK: number = 1;
     static readonly TYPE_GRASS_DRY: number = 2;
     static readonly TYPE_DIRT: number = 3;
-    /** «Очистка»: клетка без поверхности — прозрачна, под ней видно то, что лежит под поверхностью */
+    /** «Очистка»: клетка без поверхности — прозрачна, видно фон мира */
     static readonly TYPE_EMPTY: number = 255;
     /** Текстуры по типам поверхности (индекс = тип, порядок не менять — он хранится в сохранённых картах) */
     static readonly TEXTURE_URLS: string[] = [
@@ -98,7 +98,7 @@ export class Ground {
         pathTrampledUrl,
         grassTallUrl,
         stonesMossyUrl,
-        grassMeadowUrl, // как декаль пола «Трава» (decorations/grass/1.png)
+        grassMeadowUrl, // луговая трава (бывшая декаль пола «Трава»)
     ];
 
     /** Порядок наложения слоёв */
@@ -405,7 +405,7 @@ export class Ground {
         return Math.round((worldY - Camera.y) * Camera.zoom);
     }
 
-    /** Фон под поверхностью: за краем мира и на очищенных клетках (рисуется до декалей «под поверхностью») */
+    /** Фон под поверхностью: за краем мира и на очищенных клетках */
     static drawBackground(ctx: CanvasRenderingContext2D): void {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
