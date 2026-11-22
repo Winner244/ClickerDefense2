@@ -203,6 +203,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             'Утоптанная тропа',
             'Высокая трава',
             'Замшелые камни',
+            'Луговая трава',
         ],
         GroundEraseLabel: 'Очистка',
         BrushSizeLabel: 'Размер кисти',

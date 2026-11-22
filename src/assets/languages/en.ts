@@ -203,6 +203,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             'Trampled path',
             'Tall grass',
             'Mossy stones',
+            'Meadow grass',
         ],
         GroundEraseLabel: 'Erase',
         BrushSizeLabel: 'Brush size',

@@ -34,6 +34,7 @@ import sandRedUrl from '../../assets/img/ground/sand_red.jpg';
 import pathTrampledUrl from '../../assets/img/ground/path_trampled.jpg';
 import grassTallUrl from '../../assets/img/ground/grass_tall.jpg';
 import stonesMossyUrl from '../../assets/img/ground/stones_mossy.jpg';
+import grassMeadowUrl from '../../assets/img/ground/grass_meadow.jpg';
 
 type ChunkCanvas = OffscreenCanvas;
 type ChunkEntry = { canvas: ChunkCanvas; lastUsed: number; isDirty: boolean };
@@ -97,6 +98,7 @@ export class Ground {
         pathTrampledUrl,
         grassTallUrl,
         stonesMossyUrl,
+        grassMeadowUrl, // как декаль пола «Трава» (decorations/grass/1.png)
     ];
 
     /** Порядок наложения слоёв */
