@@ -23,7 +23,7 @@ type Effect = Projectile | Bolt | Meteor | Explosion | Burst | Beam | Ring | Clo
 /** Эффекты умений героев: огненный шар, пуля, молния, метеор, лучи лечения, кольца бафов, тёмное облако - единичный статичный класс */
 export class HeroEffects {
     private static readonly BULLET_SPEED: number = 1600;
-    private static readonly METEOR_SPEED: number = 650; //px/с — как был огненный шар
+    private static readonly METEOR_SPEED: number = 1300; //px/с
     private static readonly METEOR_FRAMES: number = 4;
     private static readonly METEOR_FRAME_MS: number = 70;
     private static readonly METEOR_WIDTH: number = 100; //как в файле
