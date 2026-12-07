@@ -73,6 +73,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         ScienceButtonLabel: 'Science',
         BuildMenuTitle: 'Building',
         PlacingHint: 'LMB — place, RMB / Esc — cancel',
+        PlacingRotateHint: 'R — rotate',
         NotEnoughResources: 'Not enough resources',
         VillagerName: 'Villager',
         DeselectUnitLabel: 'Deselect',

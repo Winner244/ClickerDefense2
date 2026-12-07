@@ -374,7 +374,7 @@ class ActionsPanel extends React.Component<Props, State> {
                 {(this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0) && this.renderSelectedUnits(this.state.selectedUnits, this.state.selectedPets)}
                 {this.state.active === 'build' && this.renderBuildMenu()}
                 {this.state.active === 'science' && this.renderScienceMenu()}
-                {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}</div>}
+                {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}{Buildings.placing?.rotated ? `, ${lang.PlacingRotateHint}` : ''}</div>}
             </div>
         );
     }

@@ -56,6 +56,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         ScienceButtonLabel: string,
         BuildMenuTitle: string,
         PlacingHint: string,
+        PlacingRotateHint: string,
         NotEnoughResources: string,
         VillagerName: string,
         DeselectUnitLabel: string,

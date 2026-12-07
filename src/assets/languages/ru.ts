@@ -73,6 +73,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         ScienceButtonLabel: 'Наука',
         BuildMenuTitle: 'Строительство',
         PlacingHint: 'ЛКМ — поставить, ПКМ / Esc — отмена',
+        PlacingRotateHint: 'R — повернуть',
         NotEnoughResources: 'Не хватает ресурсов',
         VillagerName: 'Житель',
         DeselectUnitLabel: 'Снять выделение',
