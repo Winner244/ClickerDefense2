@@ -1,0 +1,131 @@
+"""Выпад мечом из кусков одного кадра: корпус + рука (поворот вокруг плеча) + меч (поворот вокруг кисти, едет с кистью).
+
+Нужны два кадра без фона, совпадающие по корпусу: стойка с мечом и та же стойка без меча (Qwen «убери меч» —
+открывает ноги под клинком). Меч = пиксели, которыми они различаются (вне руки). Кадр 0 — сама стойка.
+
+python scripts/sword_lunge_pieces.py --guard src/assets/img/temp/slash3_front_0guard_cut.png \
+    --plate src/assets/img/temp/guard_nosword_cut.png \
+    --arm 170,420,232,434,262,450,300,462,314,500,320,610,306,660,296,690,238,694,212,640,170,500 \
+    --pad 160,320,340,320,340,478,300,468,262,456,236,442,226,330 --clip 120,400,238,440,240,520,120,560 \
+    --shoulder 266,430 --grip 262,618 --arm-angles 0,40,70 --sword-angles 0,-30,-40 \
+    --scale 0.185 -o src/assets/img/units/villager/act_sword_front.png
+Углы — градусы против часовой на экране (рука висит вниз, 90 — горизонтально вправо).
+"""
+import argparse
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+
+def nums(s, kind=float):
+    return [kind(v) for v in s.split(",")]
+
+
+def load(path):
+    im = Image.open(path).convert("RGBA")
+    im.putalpha(im.getchannel("A").point(lambda v: 0 if v < 40 else v))
+    return im
+
+
+def poly_mask(size, pts):
+    m = Image.new("L", size, 0)
+    ImageDraw.Draw(m).polygon(pts, fill=255)
+    return m
+
+
+def masked(src, mask):
+    out = Image.new("RGBA", src.size)
+    out.paste(src, (0, 0), mask)
+    return out
+
+
+def rot_point(x, y, cx, cy, deg):
+    """Поворот точки против часовой на экране (ось y вниз)"""
+    r = math.radians(deg)
+    dx, dy = x - cx, y - cy
+    return cx + dx * math.cos(r) + dy * math.sin(r), cy - dx * math.sin(r) + dy * math.cos(r)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--guard", type=Path, required=True)
+    p.add_argument("--plate", type=Path, required=True)
+    p.add_argument("--arm", required=True, help="многоугольник руки (плечо→кулак)")
+    p.add_argument("--pad", required=True, help="многоугольник наплечника — рисуется поверх руки, прячет корень")
+    p.add_argument("--clip", help="многоугольник, где поднятой руки быть не может (край плеча вне корпуса)")
+    p.add_argument("--shoulder", required=True)
+    p.add_argument("--grip", required=True, help="точка рукояти в кулаке")
+    p.add_argument("--arm-angles", required=True)
+    p.add_argument("--sword-angles", required=True, help="поворот меча (сверх поворота руки)")
+    p.add_argument("--scale", type=float, default=1.0)
+    p.add_argument("-o", "--out", type=Path, required=True)
+    p.add_argument("--debug", type=Path)
+    a = p.parse_args()
+
+    guard, plate = load(a.guard), load(a.plate)
+    size = guard.size
+    arm_m = poly_mask(size, nums(a.arm))
+    # меч: заметная разница стойки и подложки вне руки
+    diff = np.array(ImageChops.difference(guard, plate).convert("L"))
+    ga = np.array(guard.getchannel("A"))
+    sword_np = ((diff > 40) & (ga > 0)).astype(np.uint8) * 255
+    sword_m = Image.fromarray(sword_np).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    sword_m = ImageChops.subtract(sword_m, arm_m)
+    # меч целиком — самый большой связный кусок разницы (без шума по корпусу)
+    from scipy import ndimage
+    lab, n = ndimage.label(np.array(sword_m) > 0)
+    if n:
+        sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+        keep = 1 + int(np.argmax(sizes))
+        sword_m = Image.fromarray(((lab == keep) * 255).astype(np.uint8))
+    sword = masked(guard, sword_m)
+    arm = masked(guard, arm_m)
+    body = plate.copy()
+    body.paste((0, 0, 0, 0), (0, 0), arm_m)  # висящей руки нет — она поднята
+    pad = masked(plate, poly_mask(size, nums(a.pad)))
+
+    sx, sy = nums(a.shoulder)
+    gx, gy = nums(a.grip)
+    frames = []
+    for i, (aa, sa) in enumerate(zip(nums(a.arm_angles), nums(a.sword_angles))):
+        if i == 0 and aa == 0 and sa == 0:
+            frames.append(guard)
+            continue
+        f = body.copy()
+        hx, hy = rot_point(gx, gy, sx, sy, aa)
+        sw = sword.rotate(aa + sa, resample=Image.BICUBIC, center=(gx, gy),
+                          translate=(hx - gx, hy - gy))
+        f.alpha_composite(sw)
+        ra = arm.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
+        if a.clip:
+            ra.paste((0, 0, 0, 0), (0, 0), poly_mask(size, nums(a.clip)))
+        f.alpha_composite(ra)
+        f.alpha_composite(pad)
+        frames.append(f)
+
+    boxes = [f.getbbox() for f in frames]
+    l, t = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    r, b = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    al = np.array(plate.getchannel("A"))
+    rows = np.where(al.max(1) > 128)[0]
+    cols = np.where(al[rows[-1] - 40:rows[-1]].max(0) > 128)[0]
+    feet = (cols.min() + cols.max()) / 2  # житель рисуется центром ячейки в точке ног
+    half = max(feet - l, r - feet)
+    l, r = int(feet - half), int(math.ceil(feet + half))
+    if a.debug:
+        dbg = Image.new("RGBA", ((r - l) * len(frames), b - t), (90, 110, 80, 255))
+        for i, f in enumerate(frames):
+            dbg.alpha_composite(f.crop((l, t, r, b)), (i * (r - l), 0))
+        dbg.save(a.debug)
+    cw, ch = round((r - l) * a.scale), round((b - t) * a.scale)
+    out = Image.new("RGBA", (cw * len(frames), ch))
+    for i, f in enumerate(frames):
+        out.paste(f.crop((l, t, r, b)).resize((cw, ch), Image.LANCZOS), (i * cw, 0))
+    out.save(a.out, optimize=True)
+    print(a.out, out.size, "cell", (cw, ch))
+
+
+if __name__ == "__main__":
+    main()
