@@ -11,6 +11,16 @@ import Rock1Image from '../../../assets/img/resources/rock/rock1.png';
 import Rock2Image from '../../../assets/img/resources/rock/rock2.png';
 import Rock3Image from '../../../assets/img/resources/rock/rock3.png';
 import Rock4Image from '../../../assets/img/resources/rock/rock4.png';
+import Rock5Image from '../../../assets/img/resources/rock/rock5.png';
+import Rock6Image from '../../../assets/img/resources/rock/rock6.png';
+import Rock7Image from '../../../assets/img/resources/rock/rock7.png';
+import Rock8Image from '../../../assets/img/resources/rock/rock8.png';
+import Rock9Image from '../../../assets/img/resources/rock/rock9.png';
+import Rock10Image from '../../../assets/img/resources/rock/rock10.png';
+import Rock11Image from '../../../assets/img/resources/rock/rock11.png';
+import Rock12Image from '../../../assets/img/resources/rock/rock12.png';
+import Rock13Image from '../../../assets/img/resources/rock/rock13.png';
+import Rock14Image from '../../../assets/img/resources/rock/rock14.png';
 
 import PickaxeImage from '../../../assets/img/cursors/pickaxe.png';
 
@@ -24,6 +34,16 @@ export class Rock extends ResourceMined{
 		Rock2Image,
 		Rock3Image,
 		Rock4Image,
+		Rock5Image,
+		Rock6Image,
+		Rock7Image,
+		Rock8Image,
+		Rock9Image,
+		Rock10Image,
+		Rock11Image,
+		Rock12Image,
+		Rock13Image,
+		Rock14Image,
 	];
 
 	static readonly cursorPickaxe: HTMLImageElement = new Image();
