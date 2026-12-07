@@ -25,6 +25,7 @@ export const WatchtowerType: BuildingType = {
         standX: 210, //площадка у передних перил
         standY: 200,
         parapet: [[5, 111], [143, 220], [328, 121]], //верхняя жердь перил: левая и правая стороны балкона
+        capacity: 1, //стрелков на вышке одновременно
     },
     create: (col: number, row: number) => new Building(WatchtowerType, col, row),
 };

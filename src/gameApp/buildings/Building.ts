@@ -36,6 +36,7 @@ export interface WatchtowerSpot {
     standX: number;
     standY: number;
     parapet: [number, number][];
+    capacity: number; //сколько стрелков помещается на площадке (идущие к вышке тоже считаются)
 }
 
 /** Источник света строения: dx, dy — смещение от центра низа основания (px мира) */

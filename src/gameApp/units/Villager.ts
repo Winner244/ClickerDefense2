@@ -626,7 +626,7 @@ export class Villager {
                 break;
             case 'tower': {
                 const b = Buildings.all.find(o => o.col === t.col && o.row === t.row && !!o.type.watchtower);
-                if (b) {
+                if (b && !Villager.isTowerFull(b, this)) {
                     this._task = { kind: 'tower', building: b, phase: 'go', target: null, scanMs: 0, manual: true };
                     return;
                 }
@@ -666,9 +666,15 @@ export class Villager {
         return this._towerBase && t.kind === 'tower' ? t.building.sortY + 0.5 : this.footY;
     }
 
-    /** Кто занял вышку (идёт к ней или уже на ней) */
-    static towerOccupant(building: Building): Villager | null {
-        return Villager.crowd.find(v => !v.isDead && v._task.kind === 'tower' && v._task.building === building) ?? null;
+    /** Кто занял вышку (идёт к ней или уже на ней), в порядке очереди жителей */
+    static towerOccupants(building: Building): Villager[] {
+        return Villager.crowd.filter(v => !v.isDead && v._task.kind === 'tower' && v._task.building === building);
+    }
+
+    /** Нет места на вышке для жителя who (сам он не считается) — вместимость в настройке вышки (WatchtowerSpot.capacity) */
+    static isTowerFull(building: Building, who: Villager | null = null): boolean {
+        const capacity = building.type.watchtower?.capacity ?? 1;
+        return Villager.towerOccupants(building).filter(v => v !== who).length >= capacity;
     }
 
     get isIdle(): boolean {
@@ -1022,10 +1028,8 @@ export class Villager {
 
     /** Приказ игрока: подняться на смотровую вышку и стоять там (днём и ночью), пока не дадут другой приказ */
     commandTower(building: Building): void {
-        const occupant = Villager.towerOccupant(building);
-        if (occupant && occupant !== this) {
-            occupant.vacateTower(); //на вышке — по одному: прежний стрелок уступает место
-        }
+        // места нет — уступает тот, кто занял вышку раньше всех
+        const evicted = Villager.isTowerFull(building, this) ? Villager.towerOccupants(building).find(v => v !== this) ?? null : null;
         this.dropCarry();
         this.releaseAnimal();
         this._tameTarget = null;
@@ -1036,6 +1040,8 @@ export class Villager {
         if (this._isNightMode) {
             this._nightTask = this._task;
         }
+        //место уже за нами: уступивший (ночью он ищет свободную вышку) на эту не вернётся
+        evicted?.vacateTower();
     }
 
     /** Уступить вышку другому жителю: спуститься, ночью — к шалашу */
@@ -1271,9 +1277,8 @@ export class Villager {
             if (!b.type.watchtower || b.isMoving) {
                 continue;
             }
-            const occupant = Villager.towerOccupant(b);
-            if (occupant && occupant !== this) {
-                continue; //на вышку — по одному
+            if (Villager.isTowerFull(b, this)) {
+                continue; //на вышке нет места
             }
             const f = b.footprint;
             const d = Math.hypot((f.left + f.right) / 2 - this.footX, f.bottom - this.footY);
@@ -1375,6 +1380,17 @@ export class Villager {
             return;
         }
         if (task.phase === 'go') {
+            // страховка: на вышку назначено больше, чем помещается — лишние (последние в очереди) не поднимаются
+            const occupants = Villager.towerOccupants(b);
+            const myIndex = occupants.indexOf(this);
+            const ahead = occupants.filter((v, i) => v !== this && (v.isOnTower || i < myIndex)).length; //уже наверху или раньше в очереди
+            if (ahead >= (b.type.watchtower?.capacity ?? 1)) {
+                this._task = { kind: 'idle' };
+                if (this._isNightMode) {
+                    this.goHomeForNight();
+                }
+                return;
+            }
             if (!task.entrance) {
                 task.entrance = this.towerEntrance(b);
             }
