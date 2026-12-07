@@ -3,7 +3,7 @@ import { ShalashType, initShalash } from './Shalash';
 import { TorchType, initTorch } from './Torch';
 import { WatchtowerType, initWatchtower } from './Watchtower';
 import { PalisadeType, PalisadeVType, initPalisade } from './Palisade';
-import { SpikeBarricadeType, initSpikeBarricade } from './SpikeBarricade';
+import { SpikeBarricadeType, SpikeBarricadeVType, initSpikeBarricade } from './SpikeBarricade';
 
 import { Draw } from '../gameSystems/Draw';
 import { Camera } from '../gameSystems/Camera';
@@ -34,7 +34,7 @@ export class Buildings {
     static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType, PalisadeType, SpikeBarricadeType];
 
     /** Все типы строений (с повёрнутыми вариантами) — для загрузки сохранений */
-    static readonly allTypes: BuildingType[] = [...Buildings.available, PalisadeVType];
+    static readonly allTypes: BuildingType[] = [...Buildings.available, PalisadeVType, SpikeBarricadeVType];
 
     /** Тип строения, которое сейчас размещаем (null — режим размещения выключен) */
     static placing: BuildingType | null = null;

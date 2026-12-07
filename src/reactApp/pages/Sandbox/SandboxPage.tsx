@@ -214,7 +214,8 @@ export class SandboxPage extends React.Component<Props, State> {
         const info = this.state.info;
         const building = Sandbox.selectedBuilding;
         if (!info && building) {
-            const name = this.props.language.ActionsPanel.Buildings[building.type.key] ?? building.type.key;
+            const key = (building.type.baseType ?? building.type).key; //повёрнутый вариант — название основного типа
+            const name = this.props.language.ActionsPanel.Buildings[key] ?? key;
             return <div className='sandbox__section'>
                 <div className='sandbox__label'>{name}</div>
                 <div className='sandbox__row'>
