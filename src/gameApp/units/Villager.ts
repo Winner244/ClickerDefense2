@@ -438,6 +438,7 @@ export class Villager {
             swordImages.back.src = ActSwordBackImage;
             [images.actChop, images.actMine, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowRight, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
             Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
+            Villager.FRAMES.set(swordImages.front, Villager.SWORD_LUNGE_FRAMES);
             Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
@@ -1563,7 +1564,7 @@ export class Villager {
             case 'repair': return this.sideSprite(images.actRepair, Villager.repairFrame((ms % Villager.SWING_MS) / Villager.SWING_MS));
             case 'gatherBush': return this.sideSprite(images.actBush, pick);
             case 'gatherApple': return this.sideSprite(images.actApple, pick);
-            case 'sword': return this.directionalSprite(swordImages, swing);
+            case 'sword': return this.swordSprite((ms % Villager.SWING_MS) / Villager.SWING_MS);
             case 'butcher': return this.sideSprite(images.actButcher, Villager.butcherFrame(ms));
             case 'bow': return this.bowSprite(ms % (Villager.AIM_MS + Villager.SHOT_PAUSE_MS) < Villager.AIM_MS);
             case 'death': {
@@ -2793,12 +2794,22 @@ export class Villager {
         }
     }
 
+    /** Бой мечом по доле удара t (0..1): листы из 2 кадров [замах, удар], «вниз» — выпад из 3 [стойка, полувыпад, рука и меч вбок] */
+    private swordSprite(t: number): SheetSprite {
+        const sprite = this.directionalSprite(swordImages, 0);
+        sprite.frame = Villager.sheetFrames(sprite.img) === Villager.SWORD_LUNGE_FRAMES
+            ? Villager.repairFrame(t)
+            : t < Villager.SWING_WINDUP ? 0 : 1;
+        return sprite;
+    }
+
     /** Лист действия, нарисованного только видом слева: житель стоит к цели боком */
     private sideSprite(img: HTMLImageElement, frame: number): SheetSprite {
         return { img, frame, flip: this.isFacingRight ? -1 : 1 };
     }
 
     static readonly GATHER_FRAMES: number = 4; //сбор: [тянется, достал, несёт, взял]
+    static readonly SWORD_LUNGE_FRAMES: number = 3; //меч «вниз»: [стойка, полувыпад, рука и меч вбок]
     static readonly REPAIR_FRAMES: number = 3; //починка: [замах, молоток на середине, удар]
     static readonly BUTCHER_FRAMES: number = 3; //разделка: [нож вперёд, середина, нож на себя] — аккуратно режет у земли
     private static readonly BUTCHER_CYCLE: number[] = [0, 1, 2, 1]; //нож ходит туда-обратно
@@ -2861,7 +2872,7 @@ export class Villager {
             return this.sideSprite(images.actButcher, Villager.butcherFrame(this._actionMs));
         }
         if (task.kind === 'hunt' && task.phase === 'melee' && this._isMeleeReady) {
-            return this.directionalSprite(swordImages, swing);
+            return this.swordSprite(this._actionMs / Villager.SWING_MS);
         }
         if (task.kind === 'hunt' && task.phase === 'aim') {
             return this.bowSprite(this._isAiming); //натянул тетиву / выстрелил
