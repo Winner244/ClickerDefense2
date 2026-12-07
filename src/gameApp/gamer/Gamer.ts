@@ -42,7 +42,7 @@ export class Gamer{
 				Gamer.foodCount.value = Gamer.foodCount.value + safeAmount;
 				return;
 			case 'stone':
-				Gamer.stoneCount.value = Gamer.stoneCount.value + safeAmount;
+				Gamer.stoneCount.value = (Gamer.stoneCount.value ?? 0) + safeAmount;
 				return;
 		}
 	}

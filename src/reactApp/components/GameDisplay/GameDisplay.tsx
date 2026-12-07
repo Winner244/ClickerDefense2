@@ -193,7 +193,7 @@ class GameDisplay extends React.Component<Props, State> {
         return (
             <div className={s.gameDisplay__resource} title={alt}>
                 <img className={clsx(s.gameDisplay__resourceIcon, 'nodrag')} src={img} alt={alt} />
-                <span className={s.gameDisplay__resourceValue}>{value}</span>
+                <span className={s.gameDisplay__resourceValue}>{value ?? 0}</span>
             </div>
         );
     }
