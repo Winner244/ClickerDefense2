@@ -10,7 +10,8 @@ import MeteorExplosionImage from '../../../assets/img/units/heroes/effects/meteo
 
 type Projectile = { kind: 'projectile'; shot: 'fireball' | 'bullet'; x: number; y: number; target: Animal; damage: number; shooter: object; ms: number };
 type Bolt = { kind: 'bolt'; points: { x: number; y: number }[]; ms: number; life: number };
-type Meteor = { kind: 'meteor'; tx: number; ty: number; ms: number; damage: number; shooter: object };
+/** Метеор волшебника: вылетает из посоха и летит в цель (tx, ty — последняя точка цели, если она погибнет по пути) */
+type Meteor = { kind: 'meteor'; x: number; y: number; target: Animal; tx: number; ty: number; angle: number; ms: number; damage: number; shooter: object };
 type Explosion = { kind: 'explosion'; x: number; y: number; ms: number };
 type Burst = { kind: 'burst'; x: number; y: number; ms: number; life: number; radius: number; color: string };
 type Beam = { kind: 'beam'; x1: number; y1: number; x2: number; y2: number; ms: number; life: number; color: string };
@@ -23,10 +24,7 @@ type Effect = Projectile | Bolt | Meteor | Explosion | Burst | Beam | Ring | Clo
 export class HeroEffects {
     private static readonly FIREBALL_SPEED: number = 1400; //px/с
     private static readonly BULLET_SPEED: number = 1600;
-    private static readonly METEOR_FALL_MS: number = 750;
-    /** Метеор падает вдоль своего хвоста: откуда (смещение от точки удара) — вверх-вправо */
-    private static readonly METEOR_FROM_X: number = 620;
-    private static readonly METEOR_FROM_Y: number = -560;
+    private static readonly METEOR_SPEED: number = 650; //px/с — как был огненный шар
     private static readonly METEOR_FRAMES: number = 4;
     private static readonly METEOR_FRAME_MS: number = 70;
     private static readonly METEOR_WIDTH: number = 100; //как в файле
@@ -82,9 +80,11 @@ export class HeroEffects {
         target.onMeleeHit(damage, tx, ty, shooter);
     }
 
-    /** Метеор падает с неба на цель и взрывается: урон всем монстрам в радиусе */
-    static meteor(target: Animal, damage: number, shooter: object): void {
-        HeroEffects._all.push({ kind: 'meteor', tx: target.centerX, ty: target.y + target.height * 0.8, ms: 0, damage, shooter });
+    /** Метеор вылетает из посоха, летит в цель и взрывается: урон всем монстрам в радиусе */
+    static meteor(x: number, y: number, target: Animal, damage: number, shooter: object): void {
+        const tx = target.centerX;
+        const ty = target.y + target.height * 0.8;
+        HeroEffects._all.push({ kind: 'meteor', x, y, target, tx, ty, angle: Math.atan2(ty - y, tx - x), ms: 0, damage, shooter });
     }
 
     static healBeam(x1: number, y1: number, x2: number, y2: number): void {
@@ -133,15 +133,28 @@ export class HeroEffects {
                     next.push(e);
                     continue;
                 }
-                case 'meteor':
-                    if (e.ms >= HeroEffects.METEOR_FALL_MS) {
+                case 'meteor': {
+                    const t = e.target;
+                    if (!t.isDowned && !t.isRemoved && !t.isTamed) {
+                        e.tx = t.centerX; //летит за целью, пока она жива
+                        e.ty = t.y + t.height * 0.8;
+                    }
+                    const dist = Math.hypot(e.tx - e.x, e.ty - e.y);
+                    const step = HeroEffects.METEOR_SPEED * drawsDiffMs / 1000;
+                    if (dist > 0.5) {
+                        e.angle = Math.atan2(e.ty - e.y, e.tx - e.x);
+                    }
+                    if (dist <= step + 10) {
                         HeroEffects.explodeMeteor(e);
                         next.push({ kind: 'explosion', x: e.tx, y: e.ty, ms: 0 });
                         next.push({ kind: 'burst', x: e.tx, y: e.ty, ms: 0, life: 400, radius: HeroEffects.METEOR_RADIUS, color: '255, 140, 40' });
                         continue;
                     }
+                    e.x += (e.tx - e.x) / dist * step;
+                    e.y += (e.ty - e.y) / dist * step;
                     next.push(e);
                     continue;
+                }
                 case 'explosion':
                     if (e.ms < HeroEffects.EXPLOSION_FRAMES * HeroEffects.EXPLOSION_FRAME_MS) {
                         next.push(e);
@@ -175,7 +188,7 @@ export class HeroEffects {
                         //огненный шар волшебника — маленький метеор, повёрнутый по направлению полёта
                         const angle = Math.atan2(e.target.centerY - e.y, e.target.centerX - e.x);
                         HeroEffects.drawGlow(ctx, e.x, e.y, 28, '255, 150, 40', 0.7);
-                        HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, angle - HeroEffects.METEOR_SPRITE_ANGLE);
+                        HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, angle - HeroEffects.METEOR_SPRITE_ANGLE, 0.6); //обычная атака — мельче заклинания
                     }
                     else {
                         HeroEffects.drawGlow(ctx, e.x, e.y, 7, '255, 230, 160', 1);
@@ -195,14 +208,10 @@ export class HeroEffects {
                     ctx.globalCompositeOperation = 'source-over';
                     break;
                 }
-                case 'meteor': {
-                    const k = Math.min(1, e.ms / HeroEffects.METEOR_FALL_MS);
-                    const x = e.tx + (1 - k) * HeroEffects.METEOR_FROM_X;
-                    const y = e.ty + (1 - k) * HeroEffects.METEOR_FROM_Y;
-                    HeroEffects.drawGlow(ctx, e.tx, e.ty, 40 + 80 * k, '255, 100, 20', 0.35 * k); //отблеск на земле, куда упадёт
-                    HeroEffects.drawMeteorSprite(ctx, x, y, e.ms, 0);
+                case 'meteor':
+                    HeroEffects.drawGlow(ctx, e.x, e.y, 34, '255, 140, 40', 0.8);
+                    HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, e.angle - HeroEffects.METEOR_SPRITE_ANGLE);
                     break;
-                }
                 case 'explosion': {
                     const img = HeroEffects.explosionImage;
                     if (img.complete && img.width > 0) {
@@ -267,7 +276,7 @@ export class HeroEffects {
     }
 
     /** Кадр метеора: камень — в точке (x, y), поворот rotation (0 — как на картинке: летит вниз-влево) */
-    private static drawMeteorSprite(ctx: CanvasRenderingContext2D, x: number, y: number, ms: number, rotation: number): void {
+    private static drawMeteorSprite(ctx: CanvasRenderingContext2D, x: number, y: number, ms: number, rotation: number, scale: number = 1): void {
         const img = HeroEffects.meteorImage;
         if (!img.complete || img.width <= 0) {
             return;
@@ -275,7 +284,7 @@ export class HeroEffects {
         const n = HeroEffects.METEOR_FRAMES;
         const fw = img.width / n;
         const frame = Math.floor(ms / HeroEffects.METEOR_FRAME_MS) % n;
-        const w = HeroEffects.METEOR_WIDTH;
+        const w = HeroEffects.METEOR_WIDTH * scale;
         const h = w * img.height / fw;
         ctx.save();
         ctx.translate(x, y);

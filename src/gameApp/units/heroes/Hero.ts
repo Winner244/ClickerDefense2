@@ -420,7 +420,8 @@ export class Hero extends Villager {
             this._meteorMs = 0;
             this._castMs = 800;
             this.face(target.centerX, target.centerY);
-            HeroEffects.meteor(target, Hero.METEOR_DAMAGE * this.levelMul('skill3') * (1 + this.buffAttack), this);
+            const staff = this.staffPoint;
+            HeroEffects.meteor(staff.x, staff.y, target, Hero.METEOR_DAMAGE * this.levelMul('skill3') * (1 + this.buffAttack), this);
             return;
         }
         if (this._lightningMs >= Hero.LIGHTNING_MS) {
