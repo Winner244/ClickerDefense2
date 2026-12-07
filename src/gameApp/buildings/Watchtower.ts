@@ -16,7 +16,8 @@ export const WatchtowerType: BuildingType = {
     cellsW: 7,
     cellsH: 5,
     displayWidth: 334,
-    cost: { wood: 20 },
+    cost: { wood: 50 },
+    healthMax: 60, //втрое прочнее шалаша
     population: 0,
     acceptsResources: false,
     lights: [], //свой огонь не горит

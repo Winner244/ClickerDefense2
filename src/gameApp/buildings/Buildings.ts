@@ -96,7 +96,7 @@ export class Buildings {
             if (type && Number.isFinite(item.col) && Number.isFinite(item.row)) {
                 const b = Buildings.addBuilding(type, item.col, item.row, true);
                 if (Number.isFinite(item.health)) {
-                    b.health = Math.max(1, Math.min(Building.HEALTH_MAX, item.health!));
+                    b.health = Math.max(1, Math.min(b.healthMax, item.health!));
                 }
             }
         });
@@ -106,7 +106,7 @@ export class Buildings {
     static serialize(): SavedBuilding[] {
         return Buildings.all.map(b => ({
             type: b.type.key, col: b.col, row: b.row,
-            ...(b.health < Building.HEALTH_MAX ? { health: Math.round(b.health * 100) / 100 } : {}),
+            ...(b.health < b.healthMax ? { health: Math.round(b.health * 100) / 100 } : {}),
         }));
     }
 
@@ -165,7 +165,7 @@ export class Buildings {
             if (Gamer.spend({ wood: 1 })) {
                 AudioSystem.playAt(worldX, worldY, repairHammerSound, 100, 1, true);
                 const perHealth = Buildings.repairWoodPerHealth(building.type);
-                building.health = perHealth > 0 ? Math.min(Building.HEALTH_MAX, building.health + 1 / perHealth) : Building.HEALTH_MAX;
+                building.health = perHealth > 0 ? Math.min(building.healthMax, building.health + 1 / perHealth) : building.healthMax;
                 Buildings.save();
                 Labels.createResourceLabel(worldX, worldY, 200, 50, 0, 50, 0, 0, '- 1', Buildings.woodIcon);
             }
@@ -178,13 +178,13 @@ export class Buildings {
 
     /** Строение повреждено (стоит на месте, прочность неполная) */
     static needsRepair(building: Building): boolean {
-        return !building.isMoving && building.health < Building.HEALTH_MAX && Buildings.all.includes(building);
+        return !building.isMoving && building.health < building.healthMax && Buildings.all.includes(building);
     }
 
     /** Сколько древесины стоит ремонт одной единицы прочности */
     static repairWoodPerHealth(type: BuildingType): number {
         const wood = BuildingSettings.get(type).cost.wood ?? 0;
-        return wood * Building.REPAIR_COST_SHARE / Building.HEALTH_MAX;
+        return wood * Building.REPAIR_COST_SHARE / Building.healthMaxOf(type);
     }
 
     /** Строение повреждено и его можно чинить (хватает древесины хотя бы на ближайший удар) */
@@ -201,7 +201,7 @@ export class Buildings {
      * false — не хватило древесины (прочность не прибавилась).
      */
     static repair(building: Building, amount: number): boolean {
-        const add = Math.min(amount, Building.HEALTH_MAX - building.health);
+        const add = Math.min(amount, building.healthMax - building.health);
         if (add <= 0) {
             return true;
         }
@@ -211,7 +211,7 @@ export class Buildings {
             return false;
         }
         building.repairWoodDebt = debt - whole;
-        building.health = Math.min(Building.HEALTH_MAX, building.health + add);
+        building.health = Math.min(building.healthMax, building.health + add);
         Buildings.save();
         return true;
     }

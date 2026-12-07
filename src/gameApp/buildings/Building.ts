@@ -17,6 +17,7 @@ export interface BuildingType {
     acceptsResources?: boolean; //жители сдают сюда ресурсы (по умолчанию да)
     lights?: BuildingLight[]; //источники света ночью (по умолчанию — огонь у входа)
     watchtower?: WatchtowerSpot; //смотровая вышка: ночью сюда поднимается стрелок
+    healthMax?: number; //прочность (по умолчанию Building.HEALTH_MAX)
     /** Дорисовка поверх картинки (анимация), координаты мира; seed — сдвиг фазы для разных строений */
     drawOverlay?(left: number, top: number, width: number, height: number, seed: number): void;
     create(col: number, row: number): Building;
@@ -53,10 +54,19 @@ export class Building {
 
     readonly id: string = Helper.generateUid();
     readonly type: BuildingType;
+
+    /** Полная прочность строения этого типа */
+    static healthMaxOf(type: BuildingType): number {
+        return type.healthMax ?? Building.HEALTH_MAX;
+    }
+
+    get healthMax(): number {
+        return Building.healthMaxOf(this.type);
+    }
     col: number;
     row: number;
     isMoving: boolean = false; //строение сейчас переносят (рисуется призраком на старом месте)
-    health: number = Building.HEALTH_MAX; //прочность (сохраняется в Buildings.serialize)
+    health: number; //прочность (сохраняется в Buildings.serialize)
     repairWoodDebt: number = 0; //накопленная дробная часть древесины за ремонт (списывается целыми единицами)
 
     private static _alphaCache: Map<HTMLImageElement, ImageData> = new Map();
@@ -64,6 +74,7 @@ export class Building {
     constructor(type: BuildingType, col: number, row: number) {
         this.type = type;
         this.col = col;
+        this.health = Building.healthMaxOf(type);
         this.row = row;
     }
 
@@ -233,8 +244,8 @@ export class Building {
 
     draw(drawsDiffMs: number): void {
         Building.drawImage(this.type, this.col, this.row, this.isMoving ? 0.3 : 1);
-        if (this.health < Building.HEALTH_MAX && this.health > 0 && !this.isMoving) {
-            Draw.drawHealth(this.x + this.width * 0.15, this.y - 4, this.width * 0.7, Building.HEALTH_MAX, this.health, 'red', 'orange', 'black');
+        if (this.health < this.healthMax && this.health > 0 && !this.isMoving) {
+            Draw.drawHealth(this.x + this.width * 0.15, this.y - 4, this.width * 0.7, this.healthMax, this.health, 'red', 'orange', 'black');
         }
     }
 }
