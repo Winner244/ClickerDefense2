@@ -15,15 +15,15 @@ export const WatchtowerType: BuildingType = {
     image,
     cellsW: 7,
     cellsH: 5,
-    displayWidth: 385,
+    displayWidth: 334,
     cost: { wood: 20 },
     population: 0,
     acceptsResources: false,
     lights: [], //свой огонь не горит
     watchtower: {
-        standX: 235, //площадка у передних перил
-        standY: 220,
-        parapet: [[6, 110], [165, 247], [378, 130]], //верхняя жердь перил: левая и правая стороны балкона
+        standX: 210, //площадка у передних перил
+        standY: 200,
+        parapet: [[5, 111], [143, 220], [328, 121]], //верхняя жердь перил: левая и правая стороны балкона
     },
     create: (col: number, row: number) => new Building(WatchtowerType, col, row),
 };
