@@ -121,8 +121,20 @@ export class Game {
 		document.addEventListener('keydown', Game.onKeyDown);
 
 		if(this._animationId === 0 && this._primaryImages.length){
-			this._animationId = window.requestAnimationFrame(Game.go.bind(this));
+			Game.requestFrame();
 		}
+	}
+
+	/**
+	 * Запросить следующий кадр игрового цикла. Цикл всегда один: прежний запрос отменяется,
+	 * иначе после pause/continue или повторного init (React StrictMode, смена страниц) крутятся два цикла —
+	 * время мира идёт вдвое быстрее (еда тратится, юниты ходят быстрее)
+	 */
+	private static requestFrame(): void {
+		if (Game._animationId) {
+			window.cancelAnimationFrame(Game._animationId);
+		}
+		Game._animationId = window.requestAnimationFrame(Game.go);
 	}
 
 	private static _mapReloadTimer: number = 0;
@@ -199,14 +211,14 @@ export class Game {
 	}
 
 	private static go(millisecondsFromStart: number) : void{
+		Game._animationId = 0; //этот кадр уже наступил
 		if(Game.isPaused){
-			this._animationId = 0;
 			return;
 		}
 
 		//проверка что все изображения загружены - иначе будет краш хрома
-		if(this._primaryImages.some(x => !x.complete)){
-			this._animationId = window.requestAnimationFrame(Game.go.bind(this));
+		if(Game._primaryImages.some(x => !x.complete)){
+			Game.requestFrame();
 			return;
 		}
 
@@ -289,7 +301,7 @@ export class Game {
 
 		Game.drawAll(millisecondsFromStart, drawsDiffMs);
 
-        window.requestAnimationFrame(Game.go.bind(this));
+		Game.requestFrame();
 	}
 
 	private static mouseLogic(drawsDiffMs: number) : void {
@@ -702,8 +714,9 @@ export class Game {
 		Game.isPaused = false;
 		Game.lastDrawTime = 0;
 		Camera.setInputState(false, false);
-		if(!this._animationId)
-		this._animationId = window.requestAnimationFrame(Game.go.bind(this));
+		if(!Game._animationId){
+			Game.requestFrame();
+		}
 		Mouse.isClick = false;
 		Game.isBlockMouseLogic = false;
 	}
