@@ -92,6 +92,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Plants: { Tree: 'Tree', FruitTree: 'Apple tree', Bush: 'Bush', BerryBush: 'Berry bush' },
         ScienceMenuTitle: 'Science',
         Researched: 'Researched',
+        ResearchCelebration: 'New discovery!',
         Science: {
             herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu); each one must be learned first (right-click a tree/bush)' },
             farming: { Name: 'Farming', Description: 'Farming buildings: a wheat field with a windmill (+10 food per second)' }

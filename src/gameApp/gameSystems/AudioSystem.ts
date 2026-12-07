@@ -322,6 +322,44 @@ export class AudioSystem{
 
 
 
+	/** Победные фанфары (синтез): восходящее арпеджио и аккорд с переливом — например, после изучения науки */
+	public static playFanfare(volume: number = 100): void {
+		if (!AudioSystem.isEnabled){
+			return;
+		}
+		const gainValue = (AudioSystem._clampPercent(volume) / 100) * (AudioSystem._clampPercent(AudioSystem.soundVolume) / 100);
+		if (gainValue <= 0) {
+			return;
+		}
+		void Tone.start();
+		const gain = new Tone.Gain(gainValue * 0.5).toDestination();
+		const reverb = new Tone.Reverb({ decay: 2.2, wet: 0.3 }).connect(gain);
+		const brass = new Tone.PolySynth(Tone.Synth, {
+			oscillator: { type: 'fatsawtooth', count: 3, spread: 18 } as any,
+			envelope: { attack: 0.02, decay: 0.15, sustain: 0.5, release: 0.6 },
+			volume: -14,
+		}).connect(reverb);
+		const bell = new Tone.PolySynth(Tone.Synth, {
+			oscillator: { type: 'triangle' },
+			envelope: { attack: 0.005, decay: 0.4, sustain: 0, release: 0.5 },
+			volume: -10,
+		}).connect(reverb);
+
+		const t = Tone.now() + 0.03;
+		// та-та-та-таам: G4 C5 E5 → аккорд C5-E5-G5-C6
+		[['G4', 0], ['C5', 0.13], ['E5', 0.26]].forEach(([note, dt]) => brass.triggerAttackRelease(note as string, 0.12, t + (dt as number)));
+		brass.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], 0.9, t + 0.39);
+		// перелив колокольчиков поверх аккорда
+		['C6', 'E6', 'G6', 'C7', 'E7', 'G7'].forEach((note, i) => bell.triggerAttackRelease(note, 0.25, t + 0.45 + i * 0.07));
+
+		window.setTimeout(() => {
+			brass.dispose();
+			bell.dispose();
+			reverb.dispose();
+			gain.dispose();
+		}, 4000);
+	}
+
 	public static playRandomTone(x: number, volume: number, minFrequency: number = 0, maxFrequency: number = 10000, IIRFilter: AudioIIRFilter|null = null){
 		if (!AudioSystem.isEnabled){
 			return;

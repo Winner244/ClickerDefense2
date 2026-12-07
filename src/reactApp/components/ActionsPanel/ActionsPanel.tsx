@@ -20,6 +20,7 @@ import { ObservableSavedValue } from '../../../models/common/ObservableSavedValu
 import { Units } from '../../../gameApp/units/Units';
 import { Villager } from '../../../gameApp/units/Villager';
 import { Wolf } from '../../../gameApp/animals/Wolf';
+import { AudioSystem } from '../../../gameApp/gameSystems/AudioSystem';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
@@ -42,6 +43,10 @@ type State = {
     selectedPets: Wolf[];
     /** Темнеет или ночь: строить и изучать нельзя */
     isNight: boolean;
+    /** Раскрыт ли список «Изучено» в окне науки (при каждом открытии окна — свёрнут) */
+    isResearchedOpen: boolean;
+    /** Поощрение за изученную науку: какая технология и номер показа (перезапуск анимации) */
+    celebration: { key: TechKey, id: number } | null;
 };
 
 /** Иконка молотка (строительство) */
@@ -76,13 +81,18 @@ class ActionsPanel extends React.Component<Props, State> {
     private static readonly MAX_PORTRAITS: number = 6;
     private static readonly ACTIVITY_REFRESH_MS: number = 250;
 
-    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected, selectedPets: Units.selectedPets, isNight: DayNight.isNight };
+    state: State = { active: null, isPlacing: Buildings.isPlacing, selectedUnits: Units.selected, selectedPets: Units.selectedPets, isNight: DayNight.isNight, isResearchedOpen: false, celebration: null };
 
     private unsubscribe?: () => void;
 
     private unsubscribeResources: (() => void)[] = [];
 
     private activityTimer?: number;
+
+    private celebrationTimer?: number;
+
+    /** Сколько длится поощрительная анимация после изучения науки */
+    private static readonly CELEBRATION_MS: number = 3000;
 
     private idleCount: number = 0; //сколько бездельников показано в последней отрисовке
 
@@ -111,6 +121,7 @@ class ActionsPanel extends React.Component<Props, State> {
 
     componentWillUnmount() {
         window.clearInterval(this.activityTimer);
+        window.clearTimeout(this.celebrationTimer);
         this.unsubscribe?.();
         this.unsubscribeResources.forEach(u => u());
     }
@@ -132,7 +143,7 @@ class ActionsPanel extends React.Component<Props, State> {
             return;
         }
         Buildings.cancelPlacing();
-        this.setState(prev => ({ active: prev.active === key ? null : key }));
+        this.setState(prev => ({ active: prev.active === key ? null : key, isResearchedOpen: false }));
     }
 
     /** Выбор строения: закрываем меню и переходим в режим размещения на карте */
@@ -155,7 +166,10 @@ class ActionsPanel extends React.Component<Props, State> {
 
     private onResearch(key: TechKey) {
         if (!this.state.isNight && Science.research(key)) {
-            this.forceUpdate();
+            AudioSystem.playFanfare();
+            window.clearTimeout(this.celebrationTimer);
+            this.setState(prev => ({ celebration: { key, id: (prev.celebration?.id ?? 0) + 1 } }));
+            this.celebrationTimer = window.setTimeout(() => this.setState({ celebration: null }), ActionsPanel.CELEBRATION_MS);
         }
     }
 
@@ -267,33 +281,76 @@ class ActionsPanel extends React.Component<Props, State> {
         );
     }
 
-    /** Окно науки: технологии, их цена, изученные отмечены */
+    /** Окно науки: неизученные технологии с ценой; изученные — в свёрнутом списке «Изучено» */
     private renderScienceMenu() {
         const lang = this.props.language.ActionsPanel;
+        const pending = Science.techs.filter(t => !Science.has(t.key));
+        const done = Science.techs.filter(t => Science.has(t.key));
+        const isOpen = this.state.isResearchedOpen;
         return (
             <div className={s.buildMenu}>
                 <div className={s.buildMenu__title}>{lang.ScienceMenuTitle}</div>
-                <div className={s.scienceMenu__list}>
-                    {Science.techs.map(tech => {
-                        const texts = lang.Science[tech.key];
-                        const isDone = Science.has(tech.key);
-                        const isAffordable = Gamer.canAfford(tech.cost);
-                        return (
-                            <button
-                                key={tech.key}
-                                className={clsx(s.scienceMenu__item, isDone && s.scienceMenu__item_done, !isDone && !isAffordable && s.buildMenu__item_disabled)}
-                                aria-disabled={isDone || !isAffordable}
-                                onClick={() => this.onResearch(tech.key)}
-                            >
-                                <span className={s.scienceMenu__name}>{texts?.Name ?? tech.key}</span>
-                                <span className={s.scienceMenu__description}>{texts?.Description}</span>
-                                {isDone
-                                    ? <span className={s.scienceMenu__done}>{lang.Researched}</span>
-                                    : this.renderCost(tech.cost)}
-                                {!isDone && this.renderLacks(tech.cost)}
-                            </button>
-                        );
-                    })}
+                {pending.length > 0 && (
+                    <div className={s.scienceMenu__list}>
+                        {pending.map(tech => {
+                            const texts = lang.Science[tech.key];
+                            const isAffordable = Gamer.canAfford(tech.cost);
+                            return (
+                                <button
+                                    key={tech.key}
+                                    className={clsx(s.scienceMenu__item, !isAffordable && s.buildMenu__item_disabled)}
+                                    aria-disabled={!isAffordable}
+                                    onClick={() => this.onResearch(tech.key)}
+                                >
+                                    <span className={s.scienceMenu__name}>{texts?.Name ?? tech.key}</span>
+                                    <span className={s.scienceMenu__description}>{texts?.Description}</span>
+                                    {this.renderCost(tech.cost)}
+                                    {this.renderLacks(tech.cost)}
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+                {done.length > 0 && (
+                    <div className={s.scienceMenu__researched}>
+                        <button className={s.buildMenu__title} aria-expanded={isOpen} onClick={() => this.setState({ isResearchedOpen: !isOpen })}>
+                            <span className={clsx(s.buildMenu__arrow, !isOpen && s.buildMenu__arrow_collapsed)} aria-hidden="true">▾</span>
+                            {lang.Researched} ({done.length})
+                        </button>
+                        {isOpen && (
+                            <div className={s.scienceMenu__list}>
+                                {done.map(tech => {
+                                    const texts = lang.Science[tech.key];
+                                    return (
+                                        <div key={tech.key} className={clsx(s.scienceMenu__item, s.scienceMenu__item_done)}>
+                                            <span className={s.scienceMenu__name}>{texts?.Name ?? tech.key}</span>
+                                            <span className={s.scienceMenu__description}>{texts?.Description}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    /** Поощрение за изученную науку: лучи, искры, колба и название технологии */
+    private renderCelebration(key: TechKey, id: number) {
+        const lang = this.props.language.ActionsPanel;
+        return (
+            <div key={id} className={s.celebration} aria-live="polite">
+                <div className={s.celebration__rays} aria-hidden="true" />
+                <div className={s.celebration__sparks} aria-hidden="true">
+                    {Array.from({ length: 14 }, (_, i) => (
+                        <span key={i} className={s.celebration__spark} style={{ '--angle': `${i * 360 / 14}deg`, animationDelay: `${0.25 + (i % 3) * 0.08}s` } as React.CSSProperties} />
+                    ))}
+                </div>
+                <div className={s.celebration__banner}>
+                    <div className={s.celebration__icon}><FlaskIcon /></div>
+                    <div className={s.celebration__title}>{lang.ResearchCelebration}</div>
+                    <div className={s.celebration__name}>{lang.Science[key]?.Name ?? key}</div>
                 </div>
             </div>
         );
@@ -384,6 +441,7 @@ class ActionsPanel extends React.Component<Props, State> {
                 {(this.state.selectedUnits.length > 0 || this.state.selectedPets.length > 0) && this.renderSelectedUnits(this.state.selectedUnits, this.state.selectedPets)}
                 {this.state.active === 'build' && this.renderBuildMenu()}
                 {this.state.active === 'science' && this.renderScienceMenu()}
+                {this.state.celebration && this.renderCelebration(this.state.celebration.key, this.state.celebration.id)}
                 {this.state.isPlacing && <div className={s.placingHint}>{lang.PlacingHint}{Buildings.placing?.rotated ? `, ${lang.PlacingRotateHint}` : ''}</div>}
             </div>
         );

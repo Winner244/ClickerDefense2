@@ -92,6 +92,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         Plants: { Tree: 'Дерево', FruitTree: 'Яблоня', Bush: 'Куст', BerryBush: 'Ягодный куст' },
         ScienceMenuTitle: 'Наука',
         Researched: 'Изучено',
+        ResearchCelebration: 'Новое открытие!',
         Science: {
             herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства), для этого требуется их сперва изучить (правый клик по дереву/кусту)' },
             farming: { Name: 'Земледелие', Description: 'Строения земледелия: пшеничное поле с мельницей (+10 еды в секунду)' }
