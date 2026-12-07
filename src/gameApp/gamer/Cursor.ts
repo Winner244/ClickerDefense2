@@ -11,6 +11,7 @@ import SwordImage from '../../assets/img/cursors/sword.png';
 import ShieldImage from '../../assets/img/cursors/shield.png';
 import MeatImage from '../../assets/img/resources/food/meat.png';
 import HammerImage from '../../assets/img/cursors/hammer.png';
+import TowerImage from '../../assets/img/cursors/tower.png';
 
 /** Отображение курсора мыши - единичный статичный класс */
 export class Cursor{
@@ -53,6 +54,13 @@ export class Cursor{
     static readonly hammer: HTMLImageElement = (() => {
         const img = new Image();
         img.src = HammerImage;
+        return img;
+    })();
+
+    /** Вышка со стрелкой — приказ жителю подняться на смотровую вышку */
+    static readonly tower: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = TowerImage;
         return img;
     })();
 

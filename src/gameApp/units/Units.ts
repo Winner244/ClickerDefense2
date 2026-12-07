@@ -647,6 +647,18 @@ export class Units {
         // житель с ношей + клик по строению — отнести ношу туда (окно строения не открываем)
         const building = Buildings.getBuildingAt(worldX, worldY);
         const carriers = selected.filter(v => v.isCarrying);
+        // смотровая вышка — первый выделенный житель поднимается и стоит на ней днём и ночью
+        if (building && building.type.watchtower && !building.isMoving && !(Buildings.isRepairTime && Buildings.needsRepair(building))) {
+            Cursor.setCustomCursor(Cursor.tower);
+            if (isClick) {
+                Units.recordOrder();
+                const free = selected.filter(v => !v.isCarrying);
+                (free[0] ?? selected[0]).commandTower(building);
+                Units.select(null);
+            }
+            return true;
+        }
+
         if (building && carriers.length) {
             Cursor.setCustomCursor(Cursor.hand);
             if (isClick) {

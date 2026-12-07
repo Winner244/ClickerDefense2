@@ -70,7 +70,7 @@ type Task =
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
     | { kind: 'pickup'; load: ResourceCollected; then?: Task } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш; then — дело, к которому вернуться с ношей (бросил её в бою)
     | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null } //чинит повреждённое строение молотком; then — дело, к которому вернуться
-    | { kind: 'tower'; building: Building; phase: 'go' | 'up'; target: Animal | null; scanMs: number }; //ночью: идёт к смотровой вышке, на ней стреляет по монстрам
+    | { kind: 'tower'; building: Building; phase: 'go' | 'up'; target: Animal | null; scanMs: number; manual?: boolean }; //ночью: идёт к смотровой вышке, на ней стреляет по монстрам; manual — приказ игрока: стоит там и днём
 
 type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
 
@@ -98,7 +98,8 @@ export type SavedVillager = {
         | { kind: 'chop'; treeX: number; treeY: number; phase: string; hits: number }
         | { kind: 'gather'; sourceX: number; sourceY: number; phase: string; picks: number }
         | { kind: 'hunt'; animalIndex: number; animalType: string; phase: string; meat: number; auto?: boolean }
-        | { kind: 'huntWait' };
+        | { kind: 'huntWait' }
+        | { kind: 'tower'; col: number; row: number }; //приказ игрока стоять на вышке
 };
 
 const images = {
@@ -479,8 +480,10 @@ export class Villager {
             case 'pickup':
                 task = { kind: 'idle' }; //ресурсы на земле после перезагрузки не сохраняются
                 break;
-            case 'repair':
             case 'tower':
+                task = t.manual ? { kind: 'tower', col: t.building.col, row: t.building.row } : { kind: 'idle' }; //ночную вышку житель найдёт сам
+                break;
+            case 'repair':
                 task = { kind: 'idle' }; //после перезагрузки свободный житель сам найдёт повреждённое строение / ночью вышку
                 break;
             default:
@@ -598,6 +601,14 @@ export class Villager {
                     return;
                 }
                 break;
+            case 'tower': {
+                const b = Buildings.all.find(o => o.col === t.col && o.row === t.row && !!o.type.watchtower);
+                if (b) {
+                    this._task = { kind: 'tower', building: b, phase: 'go', target: null, scanMs: 0, manual: true };
+                    return;
+                }
+                break;
+            }
         }
         this._task = this._carry ? { kind: 'deliver' } : { kind: 'idle' };
     }
@@ -934,11 +945,17 @@ export class Villager {
         if (!this.isWorker) {
             return; //герой ночью не уходит домой
         }
+        const isTowerOrder = this._task.kind === 'tower' && !!this._task.manual;
         if (DayNight.isNight) {
             if (this._isNightMode) {
                 return;
             }
             this._isNightMode = true;
+            if (isTowerOrder) {
+                this._dayTask = null; //стоит на вышке по приказу — ночью остаётся там же
+                this._nightTask = this._task;
+                return;
+            }
             const fb = this._fightBack;
             this._dayTask = fb && fb.fight === this._task ? fb.back : this._task; //застал закат бой — утром вернёмся к делу до боя
             if (this._dayTask.kind === 'idle') {
@@ -956,6 +973,11 @@ export class Villager {
             return;
         }
         this._isNightMode = false;
+        if (isTowerOrder) {
+            this._dayTask = null; //стоит на вышке по приказу — и днём остаётся там
+            this._nightTask = null;
+            return;
+        }
         const dayTask = this._dayTask;
         // приказ, отданный ночью и ещё не выполненный, не перебиваем
         const isFree = this._task === this._nightTask || this._task.kind === 'idle';
@@ -969,6 +991,33 @@ export class Villager {
             else {
                 this.resumeDayTask(dayTask);
             }
+        }
+    }
+
+    /** Приказ игрока: подняться на смотровую вышку и стоять там (днём и ночью), пока не дадут другой приказ */
+    commandTower(building: Building): void {
+        const occupant = Villager.towerOccupant(building);
+        if (occupant && occupant !== this) {
+            occupant.vacateTower(); //на вышке — по одному: прежний стрелок уступает место
+        }
+        this.dropCarry();
+        this.releaseAnimal();
+        this._tameTarget = null;
+        this._fightBack = null;
+        this._task = { kind: 'tower', building, phase: 'go', target: null, scanMs: 0, manual: true };
+        this._actionMs = 0;
+        this._isAiming = false;
+        if (this._isNightMode) {
+            this._nightTask = this._task;
+        }
+    }
+
+    /** Уступить вышку другому жителю: спуститься, ночью — к шалашу */
+    private vacateTower(): void {
+        this._task = { kind: 'idle' };
+        this.leaveTower();
+        if (this._isNightMode) {
+            this.goHomeForNight();
         }
     }
 
@@ -1059,6 +1108,11 @@ export class Villager {
     private resumeDayTask(t: Task): void {
         const carryTask = this._carry !== null;
         switch (t.kind) {
+            case 'tower':
+                if (t.manual && Buildings.all.includes(t.building)) {
+                    this.commandTower(t.building); //бой по пути к вышке кончился — снова на вышку
+                }
+                break;
             case 'repair':
                 if (Buildings.canRepair(t.building)) {
                     this._task = { kind: 'repair', building: t.building, phase: 'go', then: t.then };
@@ -1642,7 +1696,7 @@ export class Villager {
         this.releaseAnimal();
         this._task = { kind: 'idle' };
         this._actionMs = 0;
-        if (this._isNightMode) {
+        if (this._isNightMode && !(back.kind === 'tower' && back.manual)) {
             this.goHomeForNight(); //дело продолжится утром (оно уже запомнено на закате)
             return;
         }
