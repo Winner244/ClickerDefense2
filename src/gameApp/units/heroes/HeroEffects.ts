@@ -35,7 +35,7 @@ export class HeroEffects {
     private static readonly METEOR_ROCK_Y: number = 0.8;
     private static readonly EXPLOSION_FRAMES: number = 10;
     private static readonly EXPLOSION_FRAME_MS: number = 65;
-    private static readonly EXPLOSION_SIZE: number = 300; //кадр 200 px растянут: взрыв накрывает радиус урона
+    private static readonly EXPLOSION_SIZE: number = 200; //как кадр в файле
     private static readonly meteorImage: HTMLImageElement = new Image();
     private static readonly explosionImage: HTMLImageElement = new Image();
     static readonly METEOR_RADIUS: number = 170; //радиус взрыва метеора
