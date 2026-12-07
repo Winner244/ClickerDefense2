@@ -1290,8 +1290,8 @@ export class Villager {
         if (!a.isNocturnal || !a.isPredator || a.isDowned || a.isRemoved || a.isTamed) {
             return false;
         }
-        const from = this.bowPoint;
-        return Math.hypot(a.centerX - from.x, a.centerY - from.y) <= Villager.TOWER_SHOOT_RANGE;
+        //от ног стрелка на площадке — тот же центр, что у круга радиуса (drawTowerRange)
+        return Math.hypot(a.centerX - this.footX, a.centerY - this.footY) <= Villager.TOWER_SHOOT_RANGE;
     }
 
     private towerLogic(task: Extract<Task, { kind: 'tower' }>, drawsDiffMs: number): void {
@@ -1369,7 +1369,7 @@ export class Villager {
         }
     }
 
-    /** Радиус стрельбы с вышки (выбрана ПКМ или размещается): круг вокруг лука стрелка на площадке */
+    /** Радиус стрельбы с вышки (выбрана ПКМ или размещается): круг вокруг ног стрелка на площадке */
     static drawTowerRange(b: Building): void {
         const stand = b.towerStand;
         if (!stand) {
@@ -1377,7 +1377,7 @@ export class Villager {
         }
         const r = Villager.TOWER_SHOOT_RANGE;
         const cx = stand.x;
-        const cy = stand.y - Villager.HEIGHT * 0.6; //лук на уровне груди стрелка
+        const cy = stand.y; //ноги стрелка на площадке (от них считается дальность — isTowerTarget)
         const ctx = Draw.ctx;
         ctx.save();
         ctx.beginPath();
