@@ -322,6 +322,11 @@ export class Villager {
         return Villager.AIM_MS;
     }
 
+    /** Пауза после выстрела */
+    get shotPauseMs(): number {
+        return Villager.SHOT_PAUSE_MS;
+    }
+
     get meleeRange(): number {
         return Villager.MELEE_RANGE;
     }
@@ -366,7 +371,12 @@ export class Villager {
     /** Выстрел по цели (по умолчанию — стрела из лука) */
     protected shootAt(animal: Animal): void {
         const from = this.bowPoint;
-        Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage);
+        Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage, this.arrowSpeed);
+    }
+
+    /** Скорость полёта стрел (px/с) */
+    get arrowSpeed(): number {
+        return Arrows.SPEED;
     }
 
     /** Выстрел с земли по цели упирается в частокол (с вышки стреляют поверх) */
@@ -2513,7 +2523,7 @@ export class Villager {
                     this._isAiming = false;
                     this._actionMs = 0;
                 }
-                else if (!this._isAiming && this._actionMs >= Villager.SHOT_PAUSE_MS) {
+                else if (!this._isAiming && this._actionMs >= this.shotPauseMs) {
                     task.phase = 'chase'; //цель могла убежать — проверим дистанцию
                 }
                 break;

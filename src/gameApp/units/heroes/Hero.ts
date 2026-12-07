@@ -140,12 +140,20 @@ export class Hero extends Villager {
         return this.def.aimMs;
     }
 
+    get shotPauseMs(): number {
+        return this.def.shotPauseMs ?? super.shotPauseMs;
+    }
+
+    get arrowSpeed(): number {
+        return this.def.arrowSpeed ?? super.arrowSpeed;
+    }
+
     get shootRange(): number {
         return this.def.shootRange;
     }
 
     get alertRadius(): number {
-        return Hero.ALERT_RADIUS;
+        return Math.max(Hero.ALERT_RADIUS, this.shootRange); //стрелок замечает монстров на всю дальность выстрела
     }
 
     get canMelee(): boolean {
@@ -171,7 +179,7 @@ export class Hero extends Villager {
     /** Урон в секунду (для окна героя) */
     get attackPerSecond(): number {
         const melee = this.canMelee ? this.meleeDamage / (this.swingMs / 1000) : 0;
-        const ranged = this.canShoot ? this.rangedDamage / ((this.aimMs + 350) / 1000) : 0;
+        const ranged = this.canShoot ? this.rangedDamage / ((this.aimMs + this.shotPauseMs) / 1000) : 0;
         return Math.max(melee, ranged);
     }
 
@@ -254,7 +262,7 @@ export class Hero extends Villager {
         const from = this.def.shot === 'meteor' ? this.staffPoint : this.bowPoint;
         switch (this.def.shot) {
             case 'arrow':
-                Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage);
+                Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage, this.arrowSpeed);
                 break;
             case 'bullet':
                 HeroEffects.bullet(from.x, from.y, animal, this.rangedDamage, this);

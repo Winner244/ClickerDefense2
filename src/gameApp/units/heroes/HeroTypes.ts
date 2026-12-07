@@ -26,6 +26,8 @@ export type HeroDef = {
     swingMs: number; //удар в ближнем бою
     rangedDamage: number; //урон выстрела (0 — нет дальнего боя)
     aimMs: number; //подготовка выстрела
+    shotPauseMs?: number; //пауза после выстрела (по умолчанию как у жителя)
+    arrowSpeed?: number; //скорость стрел (по умолчанию как у жителя)
     shootRange: number;
     shot: HeroShot;
     defense: number; //доля снижения получаемого урона (доспехи)
@@ -59,7 +61,7 @@ export const HERO_DEFS: Record<HeroType, HeroDef> = {
     },
     archer: {
         type: 'archer', tip: [0.15, 0.4], image: ArcherImage, health: 22.5, speed: 365,
-        meleeDamage: 0, swingMs: 700, rangedDamage: 2, aimMs: 600, shootRange: 540, shot: 'arrow', defense: 0,
+        meleeDamage: 0, swingMs: 700, rangedDamage: 2, aimMs: 300, shotPauseMs: 175, arrowSpeed: 2200, shootRange: 650, shot: 'arrow', defense: 0,
         skills: [],
     },
     dwarf: {

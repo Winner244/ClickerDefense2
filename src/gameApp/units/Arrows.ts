@@ -17,6 +17,7 @@ type FlyingArrow = {
     fadePx: number; //последние столько px полёта стрела растворяется
     shooter: object | null; //кто стрелял (житель); null — игрок
     damage: number; //урон при попадании (с вышки — больше)
+    speed: number; //px мира в секунду
 };
 
 /**
@@ -46,20 +47,20 @@ export class Arrows {
     }
 
     /** Выпустить стрелу в животное: летит в точку на его теле (непрозрачный пиксель текущего кадра), где оно сейчас */
-    static shoot(fromX: number, fromY: number, target: Animal, shooter: object | null = null, damage: number = 1): void {
+    static shoot(fromX: number, fromY: number, target: Animal, shooter: object | null = null, damage: number = 1, speed: number = Arrows.SPEED): void {
         const aim = target.randomBodyPoint() ?? { x: target.centerX, y: target.centerY };
         const angle = Math.atan2(aim.y - fromY, aim.x - fromX);
         const dist = Math.hypot(aim.x - fromX, aim.y - fromY);
         Arrows.playShotSound(fromX, fromY); //выстрел: клик луком или житель
         Arrows._all.push({
             target, x: fromX, y: fromY, aimX: aim.x, aimY: aim.y, fromX, fromY, angle,
-            fadePx: Math.min(Arrows.FADE_PX, dist * Arrows.FADE_SHARE), shooter, damage,
+            fadePx: Math.min(Arrows.FADE_PX, dist * Arrows.FADE_SHARE), shooter, damage, speed,
         });
     }
 
     static logic(drawsDiffMs: number): void {
-        const step = Arrows.SPEED * drawsDiffMs / 1000;
         Arrows._all = Arrows._all.filter(a => {
+            const step = a.speed * drawsDiffMs / 1000;
             const dist = Math.hypot(a.aimX - a.x, a.aimY - a.y);
             if (step < dist) {
                 a.x += (a.aimX - a.x) / dist * step;
