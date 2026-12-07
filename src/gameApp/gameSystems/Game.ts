@@ -40,6 +40,7 @@ import { Heroes } from '../units/heroes/Heroes';
 import { PlantInfo } from '../gamer/PlantInfo';
 import { TabSync } from './TabSync';
 import { GameClock } from './GameClock';
+import { TestMode } from './TestMode';
 
 
 
@@ -116,7 +117,7 @@ export class Game {
 
 			// игра открыта в нескольких вкладках: логика идёт только в активной, спящие при переключении перечитывают сохранение.
 			// Песочница и редактор в этом не участвуют: они всегда активны и сохраняют только своё
-			if (!isOwnWorldTab) {
+			if (!isOwnWorldTab && !TestMode.isActive) { //тест живёт в памяти, другие вкладки не трогает
 				TabSync.init(Game.saveState, Game.reloadState);
 				window.removeEventListener('storage', Game.onStorage);
 				window.addEventListener('storage', Game.onStorage);

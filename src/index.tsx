@@ -1,3 +1,6 @@
+// тестовая ситуация (/tests?run=...) — до модулей игры: подменяет localStorage
+import './gameApp/gameSystems/TestMode';
+
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { Provider } from 'react-redux'

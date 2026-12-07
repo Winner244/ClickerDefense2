@@ -1,0 +1,97 @@
+.tests-page{
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 60px;
+    background: #1d140b;
+    font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+
+    &__list{
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 420px;
+        padding: 16px 18px 18px;
+        border-radius: 12px;
+        border: 2px solid #9c7a43;
+        background: linear-gradient(to bottom, rgba(58, 40, 22, 0.96), rgba(34, 23, 12, 0.98));
+    }
+
+    &__title{
+        color: #f3dfae;
+        font-size: 24px;
+    }
+
+    &__hint{
+        color: #d8c49a;
+        font-size: 13px;
+        margin-bottom: 4px;
+    }
+
+    &__item{
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 2px solid #c79a4e;
+        background: radial-gradient(ellipse at 50% 30%, rgba(120, 84, 40, 0.9) 0%, rgba(70, 46, 20, 0.95) 100%);
+        text-decoration: none;
+
+        &:hover{
+            filter: brightness(1.15);
+            border-color: #fff1b8;
+        }
+    }
+
+    &__item-name{
+        color: #f3dfae;
+        font-size: 16px;
+        font-weight: bold;
+    }
+
+    &__item-description{
+        color: #fbf6ea;
+        font-size: 13px;
+    }
+
+    /* плашка запущенного теста */
+    &__running{
+        position: fixed;
+        left: 50%;
+        top: 46px;
+        z-index: 25;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px 4px 12px;
+        transform: translateX(-50%);
+        border-radius: 8px;
+        border: 2px solid #9c7a43;
+        background: rgba(34, 23, 12, 0.9);
+        font-family: 'FortunataCYR', 'AnotherCastle3', sans-serif;
+    }
+
+    &__running-name{
+        color: #f3dfae;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    &__button{
+        padding: 2px 8px;
+        border-radius: 5px;
+        border: 1px solid #c79a4e;
+        background: #6e4a20;
+        color: #fbf6ea;
+        font-size: 13px;
+        text-decoration: none;
+        white-space: nowrap;
+
+        &:hover{
+            filter: brightness(1.2);
+        }
+    }
+}

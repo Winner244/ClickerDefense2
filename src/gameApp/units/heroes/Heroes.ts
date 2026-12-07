@@ -14,6 +14,7 @@ import { Cursor } from '../../gamer/Cursor';
 import { CreatureInfo } from '../../gamer/CreatureInfo';
 import { ObservableSavedValue } from '../../../models/common/ObservableSavedValue';
 import { ContentBounds } from '../../helpers/ContentBounds';
+import { TestMode } from '../../gameSystems/TestMode';
 
 import StatueImage from '../../../assets/img/units/heroes/statue.png';
 
@@ -154,7 +155,7 @@ export class Heroes {
 
     /** Нужно показать выбор героя */
     static get needsChoice(): boolean {
-        return Heroes.isLoaded && !Heroes.chosenType; //загружается только в обычной игре (не в редакторе и песочнице)
+        return Heroes.isLoaded && !Heroes.chosenType && !TestMode.isActive; //загружается только в обычной игре (не в редакторе и песочнице); в тестах героя нет
     }
 
     static init(): void {

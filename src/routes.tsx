@@ -8,6 +8,7 @@ import TestPage from './reactApp/pages/Test/TestPage';
 import EditMapPage from './reactApp/pages/EditMap/EditMapPage';
 import BuildingsSettingsPage from './reactApp/pages/BuildingsSettings/BuildingsSettingsPage';
 import SandboxPage from './reactApp/pages/Sandbox/SandboxPage';
+import TestsPage from './reactApp/pages/Tests/TestsPage';
 
 export const routes = <div>
     <Layout>
@@ -18,6 +19,7 @@ export const routes = <div>
             <Route exact path='/editMap' component={EditMapPage} />
             <Route exact path='/buildings' component={BuildingsSettingsPage} />
             <Route exact path='/sandbox' component={SandboxPage} />
+            <Route exact path='/tests' component={TestsPage} />
         </Switch>
     </Layout>
 </div>;
