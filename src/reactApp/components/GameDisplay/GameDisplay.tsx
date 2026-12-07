@@ -113,6 +113,8 @@ class GameDisplay extends React.Component<Props, State> {
         Game.init(
             this.canvas.current || new HTMLCanvasElement(),
             this.backgroundCanvas.current,
+            true,
+            !!this.props.hideTopHeader, //песочница и редактор карты — свой мир, без сохранения игры
         );
         // Игра стартует сразу, без меню
         Game.continue();

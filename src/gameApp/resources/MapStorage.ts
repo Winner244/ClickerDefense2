@@ -50,6 +50,11 @@ export class MapStorage {
         }
     }
 
+    /** Ключ localStorage сохранённой (игровой) карты или её поверхности */
+    static isSavedMapKey(key: string | null): boolean {
+        return key === MapStorage.SAVED_KEY || key === MapStorage.SAVED_GROUND_KEY;
+    }
+
     static loadSaved(): MapResourceDto[] {
         return this.safeRead(MapStorage.SAVED_KEY);
     }

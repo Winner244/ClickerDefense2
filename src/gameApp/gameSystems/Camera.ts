@@ -49,13 +49,15 @@ export class Camera {
     /** Ключ localStorage: центр экрана (мировые координаты) и зум на момент закрытия/обновления вкладки */
     private static readonly SAVED_VIEW_KEY: string = 'camera_view';
     private static _isSaveOnUnloadBound: boolean = false;
+    /** false — вкладка песочницы/редактора: её камера не записывается в сохранённый вид игры */
+    static isSaveViewEnabled: boolean = true;
 
     /**
      * Сохранить центр экрана и зум, чтобы после перезагрузки вернуться туда же.
      * Пишется только при закрытии/обновлении вкладки — между вкладками не синхронизируется.
      */
     static saveView(): void {
-        if (!Draw.canvas) {
+        if (!Draw.canvas || !Camera.isSaveViewEnabled) {
             return;
         }
         const z = Camera._clampZoom(Camera.zoom);

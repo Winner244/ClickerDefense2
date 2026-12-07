@@ -59,9 +59,16 @@ export class Game {
 	private static wasLeftDown: boolean = false;
 	private static _animationId: number = 0; //техническая переменная для браузера
 
+	/**
+	 * Вкладка песочницы или редактора карты: у неё свой мир. Сохранение игры она не читает и не пишет,
+	 * в синхронизации вкладок (TabSync) не участвует — иначе усыпляет открытую рядом игру и подменяет её состояние
+	 */
+	static isOwnWorldTab: boolean = false;
+
 	/** Инициализация игры */
-	static init(canvas: HTMLCanvasElement, backgroundCanvas: HTMLCanvasElement | null = null, isLoadResources: boolean = true): void{
+	static init(canvas: HTMLCanvasElement, backgroundCanvas: HTMLCanvasElement | null = null, isLoadResources: boolean = true, isOwnWorldTab: boolean = false): void{
 		Game.isWasInit = true;
+		Game.isOwnWorldTab = isOwnWorldTab;
 		Game.isPaused = true;
 		Game.setTimePaused(false);
 		Game.isBlockMouseLogic = false;
@@ -74,6 +81,7 @@ export class Game {
 		Lighting.init();
 		Camera.reset();
 		Camera.loadSavedView(); // вернуться туда, где смотрели перед закрытием/обновлением вкладки
+		Camera.isSaveViewEnabled = !isOwnWorldTab; // песочница и редактор не сдвигают сохранённый вид игры
 		Camera.init(Draw.canvas);
 		Camera.setInputState(Game.isPaused, Game.isBlockMouseLogic);
 		Mouse.init();
@@ -85,20 +93,27 @@ export class Game {
 		AnimalsStorage.init();
 
 		if(isLoadResources){
-			MapStorage.loadSavedToResources();
-			Planting.loadSaved(); //деревья и кусты, посаженные игроком
-			Game.spawnDemoHares();
-			Game.spawnDemoWolf();
-			AnimalsStorage.loadSaved(); //место и здоровье зверей из прошлой игры (вместо зверей с карты)
-			Buildings.loadSaved();
-			Units.loadSaved();
+			if (!isOwnWorldTab) { //мир песочницы/редактора загружает сама страница
+				MapStorage.loadSavedToResources();
+				Planting.loadSaved(); //деревья и кусты, посаженные игроком
+				Game.spawnDemoHares();
+				Game.spawnDemoWolf();
+				AnimalsStorage.loadSaved(); //место и здоровье зверей из прошлой игры (вместо зверей с карты)
+				Buildings.loadSaved();
+				Units.loadSaved();
+			}
 			Menu.loadSelectSound();
 			
 			this._primaryImages = [];
             //TODO: механизм загрузки карты
 
-			// игра открыта в нескольких вкладках: логика идёт только в активной, спящие при переключении перечитывают сохранение
-			TabSync.init(Game.saveState, Game.reloadState);
+			// игра открыта в нескольких вкладках: логика идёт только в активной, спящие при переключении перечитывают сохранение.
+			// Песочница и редактор в этом не участвуют: они всегда активны и сохраняют только своё
+			if (!isOwnWorldTab) {
+				TabSync.init(Game.saveState, Game.reloadState);
+				window.removeEventListener('storage', Game.onStorage);
+				window.addEventListener('storage', Game.onStorage);
+			}
 		}
 
 		document.removeEventListener('keydown', Game.onKeyDown);
@@ -109,6 +124,23 @@ export class Game {
 		}
 	}
 
+	private static _mapReloadTimer: number = 0;
+
+	/**
+	 * В редакторе карты (в другой вкладке) сохранили карту: звери в игре сбрасываются на карту (AnimalsStorage.reset),
+	 * поэтому открытая игра перечитывает мир — иначе её очередное сохранение вернуло бы старых зверей
+	 */
+	private static onStorage(event: StorageEvent): void {
+		if (event.storageArea !== window.localStorage || !MapStorage.isSavedMapKey(event.key)) {
+			return;
+		}
+		window.clearTimeout(Game._mapReloadTimer); //карта и поверхность пишутся подряд — перечитываем один раз
+		Game._mapReloadTimer = window.setTimeout(() => {
+			Units.save(); //жители — свои, свежие (зверей не сохраняем: их сбросил редактор)
+			Game.reloadState();
+		}, 0);
+	}
+
 	/** Записать в localStorage всё, что сохраняется периодически (перед тем как вкладка уснёт) */
 	private static saveState(): void {
 		Units.save();
@@ -117,7 +149,7 @@ export class Game {
 
 	/** Перечитать состояние игры из localStorage (пока вкладка спала, играли в другой) */
 	static reloadState(): void {
-		if (MapEditor.isActive || Sandbox.isActive) {
+		if (MapEditor.isActive || Sandbox.isActive || Game.isOwnWorldTab) {
 			return; // редактор и песочница работают со своим миром
 		}
 		Buildings.select(null);
