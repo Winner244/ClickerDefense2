@@ -208,10 +208,10 @@ export class Trails {
             const gy = cy * n + Math.floor(i / n);
             const grain = Trails.noise(gx, gy);
             const k = t * t * (3 - 2 * t); //плавное появление
-            // свежая тропа — примятая выцветшая трава, натоптанная — тёмная голая земля
-            data[i * 4] = Math.round(132 - 34 * k - grain * 14);
-            data[i * 4 + 1] = Math.round(118 - 38 * k - grain * 12);
-            data[i * 4 + 2] = Math.round(72 - 18 * k - grain * 8);
+            // свежая тропа — примятая выцветшая трава, натоптанная — светлая сухая земля
+            data[i * 4] = Math.round(184 - 12 * k - grain * 14);
+            data[i * 4 + 1] = Math.round(168 - 22 * k - grain * 12);
+            data[i * 4 + 2] = Math.round(118 - 12 * k - grain * 8);
             data[i * 4 + 3] = Math.round(255 * Trails.MAX_ALPHA * k * (0.78 + 0.22 * grain));
         }
         ctx.putImageData(image, 0, 0);
