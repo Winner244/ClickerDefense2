@@ -73,7 +73,7 @@ type Task =
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
     | { kind: 'pickup'; load: ResourceCollected; then?: Task } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш; then — дело, к которому вернуться с ношей (бросил её в бою)
     | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null } //чинит повреждённое строение молотком; then — дело, к которому вернуться
-    | { kind: 'tower'; building: Building; phase: 'go' | 'up'; target: Animal | null; scanMs: number; manual?: boolean }; //ночью: идёт к смотровой вышке, на ней стреляет по монстрам; manual — приказ игрока: стоит там и днём
+    | { kind: 'tower'; building: Building; phase: 'go' | 'up'; target: Animal | null; scanMs: number; manual?: boolean; entrance?: { x: number; y: number } }; //ночью: идёт к смотровой вышке, на ней стреляет по монстрам; manual — приказ игрока: стоит там и днём
 
 type CarryIcon = 'wood' | 'stone' | 'fruit' | 'berry' | 'meat';
 
@@ -1307,6 +1307,61 @@ export class Villager {
         return Math.hypot(a.centerX - this.footX, a.centerY - this.footY) <= Villager.TOWER_SHOOT_RANGE;
     }
 
+    /**
+     * Где подниматься на вышку: у середины одной из сторон основания (снизу, слева, справа, сверху),
+     * к которой есть самый короткий путь. Сторону может перекрывать частокол — тогда заходим с другой.
+     */
+    private towerEntrance(b: Building): { x: number; y: number } {
+        const f = b.footprint;
+        const m = 14; //отступ от основания
+        const cx = (f.left + f.right) / 2;
+        const cy = (f.top + f.bottom) / 2;
+        const sides = [
+            { x: cx, y: f.bottom + m },
+            { x: f.left - m, y: cy },
+            { x: f.right + m, y: cy },
+            { x: cx, y: f.top - m },
+        ].map(p => this.reachablePoint(p.x, p.y));
+        const pad = 520;
+        const blocker = this.makeRegionBlocker(
+            Math.min(this.footX, f.left) - pad, Math.min(this.footY, f.top) - pad,
+            Math.max(this.footX, f.right) + pad, Math.max(this.footY, f.bottom) + pad, false);
+        let best = sides[0];
+        let bestLen = Infinity;
+        for (const p of sides) {
+            if (blocker(p.x, p.y)) {
+                continue;
+            }
+            let len: number;
+            if (Pathfinder.isLineClear(this.footX, this.footY, p.x, p.y, blocker)) {
+                len = Math.hypot(p.x - this.footX, p.y - this.footY);
+            }
+            else {
+                const path = Pathfinder.findPath(this.footX, this.footY, p.x, p.y, blocker);
+                if (!path) {
+                    continue;
+                }
+                const end = path.length > 0 ? path[path.length - 1] : { x: this.footX, y: this.footY };
+                if (Math.hypot(end.x - p.x, end.y - p.y) > Villager.WORK_REACH) {
+                    continue; //путь ведёт не к этой стороне
+                }
+                len = 0;
+                let px = this.footX;
+                let py = this.footY;
+                for (const q of path) {
+                    len += Math.hypot(q.x - px, q.y - py);
+                    px = q.x;
+                    py = q.y;
+                }
+            }
+            if (len < bestLen) {
+                bestLen = len;
+                best = p;
+            }
+        }
+        return best;
+    }
+
     private towerLogic(task: Extract<Task, { kind: 'tower' }>, drawsDiffMs: number): void {
         const b = task.building;
         const stand = b.towerStand;
@@ -1320,8 +1375,10 @@ export class Villager {
             return;
         }
         if (task.phase === 'go') {
-            const f = b.footprint;
-            const entrance = this.reachablePoint((f.left + f.right) / 2, f.bottom + 14);
+            if (!task.entrance) {
+                task.entrance = this.towerEntrance(b);
+            }
+            const entrance = task.entrance;
             if (!this.moveTo(entrance.x, entrance.y, drawsDiffMs)) {
                 return;
             }
@@ -1838,13 +1895,13 @@ export class Villager {
     }
 
     /** Проверка проходимости только по препятствиям в прямоугольнике (быстрее для поиска пути) */
-    private makeRegionBlocker(left: number, top: number, right: number, bottom: number): BlockedFn {
+    private makeRegionBlocker(left: number, top: number, right: number, bottom: number, withUnits: boolean = true): BlockedFn {
         const bases = Resources.allMined
             .filter(r => !(r instanceof Bush))
             .map(r => Villager.resourceBase(r))
             .filter(b => b.right >= left && b.left <= right && b.bottom >= top && b.top <= bottom);
         // жители рядом с маршрутом (кроме тех, в ком уже стоим — из них выходим свободно)
-        const units = this.others.filter(o => o.footX >= left && o.footX <= right && o.footY >= top && o.footY <= bottom
+        const units = !withUnits ? [] : this.others.filter(o => o.footX >= left && o.footX <= right && o.footY >= top && o.footY <= bottom
             && !this.overlapsAt(this.footX, this.footY, o));
         return (px, py) => Buildings.isPointBlocked(px, py)
             || bases.some(b => px >= b.left && px <= b.right && py >= b.top && py <= b.bottom)
