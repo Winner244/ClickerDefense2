@@ -134,11 +134,9 @@ export class Rock extends ResourceMined{
 		return this.width * 0.3;
 	}
 
-	/** Непроходимое основание: камни сверху под 45° — почти весь силуэт, кроме верхней части (за неё можно зайти) */
+	/** Непроходимо всё место камня (весь силуэт по ширине и от самого верха): за камень не зайти, его обходят сбоку или спереди */
 	get obstacleRect(): { left: number; top: number; right: number; bottom: number } {
-		const w = this.width * 0.8;
-		const left = this.x + (this.width - w) / 2;
-		return { left, top: this.y + this.height * 0.35, right: left + w, bottom: this.y + this.height * 0.92 };
+		return { left: this.x, top: this.y, right: this.x + this.width, bottom: this.y + this.height * 0.92 };
 	}
 
 	getCursorProgress(): { current: number; max: number; color?: string; borderColor?: string; backgroundColor?: string } | null {
