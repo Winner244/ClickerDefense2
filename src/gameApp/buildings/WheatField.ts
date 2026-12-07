@@ -9,13 +9,15 @@ export const WheatFieldType: BuildingType = {
     key: 'wheatField',
     imageUrl: WheatFieldImage,
     image,
-    cellsW: 8,
-    cellsH: 5,
-    displayWidth: 340,
+    cellsW: 24,
+    cellsH: 15,
+    displayWidth: 1020,
     cost: { wood: 40, stone: 10 },
     population: 0,
     acceptsResources: false,
-    foodPerSecond: 10,
+    seeThroughArea: { left: 0.38, top: 0, right: 0.68, bottom: 0.62 }, //мельница (под выбранную картинку)
+    foodPerSecond: 1,
+    healthMax: Building.HEALTH_MAX * 10, //прочнее обычных строений в 10 раз
     create: (col: number, row: number) => new Building(WheatFieldType, col, row),
 };
 
