@@ -14,7 +14,7 @@ export const SpikeBarricadeType: BuildingType = {
     imageUrl: SpikeBarricadeImage,
     image,
     cellsW: 5,
-    cellsH: 2, //картинка уходит по диагонали вглубь — основание на две клетки
+    cellsH: 1,
     displayWidth: 220,
     cost: { wood: 20 },
     healthMax: 60,
