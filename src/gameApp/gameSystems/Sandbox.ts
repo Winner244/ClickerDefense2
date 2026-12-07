@@ -10,6 +10,7 @@ import { SmokeSpider } from '../animals/SmokeSpider';
 import { Wolf } from '../animals/Wolf';
 import { Villager } from '../units/Villager';
 import { Hero } from '../units/heroes/Hero';
+import { Heroes } from '../units/heroes/Heroes';
 import { HeroType, HERO_DEFS, HERO_TYPES } from '../units/heroes/HeroTypes';
 import { Units } from '../units/Units';
 import { Buildings } from '../buildings/Buildings';
@@ -317,6 +318,9 @@ export class Sandbox {
         Sandbox.select(null);
         if (s instanceof Villager) {
             s.stop();
+            if (s instanceof Hero) {
+                s.isRemovedFromMap = true; //убран кнопкой — без монумента
+            }
             s.isDead = true; //Units уберёт в своей логике
         }
         else {
@@ -520,6 +524,10 @@ export class Sandbox {
                 Sandbox.place(Sandbox.palette, worldX, worldY);
             }
             return;
+        }
+
+        if (Heroes.sandboxMouse(worldX, worldY, isLeftClick)) {
+            return; //монумент погибшего героя: клик — воскрешение
         }
 
         if (Sandbox.tool === 'player') {

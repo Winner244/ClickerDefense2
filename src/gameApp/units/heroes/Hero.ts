@@ -71,6 +71,8 @@ export class Hero extends Villager {
     readonly logKey: string = 'Hero';
     readonly def: HeroDef;
     levels: HeroLevels = emptyLevels();
+    /** Убран с карты (песочница, «Удалить»): гибель без монумента */
+    isRemovedFromMap: boolean = false;
     /** Неистраченный опыт */
     xp: number = 0;
 

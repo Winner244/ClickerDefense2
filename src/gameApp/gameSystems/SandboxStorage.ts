@@ -7,6 +7,7 @@ import { Units } from '../units/Units';
 import { Villager, SavedVillager } from '../units/Villager';
 import { Hero } from '../units/heroes/Hero';
 import { HeroType, HERO_DEFS } from '../units/heroes/HeroTypes';
+import { Heroes, HeroStatue } from '../units/heroes/Heroes';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { DayNight } from './DayNight';
 import { Lighting } from './Lighting';
@@ -18,6 +19,8 @@ type SandboxState = {
     villagers: SavedVillager[];
     /** Герои, поставленные в песочнице (сколько угодно каждого) */
     heroes?: { type: HeroType; footX: number; footY: number; health: number }[];
+    /** Монументы погибших героев песочницы */
+    heroStatues?: { type: HeroType; footX: number; footY: number }[];
     buildings: SavedBuilding[];
     time: { ms: number; isRunning: boolean; speed: number };
 };
@@ -114,6 +117,9 @@ export class SandboxStorage {
             }
             Units.villagers.push(hero);
         });
+        Heroes.extraStatues = (state.heroStatues ?? [])
+            .filter(item => item && item.type in HERO_DEFS && Number.isFinite(item.footX) && Number.isFinite(item.footY))
+            .map(item => new HeroStatue(item.type, item.footX, item.footY));
     }
 
     /** Записать состояние песочницы (по таймеру, при выходе и закрытии вкладки) */
@@ -130,6 +136,7 @@ export class SandboxStorage {
             heroes: Units.villagers
                 .filter((v): v is Hero => !v.isDead && v instanceof Hero)
                 .map(h => ({ type: h.type, footX: h.footX, footY: h.footY, health: h.health })),
+            heroStatues: Heroes.extraStatues.map(st => ({ type: st.type, footX: st.footX, footY: st.footY })),
             buildings: Buildings.serialize(),
             time: { ms: Lighting.currentMs, isRunning: Lighting.isSandboxTimeRunning, speed: Lighting.sandboxSpeed },
         };

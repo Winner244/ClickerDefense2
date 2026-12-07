@@ -111,7 +111,7 @@ export class HeroStatue {
 }
 
 /** Вспышка воскрешения: свет плавно нарастает и закрывает статую, на пике статуя сменяется героем, свет гаснет */
-type Revival = { statue: HeroStatue; ms: number; isSwapped: boolean };
+type Revival = { statue: HeroStatue; ms: number; isSwapped: boolean; isMain: boolean };
 
 /** Герой игрока: выбор в начале игры, сохранение, опыт, прокачка, статуя после гибели и воскрешение - единичный статичный класс */
 export class Heroes {
@@ -122,10 +122,13 @@ export class Heroes {
     static readonly XP_PER_HEALTH: number = 2;
 
     static hero: Hero | null = null;
+    /** Статуя погибшего героя игрока (окно воскрешения за ресурсы) */
     static statue: HeroStatue | null = null;
+    /** Статуи других героев (песочница): воскрешаются кликом бесплатно */
+    static extraStatues: HeroStatue[] = [];
     /** Открыто окно статуи */
     static isStatueDialogOpen: boolean = false;
-    private static revival: Revival | null = null;
+    private static revivals: Revival[] = [];
 
     private static readonly _type = new ObservableSavedValue<HeroType | null>('hero_type', null);
     private static readonly _saved = new ObservableSavedValue<SavedHero | null>('hero_state', null);
@@ -157,7 +160,8 @@ export class Heroes {
     static init(): void {
         Heroes.hero = null;
         Heroes.statue = null;
-        Heroes.revival = null;
+        Heroes.extraStatues = [];
+        Heroes.revivals = [];
         Heroes.isStatueDialogOpen = false;
         Heroes.isLoaded = false;
         HeroEffects.init();
@@ -175,7 +179,7 @@ export class Heroes {
     static loadSaved(): void {
         Heroes.hero = null;
         Heroes.statue = null;
-        Heroes.revival = null;
+        Heroes.revivals = [];
         const type = Heroes.chosenType;
         const s = Heroes._saved.value;
         Heroes.xp = 0;
@@ -294,7 +298,13 @@ export class Heroes {
 
     /** Units: герой погиб — на месте гибели встаёт статуя */
     static onHeroDied(hero: Hero): void {
+        if (hero.isRemovedFromMap) {
+            return;
+        }
         if (hero !== Heroes.hero) {
+            //герой песочницы: на месте гибели тоже монумент
+            Heroes.extraStatues.push(new HeroStatue(hero.type, hero.footX, hero.footY));
+            HeroEffects.burst(hero.footX, hero.footY - HeroStatue.HEIGHT * 0.5, HeroStatue.HEIGHT, '255, 240, 200', 900);
             return;
         }
         Heroes.xp = hero.xp;
@@ -311,7 +321,7 @@ export class Heroes {
     }
 
     static get canRevive(): boolean {
-        return !!Heroes.statue && !Heroes.revival && Heroes.isDay && Gamer.canAfford(Heroes.REVIVE_COST);
+        return !!Heroes.statue && !Heroes.revivals.some(r => r.isMain) && Heroes.isDay && Gamer.canAfford(Heroes.REVIVE_COST);
     }
 
     /** Воскресить героя: плата, затем вспышка, на пике которой статуя сменяется героем с полным здоровьем */
@@ -320,8 +330,25 @@ export class Heroes {
         if (!st || !Heroes.canRevive || !Gamer.spend(Heroes.REVIVE_COST)) {
             return;
         }
-        Heroes.revival = { statue: st, ms: 0, isSwapped: false };
+        Heroes.revivals.push({ statue: st, ms: 0, isSwapped: false, isMain: true });
         Heroes.closeStatueDialog();
+    }
+
+    private static isReviving(st: HeroStatue): boolean {
+        return Heroes.revivals.some(r => r.statue === st);
+    }
+
+    /** Песочница: наведение на монумент героя — рука, клик — бесплатное воскрешение. true — обработано */
+    static sandboxMouse(worldX: number, worldY: number, isClick: boolean): boolean {
+        const st = Heroes.extraStatues.find(s => !Heroes.isReviving(s) && s.containsPoint(worldX, worldY));
+        if (!st) {
+            return false;
+        }
+        Cursor.setPointer();
+        if (isClick) {
+            Heroes.revivals.push({ statue: st, ms: 0, isSwapped: false, isMain: false });
+        }
+        return true;
     }
 
     static openStatueDialog(): void {
@@ -341,20 +368,25 @@ export class Heroes {
 
     static logic(drawsDiffMs: number): void {
         HeroEffects.logic(drawsDiffMs);
-        const r = Heroes.revival;
-        if (r) {
+        Heroes.revivals.forEach(r => {
             r.ms += drawsDiffMs;
-            if (!r.isSwapped && r.ms >= Heroes.REVIVAL_MS * Heroes.REVIVAL_SWAP) {
-                r.isSwapped = true;
+            if (r.isSwapped || r.ms < Heroes.REVIVAL_MS * Heroes.REVIVAL_SWAP) {
+                return;
+            }
+            r.isSwapped = true;
+            const st = r.statue;
+            if (r.isMain) {
                 Heroes.statue = null;
-                Heroes.spawn(r.statue.type, r.statue.footX, r.statue.footY, null);
+                Heroes.spawn(st.type, st.footX, st.footY, null);
                 Heroes.save();
                 Heroes.notify();
             }
-            if (r.ms >= Heroes.REVIVAL_MS) {
-                Heroes.revival = null;
+            else {
+                Heroes.extraStatues = Heroes.extraStatues.filter(s => s !== st);
+                Units.villagers.push(new Hero(st.type, st.footX, st.footY));
             }
-        }
+        });
+        Heroes.revivals = Heroes.revivals.filter(r => r.ms < Heroes.REVIVAL_MS);
         if (Heroes.isStatueDialogOpen && !Heroes.statue) {
             Heroes.closeStatueDialog();
         }
@@ -365,13 +397,13 @@ export class Heroes {
 
     /** Объекты для общей сортировки мира */
     static get worldObjects(): HeroStatue[] {
-        return Heroes.statue ? [Heroes.statue] : [];
+        return Heroes.statue ? [Heroes.statue, ...Heroes.extraStatues] : Heroes.extraStatues;
     }
 
     /** Мышь: наведение на статую — рука, клик — окно воскрешения. true — обработано */
     static handleMouse(worldX: number, worldY: number, isClick: boolean): boolean {
         const st = Heroes.statue;
-        if (!st || Heroes.revival || !st.containsPoint(worldX, worldY)) {
+        if (!st || Heroes.isReviving(st) || !st.containsPoint(worldX, worldY)) {
             return false;
         }
         Cursor.setPointer();
@@ -383,13 +415,10 @@ export class Heroes {
 
     /** Свечение статуи, посоха, эффекты умений и вспышка воскрешения — поверх мира, без ночного затемнения */
     static drawOverlay(): void {
-        Heroes.statue?.drawGlow();
+        Heroes.worldObjects.forEach(st => st.drawGlow());
         Units.villagers.forEach(v => v instanceof Hero && v.drawGlow()); //и герои, поставленные в песочнице
         HeroEffects.draw();
-        const r = Heroes.revival;
-        if (r) {
-            Heroes.drawRevival(r);
-        }
+        Heroes.revivals.forEach(r => Heroes.drawRevival(r));
     }
 
     private static drawRevival(r: Revival): void {
