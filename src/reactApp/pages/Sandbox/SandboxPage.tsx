@@ -106,7 +106,7 @@ export class SandboxPage extends React.Component<Props, State> {
         return <div className='sandbox__section'>
             <div className='sandbox__sectionTitle'>{lang.SectionBuildingsLabel}</div>
             <div className='sandbox__items'>
-                {Buildings.available.map(type => {
+                {Buildings.buildable.map(type => {
                     const isSelected = Buildings.placing === type;
                     const label = this.props.language.ActionsPanel.Buildings[type.key] ?? type.key;
                     return <button

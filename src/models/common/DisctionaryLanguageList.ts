@@ -138,6 +138,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         GivesLabel: string,
         WoodLabel: string,
         FoodLabel: string,
+        StoneLabel: string,
         PopulationLabel: string,
         ResetLabel: string,
         BackLabel: string

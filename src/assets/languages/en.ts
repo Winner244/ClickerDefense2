@@ -85,6 +85,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             torch: 'Torch',
             watchtower: 'Watchtower',
             palisade: 'Palisade',
+            wheatField: 'Wheat field',
             spikeBarricade: 'Spiked barricade'
         },
         HerbalismEmptyHint: 'Right-click a tree or bush on the map to learn it',
@@ -92,7 +93,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         ScienceMenuTitle: 'Science',
         Researched: 'Researched',
         Science: {
-            herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu); each one must be learned first (right-click a tree/bush)' }
+            herbalism: { Name: 'Herbalism', Description: 'Allows planting trees and bushes (building menu); each one must be learned first (right-click a tree/bush)' },
+            farming: { Name: 'Farming', Description: 'Farming buildings: a wheat field with a windmill (+10 food per second)' }
         }
     },
     PlantInfo: {
@@ -220,6 +222,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         GivesLabel: 'Gives',
         WoodLabel: 'Wood',
         FoodLabel: 'Food',
+        StoneLabel: 'Stone',
         PopulationLabel: 'Population',
         ResetLabel: 'Reset',
         BackLabel: 'To game'

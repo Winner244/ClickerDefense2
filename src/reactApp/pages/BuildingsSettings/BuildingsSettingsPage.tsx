@@ -10,6 +10,7 @@ import { BuildingSettings, BuildingConfig } from '../../../gameApp/buildings/Bui
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
+import stoneImg from '../../../assets/img/resources/stone/stone1.png';
 import populationImg from '../../../assets/img/units/villager/initial.png';
 
 import './BuildingsSettingsPage.scss';
@@ -72,6 +73,7 @@ class BuildingsSettingsPage extends React.Component<Props> {
                     <div className='buildings-settings__columnTitle'>{lang.CostLabel}</div>
                     {this.renderField(woodImg, lang.WoodLabel, config.cost.wood ?? 0, v => this.update(type, c => c.cost.wood = v))}
                     {this.renderField(foodImg, lang.FoodLabel, config.cost.food ?? 0, v => this.update(type, c => c.cost.food = v))}
+                    {this.renderField(stoneImg, lang.StoneLabel, config.cost.stone ?? 0, v => this.update(type, c => c.cost.stone = v))}
                 </div>
 
                 <div className='buildings-settings__column'>
@@ -100,7 +102,7 @@ class BuildingsSettingsPage extends React.Component<Props> {
                     <a className='buildings-settings__back' href='/'>{lang.BackLabel}</a>
                 </div>
                 <div className='buildings-settings__list'>
-                    {Buildings.available.map(type => this.renderBuilding(type))}
+                    {Buildings.buildable.map(type => this.renderBuilding(type))}
                 </div>
             </div>
         );

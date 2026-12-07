@@ -4,6 +4,7 @@ import { TorchType, initTorch } from './Torch';
 import { WatchtowerType, initWatchtower } from './Watchtower';
 import { PalisadeType, PalisadeVType, initPalisade } from './Palisade';
 import { SpikeBarricadeType, SpikeBarricadeVType, initSpikeBarricade } from './SpikeBarricade';
+import { WheatFieldType, initWheatField } from './WheatField';
 
 import { Draw } from '../gameSystems/Draw';
 import { Camera } from '../gameSystems/Camera';
@@ -20,6 +21,7 @@ import { Planting, PlantType } from '../resources/Planting';
 import { Bush } from '../resources/mined/Bush';
 import { AudioSystem } from '../gameSystems/AudioSystem';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
+import StoneImage from '../../assets/img/resources/stone/stone1.png';
 import placingSound from '../../assets/sounds/placing.mp3';
 import repairHammerSound from '../../assets/sounds/repair_hammer.mp3';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
@@ -33,8 +35,18 @@ export class Buildings {
     /** Строения, доступные игроку для постройки */
     static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType, PalisadeType, SpikeBarricadeType];
 
+    /** Строения класса земледелия: открываются наукой «Земледелие» */
+    static readonly farming: BuildingType[] = [WheatFieldType];
+
+    /** Все строения для постройки (песочница, настройки) */
+    static readonly buildable: BuildingType[] = [...Buildings.available, ...Buildings.farming];
+
     /** Все типы строений (с повёрнутыми вариантами) — для загрузки сохранений */
-    static readonly allTypes: BuildingType[] = [...Buildings.available, PalisadeVType, SpikeBarricadeVType];
+    static readonly allTypes: BuildingType[] = [...Buildings.buildable, PalisadeVType, SpikeBarricadeVType];
+
+    /** Сколько игрового времени (мс) накопили поля до следующей выдачи еды */
+    private static _foodTimers: Map<string, number> = new Map();
+    private static readonly FOOD_TICK_MS: number = 1000;
 
     /** Тип строения, которое сейчас размещаем (null — режим размещения выключен) */
     static placing: BuildingType | null = null;
@@ -67,6 +79,8 @@ export class Buildings {
         initWatchtower();
         initPalisade();
         initSpikeBarricade();
+        initWheatField();
+        Buildings._foodTimers = new Map();
         AudioSystem.load(placingSound);
         AudioSystem.load(repairHammerSound);
     }
@@ -81,6 +95,7 @@ export class Buildings {
         const spent: [number, HTMLImageElement][] = [
             [cost.wood ?? 0, Buildings.woodIcon],
             [cost.food ?? 0, Bush.foodIconImage],
+            [cost.stone ?? 0, Buildings.stoneIcon],
         ];
         let y = building.y;
         spent.filter(([amount]) => amount > 0).forEach(([amount, icon]) => {
@@ -149,6 +164,29 @@ export class Buildings {
         img.src = WoodImage;
         return img;
     })();
+
+    private static readonly stoneIcon: HTMLImageElement = (() => {
+        const img = new Image();
+        img.src = StoneImage;
+        return img;
+    })();
+
+    /** Поля приносят еду: раз в секунду игрового времени, над полем всплывает «+N» */
+    static logic(drawsDiffMs: number): void {
+        Buildings.all.forEach(b => {
+            const perSecond = b.type.foodPerSecond ?? 0;
+            if (perSecond <= 0) {
+                return;
+            }
+            let t = (Buildings._foodTimers.get(b.id) ?? 0) + drawsDiffMs;
+            while (t >= Buildings.FOOD_TICK_MS) {
+                t -= Buildings.FOOD_TICK_MS;
+                Gamer.addFood(perSecond);
+                Labels.createResourceLabel(b.x + b.width / 2 - 12, b.y + b.height * 0.3, 200, 50, 0, 50, 0, 0, `+ ${perSecond}`, Bush.foodIconImage);
+            }
+            Buildings._foodTimers.set(b.id, t);
+        });
+    }
 
     /** Чинить можно только после ночи (рассвет и день) */
     /** Звук удара молотком при починке (клик игрока и житель) */

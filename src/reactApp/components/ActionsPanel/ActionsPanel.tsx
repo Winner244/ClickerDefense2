@@ -23,11 +23,12 @@ import { Wolf } from '../../../gameApp/animals/Wolf';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
+import stoneImg from '../../../assets/img/resources/stone/stone1.png';
 import villagerImg from '../../../assets/img/units/villager/initial.png';
 
 type Props = SettingsStore.SettingsState;
 
-type BuildCategory = 'herbalism' | 'buildings';
+type BuildCategory = 'herbalism' | 'farming' | 'buildings';
 
 /** Свёрнутые категории меню строительства (запоминаются) */
 const collapsedCategories = new ObservableSavedValue<BuildCategory[]>('buildMenu_collapsed', []);
@@ -99,6 +100,7 @@ class ActionsPanel extends React.Component<Props, State> {
         this.unsubscribeResources = [
             Gamer.woodCount.subscribe(refresh, false),
             Gamer.foodCount.subscribe(refresh, false),
+            Gamer.stoneCount.subscribe(refresh, false),
             BuildingSettings.subscribe(refresh),
             Science.subscribe(refresh),
             Planting.subscribeKnown(refresh),
@@ -163,6 +165,7 @@ class ActionsPanel extends React.Component<Props, State> {
         return [
             { img: woodImg, label: resLang.WoodLabel, amount: cost.wood ?? 0, have: Gamer.woodCount.value },
             { img: foodImg, label: resLang.FoodLabel, amount: cost.food ?? 0, have: Gamer.foodCount.value },
+            { img: stoneImg, label: resLang.StoneLabel, amount: cost.stone ?? 0, have: Gamer.stoneCount.value },
         ].filter(x => x.amount > 0);
     }
 
@@ -246,6 +249,13 @@ class ActionsPanel extends React.Component<Props, State> {
                         </div>
                     )
                     : <div className={s.buildMenu__empty}>{lang.HerbalismEmptyHint}</div>)}
+                {Science.has('farming') && this.renderCategory('farming', lang.Science.farming.Name, (
+                    <div className={s.buildMenu__list}>
+                        {Buildings.farming.map(type => this.renderMenuItem(
+                            type.key, lang.Buildings[type.key] ?? type.key, type.imageUrl,
+                            BuildingSettings.get(type).cost, () => this.onSelectBuilding(type)))}
+                    </div>
+                ))}
                 {this.renderCategory('buildings', lang.BuildMenuTitle, (
                     <div className={s.buildMenu__list}>
                         {Buildings.available.map(type => this.renderMenuItem(

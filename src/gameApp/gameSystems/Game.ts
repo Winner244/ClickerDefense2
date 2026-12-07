@@ -283,6 +283,7 @@ export class Game {
 			}
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			Units.logic(drawsDiffMs);
+			Buildings.logic(drawsDiffMs);
 			Sandbox.logic(drawsDiffMs);
 		}
 		else if (!MapEditor.isActive && TabSync.isActive) {
@@ -291,6 +292,7 @@ export class Game {
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			AnimalsStorage.logic(drawsDiffMs);
 			Units.logic(drawsDiffMs);
+			Buildings.logic(drawsDiffMs);
 			Units.keyControl(drawsDiffMs, !Game.isPaused && !Game.isTimePaused);
 			CreatureInfo.logic();
 		}

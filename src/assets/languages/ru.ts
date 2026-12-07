@@ -85,6 +85,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             torch: 'Факел',
             watchtower: 'Смотровая вышка',
             palisade: 'Частокол',
+            wheatField: 'Пшеничное поле',
             spikeBarricade: 'Шипастая баррикада'
         },
         HerbalismEmptyHint: 'ПКМ по дереву или кусту на карте — изучить его',
@@ -92,7 +93,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         ScienceMenuTitle: 'Наука',
         Researched: 'Изучено',
         Science: {
-            herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства), для этого требуется их сперва изучить (правый клик по дереву/кусту)' }
+            herbalism: { Name: 'Травоведчество', Description: 'Можно сажать деревья и кусты (меню строительства), для этого требуется их сперва изучить (правый клик по дереву/кусту)' },
+            farming: { Name: 'Земледелие', Description: 'Строения земледелия: пшеничное поле с мельницей (+10 еды в секунду)' }
         }
     },
     PlantInfo: {
@@ -220,6 +222,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         GivesLabel: 'Даёт',
         WoodLabel: 'Древесина',
         FoodLabel: 'Еда',
+        StoneLabel: 'Камень',
         PopulationLabel: 'Жители',
         ResetLabel: 'Сбросить',
         BackLabel: 'В игру'
