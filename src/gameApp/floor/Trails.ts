@@ -17,6 +17,8 @@ type TrailChunk = {
  * Рисуется на слое земли: маска 1 px на клетку растягивается со сглаживанием — мягкие края без текстур.
  */
 export class Trails {
+    /** Включить тропинки. false — не считаются, не рисуются и не сохраняются (сохранение не трогается) */
+    static readonly ENABLED: boolean = true;
     static readonly CELL: number = 8; //px мира на клетку затоптанности
     static readonly CHUNK_CELLS: number = 64; //клеток в стороне куска (кусок 512 px)
     static readonly VISIBLE_FROM: number = 10; //с какого числа проходов появляется тропинка
@@ -54,6 +56,9 @@ export class Trails {
     /** Тропинки игры из сохранения; дальше они сохраняются сами */
     static loadSaved(): void {
         Trails.reset();
+        if (!Trails.ENABLED) {
+            return;
+        }
         try {
             const raw = window.localStorage.getItem(Trails.SAVE_KEY);
             const saved = raw ? JSON.parse(raw) as Record<string, string> : {};
@@ -96,7 +101,7 @@ export class Trails {
 
     /** Учесть шаги ходящих и зарастание */
     static logic(drawsDiffMs: number, walkers: Array<{ key: object } & TrailWalker>): void {
-        if (drawsDiffMs <= 0) {
+        if (!Trails.ENABLED || drawsDiffMs <= 0) {
             return;
         }
         const cell = Trails.CELL;
@@ -220,7 +225,7 @@ export class Trails {
 
     /** Рисует тропинки на слое земли (в экранных координатах, после Ground.draw) */
     static draw(ctx: CanvasRenderingContext2D): void {
-        if (Trails.chunks.size === 0) {
+        if (!Trails.ENABLED || Trails.chunks.size === 0) {
             return;
         }
         const zoom = Camera.zoom;
