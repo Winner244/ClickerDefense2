@@ -15,7 +15,7 @@ export const WheatFieldType: BuildingType = {
     cost: { wood: 40, stone: 10 },
     population: 0,
     acceptsResources: false,
-    seeThroughArea: { left: 0.38, top: 0, right: 0.68, bottom: 0.62 }, //мельница (под выбранную картинку)
+    seeThroughArea: { left: 0.48, top: 0, right: 0.73, bottom: 0.56 }, //мельница
     foodPerSecond: 1,
     healthMax: Building.HEALTH_MAX * 10, //прочнее обычных строений в 10 раз
     create: (col: number, row: number) => new Building(WheatFieldType, col, row),
