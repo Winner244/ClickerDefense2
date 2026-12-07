@@ -9,6 +9,8 @@ import { Hare } from '../animals/Hare';
 import { SmokeSpider } from '../animals/SmokeSpider';
 import { Wolf } from '../animals/Wolf';
 import { Villager } from '../units/Villager';
+import { Hero } from '../units/heroes/Hero';
+import { HeroType, HERO_DEFS, HERO_TYPES } from '../units/heroes/HeroTypes';
 import { Units } from '../units/Units';
 import { Buildings } from '../buildings/Buildings';
 import { Labels } from '../labels/Labels';
@@ -24,7 +26,13 @@ import { CreatureInfo } from '../gamer/CreatureInfo';
 
 import villagerIcon from '../../assets/img/units/villager/initial.png';
 
-export type SandboxPalette = 'deer' | 'hare' | 'wolf' | 'smokespider' | 'villager';
+export type SandboxHeroPalette = `hero_${HeroType}`;
+export type SandboxPalette = 'deer' | 'hare' | 'wolf' | 'smokespider' | 'villager' | SandboxHeroPalette;
+
+/** Герой, которого ставит кнопка палитры (null — не герой) */
+export function sandboxHeroType(palette: SandboxPalette): HeroType | null {
+    return palette.startsWith('hero_') ? palette.slice(5) as HeroType : null;
+}
 export type SandboxTarget = Animal | Villager;
 /** control — выделять существ и управлять ими; player — клики игрока как в игре (лук, меч, разделка, рубка) */
 export type SandboxTool = 'control' | 'player';
@@ -68,6 +76,7 @@ export class Sandbox {
         wolf: Wolf.EDITOR_IMAGE_URL,
         smokespider: SmokeSpider.EDITOR_IMAGE_URL,
         villager: villagerIcon,
+        ...Object.fromEntries(HERO_TYPES.map(t => [`hero_${t}`, HERO_DEFS[t].image])) as Record<SandboxHeroPalette, string>,
     };
     private static readonly STEP_MS: number = 1000 / 60; //шаг кадра на паузе
 
@@ -399,10 +408,11 @@ export class Sandbox {
             return null;
         }
         if (s instanceof Villager) {
+            const isHero = s instanceof Hero;
             return {
-                kind: 'villager', health: s.health, healthMax: Villager.HEALTH_MAX, x: s.footX, y: s.footY,
+                kind: s instanceof Hero ? `hero_${s.type}` as SandboxHeroPalette : 'villager', health: s.health, healthMax: s.maxHealth, x: s.footX, y: s.footY,
                 stage: s.taskName, isManual: true, isDowned: s.isDead, isTamed: false,
-                poses: Villager.SANDBOX_POSES, pose: s.sandboxPose,
+                poses: isHero ? [] : Villager.SANDBOX_POSES, pose: isHero ? null : s.sandboxPose, //у героев пока одна картинка
             };
         }
         const debug = s as unknown as { _stage?: string; _isWalking?: boolean };
@@ -559,6 +569,14 @@ export class Sandbox {
     /** Поставить существо (ноги/центр — в точке клика) и выделить его */
     private static place(palette: SandboxPalette, x: number, y: number): void {
         let creature: SandboxTarget;
+        const heroType = sandboxHeroType(palette);
+        if (heroType) {
+            const hero = new Hero(heroType, x, y + Hero.HEIGHT / 2);
+            Units.villagers.push(hero);
+            Sandbox.palette = null;
+            Sandbox.select(hero);
+            return;
+        }
         switch (palette) {
             case 'villager': {
                 const v = new Villager(null, x, y + Villager.HEIGHT / 2);
@@ -690,7 +708,7 @@ export class Sandbox {
             : palette === 'hare' ? Hare.DISPLAY_WIDTH_PX
             : palette === 'wolf' ? Wolf.DISPLAY_WIDTH_PX
             : palette === 'smokespider' ? SmokeSpider.DISPLAY_WIDTH_PX
-            : Villager.HEIGHT / img.height * img.width;
+            : (sandboxHeroType(palette) ? Hero.HEIGHT : Villager.HEIGHT) / img.height * img.width;
         const height = width / img.width * img.height;
         const ctx = Draw.ctx;
         ctx.save();

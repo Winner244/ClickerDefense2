@@ -22,7 +22,7 @@ type BuffKind = 'attack' | 'defense' | 'speed';
  * Получает опыт за монстров, убитых в радиусе XP_RADIUS, опыт тратится на прокачку характеристик и умений.
  */
 export class Hero extends Villager {
-    static readonly HEIGHT: number = 175; //высота героя на карте (px мира)
+    static readonly HEIGHT: number = 182; //высота героя на карте (px мира): чуть крупнее жителя (160)
     static readonly XP_RADIUS: number = 1000; //монстры, убитые ближе, дают опыт
     static readonly ALERT_RADIUS: number = 550; //сам нападает на монстров ближе
 

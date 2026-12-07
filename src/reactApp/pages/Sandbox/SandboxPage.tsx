@@ -2,7 +2,8 @@ import * as React from 'react';
 import { connect } from 'react-redux';
 
 import { Game } from '../../../gameApp/gameSystems/Game';
-import { Sandbox, SandboxInfo, SandboxPalette } from '../../../gameApp/gameSystems/Sandbox';
+import { Sandbox, SandboxInfo, SandboxPalette, sandboxHeroType } from '../../../gameApp/gameSystems/Sandbox';
+import { HERO_TYPES } from '../../../gameApp/units/heroes/HeroTypes';
 import { DayNight, DayPhase } from '../../../gameApp/gameSystems/DayNight';
 import { Lighting } from '../../../gameApp/gameSystems/Lighting';
 import { Buildings } from '../../../gameApp/buildings/Buildings';
@@ -20,7 +21,7 @@ type State = {
     revision: number;
 };
 
-const PALETTE: SandboxPalette[] = ['deer', 'hare', 'wolf', 'smokespider', 'villager'];
+const PALETTE: SandboxPalette[] = ['deer', 'hare', 'wolf', 'smokespider', 'villager', ...HERO_TYPES.map(t => `hero_${t}` as SandboxPalette)];
 
 /** Фазы суток по порядку: день, закат, ночь, рассвет */
 const PHASES: DayPhase[] = ['day', 'dusk', 'night', 'dawn'];
@@ -64,6 +65,10 @@ export class SandboxPage extends React.Component<Props, State> {
 
     private kindLabel(kind: SandboxPalette): string {
         const lang = this.props.language.Sandbox;
+        const heroType = sandboxHeroType(kind);
+        if (heroType) {
+            return this.props.language.Heroes.Names[heroType];
+        }
         switch (kind) {
             case 'deer': return lang.DeerLabel;
             case 'hare': return lang.HareLabel;
@@ -220,7 +225,7 @@ export class SandboxPage extends React.Component<Props, State> {
         if (!info) {
             return null;
         }
-        const isVillager = info.kind === 'villager';
+        const isVillager = info.kind === 'villager' || !!sandboxHeroType(info.kind);
         const isAlive = !info.isDowned;
         return <div className='sandbox__section'>
             {isAlive ? <>

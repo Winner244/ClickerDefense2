@@ -384,7 +384,7 @@ export class Heroes {
     /** Свечение статуи, посоха, эффекты умений и вспышка воскрешения — поверх мира, без ночного затемнения */
     static drawOverlay(): void {
         Heroes.statue?.drawGlow();
-        Heroes.hero?.drawGlow();
+        Units.villagers.forEach(v => v instanceof Hero && v.drawGlow()); //и герои, поставленные в песочнице
         HeroEffects.draw();
         const r = Heroes.revival;
         if (r) {

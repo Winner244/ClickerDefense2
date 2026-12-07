@@ -5,6 +5,8 @@ import { Buildings, SavedBuilding } from '../buildings/Buildings';
 import { BuildingSettings } from '../buildings/BuildingSettings';
 import { Units } from '../units/Units';
 import { Villager, SavedVillager } from '../units/Villager';
+import { Hero } from '../units/heroes/Hero';
+import { HeroType, HERO_DEFS } from '../units/heroes/HeroTypes';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
 import { DayNight } from './DayNight';
 import { Lighting } from './Lighting';
@@ -14,6 +16,8 @@ import { TabSync } from './TabSync';
 type SandboxState = {
     animals: SavedAnimal[];
     villagers: SavedVillager[];
+    /** Герои, поставленные в песочнице (сколько угодно каждого) */
+    heroes?: { type: HeroType; footX: number; footY: number; health: number }[];
     buildings: SavedBuilding[];
     time: { ms: number; isRunning: boolean; speed: number };
 };
@@ -100,6 +104,16 @@ export class SandboxStorage {
             }
             Units.villagers.push(villager);
         });
+        (state.heroes ?? []).forEach(item => {
+            if (!item || !(item.type in HERO_DEFS) || !Number.isFinite(item.footX) || !Number.isFinite(item.footY)) {
+                return;
+            }
+            const hero = new Hero(item.type, item.footX, item.footY);
+            if (Number.isFinite(item.health) && item.health > 0) {
+                hero.health = Math.min(item.health, hero.maxHealth);
+            }
+            Units.villagers.push(hero);
+        });
     }
 
     /** Записать состояние песочницы (по таймеру, при выходе и закрытии вкладки) */
@@ -111,8 +125,11 @@ export class SandboxStorage {
         SandboxStorage._saved.value = {
             animals: AnimalsStorage.serialize(),
             villagers: Units.villagers
-                .filter(v => !v.isDead)
+                .filter(v => !v.isDead && !(v instanceof Hero))
                 .map(v => v.toSaved(Buildings.all.find(b => b.id === v.homeId) ?? null)),
+            heroes: Units.villagers
+                .filter((v): v is Hero => !v.isDead && v instanceof Hero)
+                .map(h => ({ type: h.type, footX: h.footX, footY: h.footY, health: h.health })),
             buildings: Buildings.serialize(),
             time: { ms: Lighting.currentMs, isRunning: Lighting.isSandboxTimeRunning, speed: Lighting.sandboxSpeed },
         };
