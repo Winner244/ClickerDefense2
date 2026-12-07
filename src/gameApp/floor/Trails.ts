@@ -18,7 +18,7 @@ type TrailChunk = {
  */
 export class Trails {
     /** Включить тропинки. false — не считаются, не рисуются и не сохраняются (сохранение не трогается) */
-    static readonly ENABLED: boolean = true;
+    static readonly ENABLED: boolean = false;
     static readonly CELL: number = 8; //px мира на клетку затоптанности
     static readonly CHUNK_CELLS: number = 64; //клеток в стороне куска (кусок 512 px)
     static readonly VISIBLE_FROM: number = 10; //с какого числа проходов появляется тропинка
