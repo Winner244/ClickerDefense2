@@ -347,6 +347,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             bite: 'Укус',
             sleeping: 'Спит',
             chop: 'Рубит',
+            mine: 'Добывает камень',
             gatherBush: 'Ягоды',
             gatherApple: 'Яблоки',
             repair: 'Чинит',

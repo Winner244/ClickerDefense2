@@ -34,6 +34,7 @@ import FrontImage from '../../assets/img/units/villager/villager_front.png';
 import LeftImage from '../../assets/img/units/villager/villager_left.png';
 // действия (вид слева; справа — зеркало): рубка [замах, удар]; починка [замах, середина, удар]; сбор [тянется, достал, несёт, взял]
 import ActChopImage from '../../assets/img/units/villager/act_chop.png';
+import ActMineImage from '../../assets/img/units/villager/act_mine.png';
 import ActBushImage from '../../assets/img/units/villager/act_bush.png';
 import ActAppleImage from '../../assets/img/units/villager/act_apple.png';
 import ActRepairImage from '../../assets/img/units/villager/act_repair.png';
@@ -113,6 +114,7 @@ const images = {
     axe: new Image(),
     wood: new Image(),
     actChop: new Image(),
+    actMine: new Image(),
     actBush: new Image(),
     actApple: new Image(),
     actRepair: new Image(),
@@ -137,7 +139,7 @@ type SheetSprite = { img: HTMLImageElement; frame: number; flip: number };
 export class Villager {
     static readonly HEIGHT: number = 160; //высота жителя на карте (px мира)
     /** Позы жителя в песочнице: стоит, ходьба на месте и все действия (крутятся по кругу) */
-    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'gatherBush', 'gatherApple', 'repair', 'butcher', 'bow', 'sword', 'death'];
+    static readonly SANDBOX_POSES: string[] = ['idle', 'walking', 'chop', 'mine', 'gatherBush', 'gatherApple', 'repair', 'butcher', 'bow', 'sword', 'death'];
     static readonly SPEED: number = 140; //скорость ходьбы (px/с)
 
     static readonly CHOP_HITS: number = 1; //ударов топором до выпадения бревна
@@ -416,6 +418,7 @@ export class Villager {
             images.axe.src = AxeImage;
             images.wood.src = WoodImage;
             images.actChop.src = ActChopImage;
+            images.actMine.src = ActMineImage;
             images.actBush.src = ActBushImage;
             images.actApple.src = ActAppleImage;
             images.actRepair.src = ActRepairImage;
@@ -431,7 +434,7 @@ export class Villager {
             swordImages.front.src = ActSwordFrontImage;
             swordImages.backLeft.src = ActSwordBackLeftImage;
             swordImages.back.src = ActSwordBackImage;
-            [images.actChop, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowRight, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
+            [images.actChop, images.actMine, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowRight, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
             Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
             Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
@@ -1480,6 +1483,7 @@ export class Villager {
         const pick = Villager.pickFrame((ms % Villager.PICK_MS) / Villager.PICK_MS);
         switch (this.sandboxAction) {
             case 'chop': return this.sideSprite(images.actChop, swing);
+            case 'mine': return this.sideSprite(images.actMine, swing);
             case 'repair': return this.sideSprite(images.actRepair, Villager.repairFrame((ms % Villager.SWING_MS) / Villager.SWING_MS));
             case 'gatherBush': return this.sideSprite(images.actBush, pick);
             case 'gatherApple': return this.sideSprite(images.actApple, pick);
@@ -2760,7 +2764,7 @@ export class Villager {
         const task = this._task;
         const swing = this._actionMs / Villager.SWING_MS < Villager.SWING_WINDUP ? 0 : 1; //замах, потом удар
         if (task.kind === 'chop' && task.phase === 'chop') {
-            return this.sideSprite(images.actChop, swing);
+            return this.sideSprite(task.tree instanceof Rock ? images.actMine : images.actChop, swing);
         }
         if (task.kind === 'repair' && task.phase === 'fix') {
             return this.sideSprite(images.actRepair, Villager.repairFrame(this._actionMs / Villager.SWING_MS));
