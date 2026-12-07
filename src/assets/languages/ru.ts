@@ -106,6 +106,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
             BerryBush: 'Можно собирать ягоды, можно изучить и сажать.'
         },
         LearnLabel: 'Изучить',
+        LearnedLabel: 'Изучено! Сажать — в меню «Строительство»',
         ForgetLabel: 'Забыть',
         ForgetHint: 'Чтобы убрать из списка строительства',
         NeedHerbalismHint: 'Чтобы изучить, нужна наука «Травоведчество»'

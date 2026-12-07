@@ -360,6 +360,37 @@ export class AudioSystem{
 		}, 4000);
 	}
 
+	/** Короткий перелив колокольчиков (синтез) — небольшое открытие, например изучено растение */
+	public static playChime(volume: number = 100): void {
+		if (!AudioSystem.isEnabled){
+			return;
+		}
+		const gainValue = (AudioSystem._clampPercent(volume) / 100) * (AudioSystem._clampPercent(AudioSystem.soundVolume) / 100);
+		if (gainValue <= 0) {
+			return;
+		}
+		void Tone.start();
+		const gain = new Tone.Gain(gainValue * 0.5).toDestination();
+		const reverb = new Tone.Reverb({ decay: 1.8, wet: 0.35 }).connect(gain);
+		const bell = new Tone.PolySynth(Tone.FMSynth, {
+			harmonicity: 3,
+			modulationIndex: 6,
+			envelope: { attack: 0.003, decay: 0.5, sustain: 0, release: 0.6 },
+			modulationEnvelope: { attack: 0.003, decay: 0.3, sustain: 0, release: 0.4 },
+			volume: -12,
+		}).connect(reverb);
+
+		const t = Tone.now() + 0.02;
+		['E6', 'G6', 'B6', 'E7'].forEach((note, i) => bell.triggerAttackRelease(note, 0.3, t + i * 0.08));
+		bell.triggerAttackRelease(['B6', 'E7'], 0.6, t + 0.4);
+
+		window.setTimeout(() => {
+			bell.dispose();
+			reverb.dispose();
+			gain.dispose();
+		}, 3000);
+	}
+
 	public static playRandomTone(x: number, volume: number, minFrequency: number = 0, maxFrequency: number = 10000, IIRFilter: AudioIIRFilter|null = null){
 		if (!AudioSystem.isEnabled){
 			return;

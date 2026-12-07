@@ -74,6 +74,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
     PlantInfo: {
         Descriptions: { Tree: string, FruitTree: string, Bush: string, BerryBush: string },
         LearnLabel: string,
+        LearnedLabel: string,
         ForgetLabel: string,
         ForgetHint: string,
         NeedHerbalismHint: string

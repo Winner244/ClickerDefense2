@@ -367,6 +367,7 @@ class ActionsPanel extends React.Component<Props, State> {
                     className={clsx(s.actionsPanel__button, !isDisabled && (this.state.active === key || (key === 'build' && this.state.isPlacing)) && s.actionsPanel__button_active)}
                     aria-label={title}
                     disabled={isDisabled}
+                    data-action={key}
                     onClick={() => this.onClick(key)}
                 >
                     {icon}

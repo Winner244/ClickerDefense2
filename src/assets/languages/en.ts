@@ -106,6 +106,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             BerryBush: 'Berries can be picked, can be learned and planted.'
         },
         LearnLabel: 'Learn',
+        LearnedLabel: 'Learned! Plant it from the Build menu',
         ForgetLabel: 'Forget',
         ForgetHint: 'To remove it from the building list',
         NeedHerbalismHint: 'Requires the Herbalism science to learn'
