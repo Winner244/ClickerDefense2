@@ -38,42 +38,42 @@ export type HeroDef = {
 /** Все герои: характеристики на 0 уровне. Урон монстров: паук 2, волк 2 за укус; здоровье паука 6, волка 5 */
 export const HERO_DEFS: Record<HeroType, HeroDef> = {
     healer: {
-        type: 'healer', tip: [0.93, 0.08], image: HealerImage, health: 15, speed: 140,
+        type: 'healer', tip: [0.93, 0.08], image: HealerImage, health: 7.5, speed: 140,
         meleeDamage: 0, swingMs: 700, rangedDamage: 0, aimMs: 0, shootRange: 0, shot: null, defense: 0,
         skills: ['skill1', 'skill2', 'skill3'], //лечение, массовое лечение, благословения (бафы)
     },
     berserker: {
-        type: 'berserker', tip: [0.2, 0.15], image: BerserkerImage, health: 150, speed: 450,
+        type: 'berserker', tip: [0.2, 0.15], image: BerserkerImage, health: 75, speed: 350,
         meleeDamage: 3.2, swingMs: 850, rangedDamage: 0, aimMs: 0, shootRange: 0, shot: null, defense: 0.1,
         skills: [],
     },
     wizard: {
-        type: 'wizard', tip: [0.1, 0.07], image: WizardImage, health: 13, speed: 135,
+        type: 'wizard', tip: [0.1, 0.07], image: WizardImage, health: 6.5, speed: 135,
         meleeDamage: 0, swingMs: 700, rangedDamage: 2.5, aimMs: 900, shootRange: 480, shot: 'meteor', defense: 0,
         skills: ['skill1', 'skill2'], //метеор (обычная атака: летит из посоха, взрыв по площади), молния
     },
     paladin: {
-        type: 'paladin', tip: [0.8, 0.4], image: PaladinImage, health: 475, speed: 130,
+        type: 'paladin', tip: [0.8, 0.4], image: PaladinImage, health: 237.5, speed: 130,
         meleeDamage: 2.2, swingMs: 750, rangedDamage: 0, aimMs: 0, shootRange: 0, shot: null, defense: 0.35,
         skills: [],
     },
     archer: {
-        type: 'archer', tip: [0.15, 0.4], image: ArcherImage, health: 45, speed: 465,
+        type: 'archer', tip: [0.15, 0.4], image: ArcherImage, health: 22.5, speed: 365,
         meleeDamage: 0, swingMs: 700, rangedDamage: 2, aimMs: 600, shootRange: 540, shot: 'arrow', defense: 0,
         skills: [],
     },
     dwarf: {
-        type: 'dwarf', tip: [0.12, 0.05], image: DwarfImage, health: 350, speed: 120,
+        type: 'dwarf', tip: [0.12, 0.05], image: DwarfImage, health: 175, speed: 120,
         meleeDamage: 2.5, swingMs: 850, rangedDamage: 3.2, aimMs: 1200, shootRange: 440, shot: 'bullet', defense: 0.2,
         skills: [],
     },
     seraphim: {
-        type: 'seraphim', tip: [0.8, 0.5], image: SeraphimImage, health: 60, speed: 510,
+        type: 'seraphim', tip: [0.8, 0.5], image: SeraphimImage, health: 30, speed: 410,
         meleeDamage: 1.4, swingMs: 420, rangedDamage: 0, aimMs: 0, shootRange: 0, shot: null, defense: 0.1,
         skills: [],
     },
     darkElf: {
-        type: 'darkElf', tip: [0.8, 0.5], image: DarkElfImage, health: 55, speed: 480,
+        type: 'darkElf', tip: [0.8, 0.5], image: DarkElfImage, health: 27.5, speed: 380,
         meleeDamage: 2, swingMs: 600, rangedDamage: 0, aimMs: 0, shootRange: 0, shot: null, defense: 0.05,
         skills: ['skill1'], //телепорт за спину с двойным уроном
     },
