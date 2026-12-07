@@ -7,7 +7,7 @@ import { Draw } from '../gameSystems/Draw';
 import { Buildings } from '../buildings/Buildings';
 
 /**
- * Появление дымных пауков ночью: за краем экрана, по одному раз в SPAWN_INTERVAL_MS,
+ * Появление дымных пауков с наступлением вечера и ночью: за краем экрана, по одному раз в SPAWN_INTERVAL_MS,
  * пока их меньше, чем SPAWN_DENSITY × площадь экрана. Утром пауки рассеиваются сами (SmokeSpider.isNightSpawn).
  * Единичный статичный класс.
  */
@@ -15,7 +15,7 @@ export class SmokeSpiders {
     private static _spawnMs: number = 0;
 
     static logic(drawsDiffMs: number): void {
-        if (DayNight.phase !== 'night') {
+        if (!DayNight.isNight) { //с наступлением вечера (сумерки) и всю ночь
             SmokeSpiders._spawnMs = 0;
             return;
         }
