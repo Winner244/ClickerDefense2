@@ -15,7 +15,7 @@ export type HeroStat = 'attack' | 'health' | 'speed' | 'skill1' | 'skill2' | 'sk
 export type HeroLevels = Record<HeroStat, number>;
 
 /** Чем атакует издалека */
-export type HeroShot = 'arrow' | 'bullet' | 'fireball' | null;
+export type HeroShot = 'arrow' | 'bullet' | 'meteor' | null;
 
 export type HeroDef = {
     type: HeroType;
@@ -49,8 +49,8 @@ export const HERO_DEFS: Record<HeroType, HeroDef> = {
     },
     wizard: {
         type: 'wizard', tip: [0.1, 0.07], image: WizardImage, health: 40, speed: 135,
-        meleeDamage: 0, swingMs: 700, rangedDamage: 2.5, aimMs: 900, shootRange: 480, shot: 'fireball', defense: 0,
-        skills: ['skill1', 'skill2', 'skill3'], //огненный шар, молния, метеор
+        meleeDamage: 0, swingMs: 700, rangedDamage: 2.5, aimMs: 900, shootRange: 480, shot: 'meteor', defense: 0,
+        skills: ['skill1', 'skill2'], //метеор (обычная атака: летит из посоха, взрыв по площади), молния
     },
     paladin: {
         type: 'paladin', tip: [0.8, 0.4], image: PaladinImage, health: 95, speed: 130,
@@ -105,7 +105,7 @@ export function emptyLevels(): HeroLevels {
 /** Какие характеристики героя можно прокачивать */
 export function heroStats(def: HeroDef): HeroStat[] {
     const base: HeroStat[] = ['health', 'speed'];
-    if ((def.meleeDamage > 0 || def.rangedDamage > 0) && def.type !== 'wizard') { //у волшебника атаку усиливает «Огненный шар»
+    if ((def.meleeDamage > 0 || def.rangedDamage > 0) && def.type !== 'wizard') { //у волшебника атаку усиливает умение «Метеор»
         base.unshift('attack');
     }
     return [...base, ...def.skills];

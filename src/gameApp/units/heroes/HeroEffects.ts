@@ -8,7 +8,7 @@ import arrowStrikeSound from '../../../assets/sounds/arrow_strike.mp3';
 import MeteorImage from '../../../assets/img/units/heroes/effects/meteor.png'; //4 кадра: камень внизу слева, хвост вверх-вправо
 import MeteorExplosionImage from '../../../assets/img/units/heroes/effects/meteor_explosion.png'; //10 кадров взрыва
 
-type Projectile = { kind: 'projectile'; shot: 'fireball' | 'bullet'; x: number; y: number; target: Animal; damage: number; shooter: object; ms: number };
+type Projectile = { kind: 'projectile'; shot: 'bullet'; x: number; y: number; target: Animal; damage: number; shooter: object; ms: number };
 type Bolt = { kind: 'bolt'; points: { x: number; y: number }[]; ms: number; life: number };
 /** Метеор волшебника: вылетает из посоха и летит в цель (tx, ty — последняя точка цели, если она погибнет по пути) */
 type Meteor = { kind: 'meteor'; x: number; y: number; target: Animal; tx: number; ty: number; angle: number; ms: number; damage: number; shooter: object };
@@ -22,7 +22,6 @@ type Effect = Projectile | Bolt | Meteor | Explosion | Burst | Beam | Ring | Clo
 
 /** Эффекты умений героев: огненный шар, пуля, молния, метеор, лучи лечения, кольца бафов, тёмное облако - единичный статичный класс */
 export class HeroEffects {
-    private static readonly FIREBALL_SPEED: number = 1400; //px/с
     private static readonly BULLET_SPEED: number = 1600;
     private static readonly METEOR_SPEED: number = 650; //px/с — как был огненный шар
     private static readonly METEOR_FRAMES: number = 4;
@@ -50,10 +49,6 @@ export class HeroEffects {
         }
         AudioSystem.load(explosionSound);
         AudioSystem.load(arrowStrikeSound);
-    }
-
-    static fireball(x: number, y: number, target: Animal, damage: number, shooter: object): void {
-        HeroEffects._all.push({ kind: 'projectile', shot: 'fireball', x, y, target, damage, shooter, ms: 0 });
     }
 
     static bullet(x: number, y: number, target: Animal, damage: number, shooter: object): void {
@@ -119,13 +114,9 @@ export class HeroEffects {
                     const tx = t.centerX;
                     const ty = t.centerY;
                     const dist = Math.hypot(tx - e.x, ty - e.y);
-                    const step = (e.shot === 'fireball' ? HeroEffects.FIREBALL_SPEED : HeroEffects.BULLET_SPEED) * drawsDiffMs / 1000;
+                    const step = HeroEffects.BULLET_SPEED * drawsDiffMs / 1000;
                     if (dist <= step + 10) {
                         t.onMeleeHit(e.damage, tx, ty, e.shooter);
-                        if (e.shot === 'fireball') {
-                            next.push({ kind: 'burst', x: tx, y: ty, ms: 0, life: 380, radius: 60, color: '255, 140, 40' });
-                            AudioSystem.playAt(tx, ty, explosionSound, 40, 1.4, true);
-                        }
                         continue;
                     }
                     e.x += (tx - e.x) / dist * step;
@@ -184,15 +175,7 @@ export class HeroEffects {
         for (const e of HeroEffects._all) {
             switch (e.kind) {
                 case 'projectile':
-                    if (e.shot === 'fireball') {
-                        //огненный шар волшебника — маленький метеор, повёрнутый по направлению полёта
-                        const angle = Math.atan2(e.target.centerY - e.y, e.target.centerX - e.x);
-                        HeroEffects.drawGlow(ctx, e.x, e.y, 28, '255, 150, 40', 0.7);
-                        HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, angle - HeroEffects.METEOR_SPRITE_ANGLE);
-                    }
-                    else {
-                        HeroEffects.drawGlow(ctx, e.x, e.y, 7, '255, 230, 160', 1);
-                    }
+                    HeroEffects.drawGlow(ctx, e.x, e.y, 7, '255, 230, 160', 1);
                     break;
                 case 'bolt': {
                     const alpha = 1 - e.ms / e.life;

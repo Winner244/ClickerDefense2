@@ -120,7 +120,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Descriptions: {
             healer: 'Does not fight. Heals wounded allies one by one and with a mass spell, blesses allies: defense, attack, speed.',
             berserker: 'A huge battle axe and fury. Melee only, heavy slow blows.',
-            wizard: 'A staff with a blue crystal orb. Fireball, lightning and a meteor on the monster\'s head.',
+            wizard: 'A staff with a blue crystal orb. A meteor launched from the staff that explodes over an area, and lightning.',
             paladin: 'Sword, shield and heavy armor. Melee only, takes hits better than anyone.',
             archer: 'Ranged only: shoots from afar and keeps shooting at close range.',
             dwarf: 'A rifle for ranged combat, a hammer when a monster comes close.',
@@ -130,7 +130,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Abilities: {
             healer: 'Heal • Mass heal • Blessings',
             berserker: 'Melee • Two-handed axe',
-            wizard: 'Fireball • Lightning • Meteor',
+            wizard: 'Meteor • Lightning',
             paladin: 'Melee • Shield: −35% damage',
             archer: 'Ranged • Bow',
             dwarf: 'Rifle • Hammer',
@@ -153,9 +153,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             'healer.skill1': 'Heal',
             'healer.skill2': 'Mass heal',
             'healer.skill3': 'Blessings',
-            'wizard.skill1': 'Fireball',
+            'wizard.skill1': 'Meteor',
             'wizard.skill2': 'Lightning',
-            'wizard.skill3': 'Meteor',
             'darkElf.skill1': 'Teleport behind'
         },
         StatueTitle: 'Hero monument',

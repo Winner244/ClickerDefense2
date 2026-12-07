@@ -42,8 +42,6 @@ export class Hero extends Villager {
     // волшебник
     static readonly LIGHTNING_MS: number = 5000;
     static readonly LIGHTNING_DAMAGE: number = 4;
-    static readonly METEOR_MS: number = 16000;
-    static readonly METEOR_DAMAGE: number = 9;
     // тёмный эльф
     static readonly TELEPORT_MS: number = 9000;
     static readonly TELEPORT_RANGE: number = 900;
@@ -83,7 +81,6 @@ export class Hero extends Villager {
     private _buffMs: number = Hero.BUFF_MS;
     private _buffIndex: number = 0;
     private _lightningMs: number = Hero.LIGHTNING_MS;
-    private _meteorMs: number = Hero.METEOR_MS;
     private _teleportMs: number = Hero.TELEPORT_MS;
     private _strikeMs: number = 0; //рывок при ударе (для отрисовки)
     private _strikeDir: number = 1;
@@ -253,7 +250,7 @@ export class Hero extends Villager {
     // ---------- атаки ----------
 
     protected shootAt(animal: Animal): void {
-        const from = this.def.shot === 'fireball' ? this.staffPoint : this.bowPoint;
+        const from = this.def.shot === 'meteor' ? this.staffPoint : this.bowPoint;
         switch (this.def.shot) {
             case 'arrow':
                 Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage);
@@ -261,9 +258,9 @@ export class Hero extends Villager {
             case 'bullet':
                 HeroEffects.bullet(from.x, from.y, animal, this.rangedDamage, this);
                 break;
-            case 'fireball':
+            case 'meteor':
                 this._castMs = 400;
-                HeroEffects.fireball(from.x, from.y, animal, this.rangedDamage, this);
+                HeroEffects.meteor(from.x, from.y, animal, this.rangedDamage, this);
                 break;
         }
     }
@@ -411,17 +408,8 @@ export class Hero extends Villager {
 
     private wizardLogic(drawsDiffMs: number): void {
         this._lightningMs = Math.min(Hero.LIGHTNING_MS, this._lightningMs + drawsDiffMs);
-        this._meteorMs = Math.min(Hero.METEOR_MS, this._meteorMs + drawsDiffMs);
         const target = this.fightTarget;
         if (!target || this.distanceTo(target) > this.shootRange * 1.1) {
-            return;
-        }
-        if (this._meteorMs >= Hero.METEOR_MS) {
-            this._meteorMs = 0;
-            this._castMs = 800;
-            this.face(target.centerX, target.centerY);
-            const staff = this.staffPoint;
-            HeroEffects.meteor(staff.x, staff.y, target, Hero.METEOR_DAMAGE * this.levelMul('skill3') * (1 + this.buffAttack), this);
             return;
         }
         if (this._lightningMs >= Hero.LIGHTNING_MS) {
