@@ -24,7 +24,11 @@ import Rock14Image from '../../../assets/img/resources/rock/rock14.png';
 
 import PickaxeImage from '../../../assets/img/cursors/pickaxe.png';
 
-import PickaxeSound from '../../../assets/sounds/repair_hammer.mp3';
+import Pickaxe1Sound from '../../../assets/sounds/pickaxe/pickaxe1.mp3';
+import Pickaxe2Sound from '../../../assets/sounds/pickaxe/pickaxe2.mp3';
+import Pickaxe3Sound from '../../../assets/sounds/pickaxe/pickaxe3.mp3';
+
+const PICKAXE_SOUNDS: string[] = [Pickaxe1Sound, Pickaxe2Sound, Pickaxe3Sound];
 
 /// Ресурс - камень (скала, валун, груда булыжников): кликами или жителем откалываются куски камня
 export class Rock extends ResourceMined{
@@ -83,13 +87,14 @@ export class Rock extends ResourceMined{
 		if(Rock.imageHandler.isEmpty){
 			Rock.EDITOR_VARIANT_IMAGE_URLS.forEach(url => Rock.imageHandler.add(Rock.images).src = url);
 			Rock.imageHandler.new(Rock.cursorPickaxe).src = PickaxeImage;
-			AudioSystem.load(PickaxeSound);
+			PICKAXE_SOUNDS.forEach(sound => AudioSystem.load(sound));
 			Stone.init();
 		}
 	}
 
 	static playHitSound(x: number, y: number): void{
-		AudioSystem.playAt(x, y, PickaxeSound, 100, 1, true);
+		const sound = PICKAXE_SOUNDS[Math.floor(Math.random() * PICKAXE_SOUNDS.length)];
+		AudioSystem.playAt(x, y, sound, 100, 1, true);
 	}
 
 	onClicked(damage: number, mouseX: number, mouseY: number): void{
