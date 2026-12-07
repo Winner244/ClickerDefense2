@@ -29,7 +29,9 @@ export class HeroEffects {
     private static readonly METEOR_FROM_Y: number = -560;
     private static readonly METEOR_FRAMES: number = 4;
     private static readonly METEOR_FRAME_MS: number = 70;
-    private static readonly METEOR_WIDTH: number = 200; //как в файле
+    private static readonly METEOR_WIDTH: number = 100; //как в файле
+    /** Куда летит метеор на картинке (от хвоста к камню), радианы — для поворота летящего метеора волшебника */
+    private static readonly METEOR_SPRITE_ANGLE: number = Math.atan2(560, -620);
     /** Камень в кадре метеора (доли кадра) — эта точка летит в цель */
     private static readonly METEOR_ROCK_X: number = 0.17;
     private static readonly METEOR_ROCK_Y: number = 0.8;
@@ -170,8 +172,10 @@ export class HeroEffects {
             switch (e.kind) {
                 case 'projectile':
                     if (e.shot === 'fireball') {
-                        HeroEffects.drawGlow(ctx, e.x, e.y, 30, '255, 150, 40', 1);
-                        HeroEffects.drawGlow(ctx, e.x, e.y, 12, '255, 245, 200', 1);
+                        //огненный шар волшебника — маленький метеор, повёрнутый по направлению полёта
+                        const angle = Math.atan2(e.target.centerY - e.y, e.target.centerX - e.x);
+                        HeroEffects.drawGlow(ctx, e.x, e.y, 28, '255, 150, 40', 0.7);
+                        HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, angle - HeroEffects.METEOR_SPRITE_ANGLE);
                     }
                     else {
                         HeroEffects.drawGlow(ctx, e.x, e.y, 7, '255, 230, 160', 1);
@@ -196,15 +200,7 @@ export class HeroEffects {
                     const x = e.tx + (1 - k) * HeroEffects.METEOR_FROM_X;
                     const y = e.ty + (1 - k) * HeroEffects.METEOR_FROM_Y;
                     HeroEffects.drawGlow(ctx, e.tx, e.ty, 40 + 80 * k, '255, 100, 20', 0.35 * k); //отблеск на земле, куда упадёт
-                    const img = HeroEffects.meteorImage;
-                    if (img.complete && img.width > 0) {
-                        const n = HeroEffects.METEOR_FRAMES;
-                        const fw = img.width / n;
-                        const frame = Math.floor(e.ms / HeroEffects.METEOR_FRAME_MS) % n;
-                        const w = HeroEffects.METEOR_WIDTH;
-                        const h = w * img.height / fw;
-                        ctx.drawImage(img, fw * frame, 0, fw, img.height, x - w * HeroEffects.METEOR_ROCK_X, y - h * HeroEffects.METEOR_ROCK_Y, w, h);
-                    }
+                    HeroEffects.drawMeteorSprite(ctx, x, y, e.ms, 0);
                     break;
                 }
                 case 'explosion': {
@@ -267,6 +263,24 @@ export class HeroEffects {
                 }
             }
         }
+        ctx.restore();
+    }
+
+    /** Кадр метеора: камень — в точке (x, y), поворот rotation (0 — как на картинке: летит вниз-влево) */
+    private static drawMeteorSprite(ctx: CanvasRenderingContext2D, x: number, y: number, ms: number, rotation: number): void {
+        const img = HeroEffects.meteorImage;
+        if (!img.complete || img.width <= 0) {
+            return;
+        }
+        const n = HeroEffects.METEOR_FRAMES;
+        const fw = img.width / n;
+        const frame = Math.floor(ms / HeroEffects.METEOR_FRAME_MS) % n;
+        const w = HeroEffects.METEOR_WIDTH;
+        const h = w * img.height / fw;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ctx.drawImage(img, fw * frame, 0, fw, img.height, -w * HeroEffects.METEOR_ROCK_X, -h * HeroEffects.METEOR_ROCK_Y, w, h);
         ctx.restore();
     }
 
