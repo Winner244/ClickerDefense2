@@ -27,7 +27,7 @@ export class HeroEffects {
     private static readonly METEOR_SPEED: number = 650; //px/с — как был огненный шар
     private static readonly METEOR_FRAMES: number = 4;
     private static readonly METEOR_FRAME_MS: number = 70;
-    private static readonly METEOR_WIDTH: number = 200; //как в файле
+    private static readonly METEOR_WIDTH: number = 100; //как в файле
     /** Куда летит метеор на картинке (от хвоста к камню), радианы — для поворота летящего метеора волшебника */
     private static readonly METEOR_SPRITE_ANGLE: number = Math.atan2(560, -620);
     /** Камень в кадре метеора (доли кадра) — эта точка летит в цель */
