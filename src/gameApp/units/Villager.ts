@@ -64,7 +64,7 @@ type Carry = { kind: 'wood' | 'food' | 'stone'; amount: number; icon: HTMLImageE
 type Task =
     | { kind: 'idle' }
     | { kind: 'deliver'; thenHunt?: boolean; building?: Building } //thenHunt — после сдачи мяса продолжить охоту; building — куда нести (приказ игрока)
-    | { kind: 'walk'; x: number; y: number; thenHunt?: boolean } //thenHunt — дойдя, начать охоту (отошёл от покормленного волка)
+    | { kind: 'walk'; x: number; y: number; thenHunt?: boolean; isStand?: boolean } //thenHunt — дойдя, начать охоту (отошёл от покормленного волка); isStand — вернуться на место, где стоял без дела (перед боем)
     | { kind: 'chop'; tree: Tree | Rock; phase: 'go' | 'chop' | 'waitLog' | 'toLog' | 'deliver'; hits: number; wood: Wood | null }
     | { kind: 'gather'; source: ResourceMined; phase: 'go' | 'gather' | 'deliver'; picks: number }
     // auto — охота по приказу: после сдачи мяса житель сам ищет следующую добычу
@@ -93,17 +93,22 @@ export type SavedVillager = {
     faceY: number;
     carry: { kind: 'wood' | 'food' | 'stone'; amount: number; icon: CarryIcon; count: number } | null;
     tame?: { animalIndex: number; animalType: string }; //приручаемый хищник (по индексу в Animals.all)
-    task:
-        | { kind: 'idle' }
-        | { kind: 'deliver'; thenHunt?: boolean }
-        | { kind: 'walk'; x: number; y: number; thenHunt?: boolean }
-        | { kind: 'feed'; animalIndex: number; animalType: string }
-        | { kind: 'chop'; treeX: number; treeY: number; phase: string; hits: number }
-        | { kind: 'gather'; sourceX: number; sourceY: number; phase: string; picks: number }
-        | { kind: 'hunt'; animalIndex: number; animalType: string; phase: string; meat: number; auto?: boolean }
-        | { kind: 'huntWait' }
-        | { kind: 'tower'; col: number; row: number }; //приказ игрока стоять на вышке
+    task: SavedTask;
+    dayTask?: SavedTask; //дело, брошенное на закате (ночью) — к нему вернуться утром
+    repairThen?: SavedTask; //дело, к которому вернуться после починки
 };
+
+type SavedTask =
+    | { kind: 'idle' }
+    | { kind: 'deliver'; thenHunt?: boolean }
+    | { kind: 'walk'; x: number; y: number; thenHunt?: boolean }
+    | { kind: 'feed'; animalIndex: number; animalType: string }
+    | { kind: 'chop'; treeX: number; treeY: number; phase: string; hits: number }
+    | { kind: 'gather'; sourceX: number; sourceY: number; phase: string; picks: number }
+    | { kind: 'hunt'; animalIndex: number; animalType: string; phase: string; meat: number; auto?: boolean }
+    | { kind: 'huntWait' }
+    | { kind: 'repair'; col: number; row: number } //чинит строение
+    | { kind: 'tower'; col: number; row: number }; //приказ игрока стоять на вышке
 
 const images = {
     frontLeft: new Image(),
@@ -401,6 +406,7 @@ export class Villager {
     private _isNightMode: boolean = false; //закат уже обработан: житель идёт к шалашу / стоит у него
     private _dayTask: Task | null = null; //дело, брошенное на закате (продолжим утром)
     private _nightTask: Task | null = null; //задание «идти к шалашу», выданное на закате
+    private _restoredDayTask: Task | null = null; //дневное дело из сохранения, сделанного ночью (подхватит nightRoutine)
     private _towerBase: { x: number; y: number } | null = null; //стоит на вышке: где был внизу (туда спустится)
     private _fightBack: { fight: Task; back: Task } | null = null; //дело, от которого оторвал бой с хищником (fight — задание боя): вернёмся к нему после боя
 
@@ -477,10 +483,93 @@ export class Villager {
         }
     }
 
+    /** Дело, к которому житель вернётся (утром / после починки), — для сохранения */
+    private static encodeResume(t: Task | null | undefined): SavedTask | undefined {
+        if (!t || t.kind === 'idle' || t.kind === 'feed') {
+            return undefined;
+        }
+        if (t.kind === 'pickup') {
+            return Villager.encodeResume(t.then); //ношу на земле не сохраняем — вернётся сразу к делу
+        }
+        if (t.kind === 'repair') {
+            return { kind: 'repair', col: t.building.col, row: t.building.row };
+        }
+        if (t.kind === 'tower' && !t.manual) {
+            return undefined;
+        }
+        return Villager.encodeTask(t);
+    }
+
+    /** Сохранённое дело — обратно в задание для resumeDayTask (цели проверит он сам) */
+    private static decodeResume(t: SavedTask | undefined): Task | null {
+        if (!t) {
+            return null;
+        }
+        const findMined = (x: number, y: number) =>
+            Resources.allMined.find(r => Math.abs(r.x - x) < 1 && Math.abs(r.y - y) < 1) ?? null;
+        switch (t.kind) {
+            case 'walk':
+                return { kind: 'walk', x: t.x, y: t.y, thenHunt: t.thenHunt };
+            case 'deliver':
+                return { kind: 'deliver', thenHunt: t.thenHunt };
+            case 'chop': {
+                const tree = findMined(t.treeX, t.treeY);
+                return tree instanceof Tree || tree instanceof Rock ? { kind: 'chop', tree, phase: 'go', hits: 0, wood: null } : null;
+            }
+            case 'gather': {
+                const source = findMined(t.sourceX, t.sourceY);
+                return source ? { kind: 'gather', source, phase: 'go', picks: 0 } : null;
+            }
+            case 'hunt': {
+                const a = Animals.all[t.animalIndex];
+                const auto = t.auto ?? true;
+                if (a && a.constructor.name === t.animalType && !a.isRemoved) {
+                    return { kind: 'hunt', animal: a, phase: 'chase', meat: 0, auto };
+                }
+                return auto ? { kind: 'huntWait', scanMs: 0 } : null;
+            }
+            case 'huntWait':
+                return { kind: 'huntWait', scanMs: 0 };
+            case 'repair': {
+                const b = Buildings.all.find(o => o.col === t.col && o.row === t.row);
+                return b ? { kind: 'repair', building: b, phase: 'go', then: null } : null;
+            }
+            case 'tower': {
+                const b = Buildings.all.find(o => o.col === t.col && o.row === t.row && !!o.type.watchtower);
+                return b ? { kind: 'tower', building: b, phase: 'go', target: null, scanMs: 0, manual: true } : null;
+            }
+        }
+        return null;
+    }
+
     toSaved(home: { col: number; row: number } | null): SavedVillager {
         const c = this._carry;
         const t = this._task;
-        let task: SavedVillager['task'];
+        const task = Villager.encodeTask(t);
+        const dayTask = this._isNightMode ? Villager.encodeResume(this._dayTask) : undefined;
+        const repairThen = t.kind === 'repair' ? Villager.encodeResume(t.then) : undefined;
+        const tame = this.activeTameTarget;
+        const tameIndex = tame ? Animals.all.indexOf(tame) : -1;
+        return {
+            id: this.id,
+            ...(tame && tameIndex >= 0 ? { tame: { animalIndex: tameIndex, animalType: tame.constructor.name } } : {}),
+            homeCol: home?.col ?? null,
+            homeRow: home?.row ?? null,
+            footX: this._towerBase?.x ?? this.footX,
+            footY: this._towerBase?.y ?? this.footY,
+            health: this.health,
+            hungerMs: this._hungerMs,
+            faceX: this._faceX,
+            faceY: this._faceY,
+            carry: c ? { kind: c.kind, amount: c.amount, icon: Villager.carryIconKey(c.icon, c.kind), count: c.count } : null,
+            task,
+            ...(dayTask ? { dayTask } : {}),
+            ...(repairThen ? { repairThen } : {}),
+        };
+    }
+
+    private static encodeTask(t: Task): SavedTask {
+        let task: SavedTask;
         switch (t.kind) {
             case 'walk':
                 task = { kind: 'walk', x: t.x, y: t.y, thenHunt: t.thenHunt };
@@ -510,31 +599,16 @@ export class Villager {
                 task = t.manual ? { kind: 'tower', col: t.building.col, row: t.building.row } : { kind: 'idle' }; //ночную вышку житель найдёт сам
                 break;
             case 'repair':
-                task = { kind: 'idle' }; //после перезагрузки свободный житель сам найдёт повреждённое строение / ночью вышку
+                task = { kind: 'repair', col: t.building.col, row: t.building.row };
                 break;
             default:
                 task = { kind: t.kind };
         }
-        const tame = this.activeTameTarget;
-        const tameIndex = tame ? Animals.all.indexOf(tame) : -1;
-        return {
-            id: this.id,
-            ...(tame && tameIndex >= 0 ? { tame: { animalIndex: tameIndex, animalType: tame.constructor.name } } : {}),
-            homeCol: home?.col ?? null,
-            homeRow: home?.row ?? null,
-            footX: this._towerBase?.x ?? this.footX,
-            footY: this._towerBase?.y ?? this.footY,
-            health: this.health,
-            hungerMs: this._hungerMs,
-            faceX: this._faceX,
-            faceY: this._faceY,
-            carry: c ? { kind: c.kind, amount: c.amount, icon: Villager.carryIconKey(c.icon, c.kind), count: c.count } : null,
-            task,
-        };
+        return task;
     }
 
     /** Восстановить состояние. Цель, которой больше нет на карте, — житель просто стоит (или доносит груз) */
-    applySaved(s: SavedVillager): void {
+    private applySavedTask(s: SavedVillager): void {
         if (typeof s.id === 'string' && s.id) {
             this.id = s.id;
         }
@@ -635,8 +709,28 @@ export class Villager {
                 }
                 break;
             }
+            case 'repair': {
+                const b = Buildings.all.find(o => o.col === t.col && o.row === t.row);
+                const then = Villager.decodeResume(s.repairThen);
+                if (b && Buildings.canRepair(b)) {
+                    this._task = { kind: 'repair', building: b, phase: 'go', then };
+                    return;
+                }
+                if (then && !this._carry) {
+                    this._task = { kind: 'idle' };
+                    this.resumeDayTask(then);
+                    return;
+                }
+                break;
+            }
         }
         this._task = this._carry ? { kind: 'deliver' } : { kind: 'idle' };
+    }
+
+    /** Восстановить состояние (в т.ч. дело, брошенное на закате: к нему житель вернётся утром) */
+    applySaved(s: SavedVillager): void {
+        this.applySavedTask(s);
+        this._restoredDayTask = Villager.decodeResume(s.dayTask);
     }
 
     // ---------- размеры (для общей Y-сортировки объектов мира) ----------
@@ -981,6 +1075,19 @@ export class Villager {
             return; //герой ночью не уходит домой
         }
         const isTowerOrder = this._task.kind === 'tower' && !!this._task.manual;
+        const restored = this._restoredDayTask;
+        if (restored) {
+            // загрузили сохранение, сделанное ночью: текущее задание — ночное, дневное дело — из сохранения
+            this._restoredDayTask = null;
+            if (!this._isNightMode && !isTowerOrder) {
+                this._isNightMode = true;
+                this._dayTask = restored;
+                this._nightTask = this._task;
+                if (DayNight.isNight && this._task.kind === 'idle') {
+                    this.goHomeForNight();
+                }
+            }
+        }
         if (DayNight.isNight) {
             if (this._isNightMode) {
                 return;
@@ -1014,10 +1121,20 @@ export class Villager {
             return;
         }
         const dayTask = this._dayTask;
+        const nightTask = this._nightTask;
         // приказ, отданный ночью и ещё не выполненный, не перебиваем
-        const isFree = this._task === this._nightTask || this._task.kind === 'idle';
+        const isFree = this._task === nightTask || this._task.kind === 'idle';
         this._dayTask = null;
         this._nightTask = null;
+        const fb = this._fightBack;
+        if (dayTask && !isFree && fb && fb.fight === this._task) {
+            // рассвет застал бой, начатый ночью: после боя — не к шалашу, а к дневному делу
+            const back = fb.back.kind === 'pickup' ? fb.back.then : fb.back;
+            if (!back || back === nightTask || (back.kind === 'walk' && back.isStand)) {
+                fb.back = fb.back.kind === 'pickup' ? { ...fb.back, then: dayTask } : dayTask;
+            }
+            return;
+        }
         if (dayTask && isFree) {
             const damaged = this.findDamagedBuilding();
             if (damaged) {
@@ -1803,7 +1920,7 @@ export class Villager {
         const auto = (task.kind === 'hunt' && task.auto) || task.kind === 'huntWait';
         const fb = this._fightBack;
         const isResumable = task.kind !== 'idle' && task.kind !== 'feed' && !(task.kind === 'hunt' && (task.phase === 'melee' || task.isFight));
-        const standBack: Task = { kind: 'walk', x: this.footX, y: this.footY }; //стоял без дела — после боя вернётся на то же место
+        const standBack: Task = { kind: 'walk', x: this.footX, y: this.footY, isStand: true }; //стоял без дела — после боя вернётся на то же место
         const back = fb && fb.fight === task ? fb.back : isResumable ? task : task.kind === 'idle' ? standBack : null; //бой с другим хищником — помним дело до первого боя
         const load = this.dropCarry(); //отбиваться с ношей в руках нельзя
         this.releaseAnimal();
