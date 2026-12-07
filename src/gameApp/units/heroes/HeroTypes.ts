@@ -58,12 +58,12 @@ export const HERO_DEFS: Record<HeroType, HeroDef> = {
         skills: [],
     },
     archer: {
-        type: 'archer', tip: [0.3, 0.4], image: ArcherImage, health: 45, speed: 155,
+        type: 'archer', tip: [0.15, 0.4], image: ArcherImage, health: 45, speed: 155,
         meleeDamage: 0, swingMs: 700, rangedDamage: 2, aimMs: 600, shootRange: 540, shot: 'arrow', defense: 0,
         skills: [],
     },
     dwarf: {
-        type: 'dwarf', tip: [0.3, 0.45], image: DwarfImage, health: 70, speed: 120,
+        type: 'dwarf', tip: [0.12, 0.05], image: DwarfImage, health: 70, speed: 120,
         meleeDamage: 2.5, swingMs: 850, rangedDamage: 3.2, aimMs: 1200, shootRange: 440, shot: 'bullet', defense: 0.2,
         skills: [],
     },
