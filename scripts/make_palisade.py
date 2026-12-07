@@ -18,9 +18,37 @@ OUT = os.path.join(ROOT, 'src', 'assets', 'img', 'buildings', 'palisade')
 CELL = 40
 
 
-def load_stake(path, stake_h, stake_w):
-    im = Image.open(path).convert('RGBA')
-    im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 20 else 0).getbbox())
+def prep_stake(im, sharpen):
+    """Только самый крупный объект картинки (Qwen/SDXL дорисовывают рядом поленья), по желанию — заострённая верхушка"""
+    import numpy as np
+    from scipy import ndimage
+    a = np.array(im.getchannel('A')) > 20
+    lab, n = ndimage.label(a)
+    if n > 1:
+        sizes = ndimage.sum(a, lab, range(1, n + 1))
+        keep = lab == (1 + int(np.argmax(sizes)))
+        alpha = np.array(im.getchannel('A'))
+        alpha[~keep] = 0
+        im.putalpha(Image.fromarray(alpha))
+    im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox())
+    if sharpen:
+        from PIL import ImageChops
+        w, h = im.size
+        tip = int(w * 1.3)
+        mask = Image.new('L', (w, h), 0)
+        ImageDraw.Draw(mask).polygon([(0, tip), (w * 0.5, 0), (w, tip), (w, h), (0, h)], fill=255)
+        im.putalpha(ImageChops.multiply(im.getchannel('A'), mask))
+        face = Image.new('L', (w, h), 0)
+        ImageDraw.Draw(face).polygon([(0, tip), (w * 0.5, 0), (w * 0.45, tip * 1.1)], fill=255)
+        light = ImageEnhance.Brightness(im.convert('RGB')).enhance(1.35)
+        rgb = Image.composite(light, im.convert('RGB'), face)
+        rgb.putalpha(im.getchannel('A'))
+        im = rgb
+    return im
+
+
+def load_stake(path, stake_h, stake_w, sharpen=False):
+    im = prep_stake(Image.open(path).convert('RGBA'), sharpen)
     im = im.resize((stake_w, stake_h), Image.LANCZOS)
     # тон как у смотровой вышки (средний цвет ~ 88, 69, 52): приглушаем рыжину и затемняем
     rgb = ImageEnhance.Color(im.convert('RGB')).enhance(0.62)
@@ -97,13 +125,16 @@ def main():
     ap.add_argument('--stake-h', type=int, default=130)
     ap.add_argument('--stake-w', type=int, default=24)
     ap.add_argument('--seed', type=int, default=7)
+    ap.add_argument('--out', default=OUT, help='папка (для вариантов на выбор — src/assets/img/temp)')
+    ap.add_argument('--sharpen', action='store_true', help='заострить верхушку кола (если на картинке он тупой)')
+    ap.add_argument('--suffix', default='', help='добавка к имени файлов: palisade_h<suffix>.png')
     a = ap.parse_args()
-    stake = load_stake(a.stake, a.stake_h, a.stake_w)
-    os.makedirs(OUT, exist_ok=True)
+    stake = load_stake(a.stake, a.stake_h, a.stake_w, a.sharpen)
+    os.makedirs(a.out, exist_ok=True)
     h = make_h(stake, 176, random.Random(a.seed))
-    h.save(os.path.join(OUT, 'palisade_h.png'), optimize=True)
+    h.save(os.path.join(a.out, f'palisade_h{a.suffix}.png'), optimize=True)
     v = make_v(stake, 62, CELL * 4 - 10, random.Random(a.seed + 1))
-    v.save(os.path.join(OUT, 'palisade_v.png'), optimize=True)
+    v.save(os.path.join(a.out, f'palisade_v{a.suffix}.png'), optimize=True)
     print('palisade_h', h.size, 'palisade_v', v.size)
 
 
