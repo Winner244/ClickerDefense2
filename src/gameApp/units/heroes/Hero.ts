@@ -48,6 +48,24 @@ export class Hero extends Villager {
     static readonly BACKSTAB_MULTIPLIER: number = 2;
 
     private static readonly images: Map<HeroType, HTMLImageElement> = new Map();
+    /** Выделенный герой: светлее и со светящимся контуром — готовится один раз (ctx.filter каждый кадр очень медленный) */
+    private static readonly glowImages: Map<HTMLImageElement, HTMLCanvasElement> = new Map();
+    private static readonly HERO_GLOW_PAD: number = 10; //запас по краям под свечение (px картинки)
+
+    private static glowImage(img: HTMLImageElement): HTMLCanvasElement {
+        let canvas = Hero.glowImages.get(img);
+        if (!canvas) {
+            const pad = Hero.HERO_GLOW_PAD;
+            canvas = document.createElement('canvas');
+            canvas.width = img.width + pad * 2;
+            canvas.height = img.height + pad * 2;
+            const ctx = canvas.getContext('2d')!;
+            ctx.filter = 'brightness(1.15) drop-shadow(0 0 4px rgba(255, 240, 160, 0.95))';
+            ctx.drawImage(img, pad, pad);
+            Hero.glowImages.set(img, canvas);
+        }
+        return canvas;
+    }
 
     readonly logKey: string = 'Hero';
     readonly def: HeroDef;
@@ -437,9 +455,12 @@ export class Hero extends Villager {
         ctx.save();
         ctx.translate(this.footX + lean, this.footY + bob);
         if (this.isSelected) {
-            ctx.filter = 'brightness(1.15) drop-shadow(0 0 4px rgba(255, 240, 160, 0.95))';
+            const pad = Hero.HERO_GLOW_PAD * h / img.height;
+            ctx.drawImage(Hero.glowImage(img), -w / 2 - pad, -h - pad, w + pad * 2, h + pad * 2);
         }
-        ctx.drawImage(img, -w / 2, -h, w, h);
+        else {
+            ctx.drawImage(img, -w / 2, -h, w, h);
+        }
         ctx.restore();
         this.updateHitRect(img, img.width, 0, w, h, 1, 1, bob);
         this.drawHealth();
