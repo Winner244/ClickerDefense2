@@ -618,7 +618,8 @@ export class Units {
             return true;
         }
         if (animal && !(animal.isTamed && !animal.isDowned)) {
-            Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (selected.length && !animal.isNocturnal ? Cursor.bow : Cursor.sword)); //на ночного монстра — меч
+            const canShoot = selected.some(v => v.canShoot); //только бойцы ближнего боя (герои) — меч, а не лук
+            Cursor.setCustomCursor(animal.isDowned ? Cursor.meat : (canShoot && !animal.isNocturnal ? Cursor.bow : Cursor.sword)); //на ночного монстра — меч
             if (isClick) {
                 if (Cursor.customCursor === Cursor.bow) {
                     Arrows.playShotSound(worldX, worldY); //клик игрока луком-курсором — звук сразу, жители выстрелят сами
