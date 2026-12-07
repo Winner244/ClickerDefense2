@@ -464,6 +464,9 @@ export class Sandbox {
             case 'Period':
                 Sandbox.stepFrame();
                 break;
+            case 'KeyR':
+                Buildings.rotatePlacing(); //частокол поперёк ↔ вдоль
+                break;
         }
     }
 

@@ -18,6 +18,9 @@ export interface BuildingType {
     lights?: BuildingLight[]; //источники света ночью (по умолчанию — огонь у входа)
     watchtower?: WatchtowerSpot; //смотровая вышка: ночью сюда поднимается стрелок
     healthMax?: number; //прочность (по умолчанию Building.HEALTH_MAX)
+    blocksShots?: boolean; //сквозь строение не стреляют с земли (частокол); с вышки — можно
+    rotated?: BuildingType; //то же строение в другом положении (R при размещении)
+    baseType?: BuildingType; //повёрнутый вариант: цена, настройки и название — от этого типа
     /** Дорисовка поверх картинки (анимация), координаты мира; seed — сдвиг фазы для разных строений */
     drawOverlay?(left: number, top: number, width: number, height: number, seed: number): void;
     create(col: number, row: number): Building;
@@ -53,7 +56,7 @@ export class Building {
     static readonly REPAIR_COST_SHARE: number = 0.5;
 
     readonly id: string = Helper.generateUid();
-    readonly type: BuildingType;
+    type: BuildingType; //меняется при переносе повёрнутого частокола (rotated)
 
     /** Полная прочность строения этого типа */
     static healthMaxOf(type: BuildingType): number {

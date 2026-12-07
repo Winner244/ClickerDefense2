@@ -121,8 +121,9 @@ class BuildingDialog extends React.Component<Props, State> {
         }
 
         const lang = this.props.language.BuildingDialog;
-        const name = this.props.language.ActionsPanel.Buildings[building.type.key] ?? building.type.key;
-        const description = lang.Descriptions[building.type.key] ?? '';
+        const baseType = building.type.baseType ?? building.type; //повёрнутый частокол — название и картинка от основного
+        const name = this.props.language.ActionsPanel.Buildings[baseType.key] ?? baseType.key;
+        const description = lang.Descriptions[baseType.key] ?? '';
 
         return (
             <div className="noselect">
@@ -130,7 +131,7 @@ class BuildingDialog extends React.Component<Props, State> {
                     <div className={s.dialog}>
                         <button className={s.dialog__close} onClick={this.close} aria-label={lang.CloseLabel}>×</button>
                         <div className={s.dialog__body}>
-                            <img className={clsx(s.dialog__image, 'nodrag')} src={building.type.imageUrl} alt="" />
+                            <img className={clsx(s.dialog__image, 'nodrag')} src={baseType.imageUrl} alt="" />
                             <div>
                                 <div className={s.dialog__title}>{name}</div>
                                 <div className={s.dialog__text}>{description}</div>

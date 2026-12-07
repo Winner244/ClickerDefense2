@@ -25,6 +25,9 @@ export class BuildingSettings {
     }
 
     static get(type: BuildingType): BuildingConfig {
+        if (type.baseType) {
+            return BuildingSettings.get(type.baseType); //повёрнутый вариант стоит столько же
+        }
         const def = BuildingSettings.getDefault(type);
         const o = (BuildingSettings._overrides.value ?? {})[type.key];
         if (!o) {

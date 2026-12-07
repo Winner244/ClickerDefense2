@@ -476,6 +476,13 @@ export class Game {
 			return;
 		}
 
+		// R при постройке — повернуть частокол (code — работает и в русской раскладке)
+		if(code === 'KeyR' && Buildings.isPlacing && !Game.isPaused && !Game.isTyping(event)){
+			Buildings.rotatePlacing();
+			Keypad.isEnter = false;
+			return;
+		}
+
 		if(code === 'Space' && !MapEditor.isActive && !Game.isPaused && !Game.isTyping(event)){
 			event.preventDefault(); // не нажимать кнопку в фокусе и не прокручивать страницу
 			if(!event.repeat){
@@ -598,6 +605,14 @@ export class Game {
 			Heroes.drawOverlay(); //заклинания героев, сияние статуи, вспышка воскрешения
 			Units.drawOrdersArrows(millisecondsFromStart);
 			Buildings.drawPlacement();
+			// радиус стрельбы вышки: окно вышки (ПКМ), выделенная в песочнице или вышка под курсором при постройке
+			const ghost = Buildings.placingGhost;
+			const picked = Sandbox.isActive ? Sandbox.selectedBuilding : Buildings.selected; //в песочнице — своё выделение
+			const tower = picked?.type.watchtower ? picked
+				: ghost?.type.watchtower ? ghost.type.create(ghost.col, ghost.row) : null;
+			if (tower) {
+				Villager.drawTowerRange(tower);
+			}
 		}
 		Labels.draw();
 		MapEditor.draw();

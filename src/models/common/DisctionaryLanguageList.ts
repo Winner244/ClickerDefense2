@@ -23,7 +23,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
             TextUnitOrders: string,
             TextUnitKeyControl: string,
             TextCreatureInfo: string,
-            TextPause: string
+            TextPause: string,
+            TextRotateBuilding: string
         }
     },
     TopHeader: {

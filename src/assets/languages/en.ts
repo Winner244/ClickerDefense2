@@ -25,7 +25,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             TextUnitOrders: 'Give a selected unit an order by clicking an object: gather resources, hunt or move to the chosen point',
             TextUnitKeyControl: 'WASD - steer the selected unit or animal directly (hold Shift to run); the camera follows it',
             TextCreatureInfo: 'Right-click an animal, unit, tree or bush - window with information about it (trees and bushes can be learned there for planting)',
-            TextPause: 'Space - pause: the world and the day/night cycle stop; you can still select units, give them orders, view information about objects and move the map'
+            TextPause: 'Space - pause: the world and the day/night cycle stop; you can still select units, give them orders, view information about objects and move the map',
+            TextRotateBuilding: 'R - rotate the palisade while placing it (across or along the screen)'
         }
     },
     TopHeader: {
@@ -80,7 +81,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Buildings: {
             shalash: 'Hut',
             torch: 'Torch',
-            watchtower: 'Watchtower'
+            watchtower: 'Watchtower',
+            palisade: 'Palisade'
         },
         HerbalismEmptyHint: 'Right-click a tree or bush on the map to learn it',
         Plants: { Tree: 'Tree', FruitTree: 'Apple tree', Bush: 'Bush', BerryBush: 'Berry bush' },
@@ -203,7 +205,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         Descriptions: {
             shalash: 'A dwelling that increases population and brings coin income',
             torch: 'Lights up the surroundings with warm light at night',
-            watchtower: 'At night one villager climbs up and shoots monsters with a bow: longer range and 20% more damage, arrows fly over buildings'
+            watchtower: 'At night one villager climbs up and shoots monsters with a bow: longer range and 20% more damage, arrows fly over buildings',
+            palisade: 'A sturdy wooden wall. Nobody can shoot through it from the ground — only from a watchtower. Press R while placing to rotate'
         }
     },
     BuildingsSettings: {

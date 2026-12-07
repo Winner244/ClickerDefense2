@@ -162,7 +162,8 @@ export class Menu extends React.Component<Props, IState> {
                       this.props.language.Menu.Help.TextUnitOrders,
                       this.props.language.Menu.Help.TextUnitKeyControl,
                       this.props.language.Menu.Help.TextCreatureInfo,
-                      this.props.language.Menu.Help.TextPause
+                      this.props.language.Menu.Help.TextPause,
+                      this.props.language.Menu.Help.TextRotateBuilding
                     ].map((text, i) => <li key={i} className='menu__helpItem'>{text}</li>)}
                   </ul>
                 </div>

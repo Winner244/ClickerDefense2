@@ -2,6 +2,7 @@ import { Building, BuildingType, Rect } from './Building';
 import { ShalashType, initShalash } from './Shalash';
 import { TorchType, initTorch } from './Torch';
 import { WatchtowerType, initWatchtower } from './Watchtower';
+import { PalisadeType, PalisadeVType, initPalisade } from './Palisade';
 
 import { Draw } from '../gameSystems/Draw';
 import { Camera } from '../gameSystems/Camera';
@@ -29,7 +30,10 @@ export class Buildings {
     static all: Building[] = [];
 
     /** Строения, доступные игроку для постройки */
-    static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType];
+    static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType, PalisadeType];
+
+    /** Все типы строений (с повёрнутыми вариантами) — для загрузки сохранений */
+    static readonly allTypes: BuildingType[] = [...Buildings.available, PalisadeVType];
 
     /** Тип строения, которое сейчас размещаем (null — режим размещения выключен) */
     static placing: BuildingType | null = null;
@@ -60,6 +64,7 @@ export class Buildings {
         initShalash();
         initTorch();
         initWatchtower();
+        initPalisade();
         AudioSystem.load(placingSound);
         AudioSystem.load(repairHammerSound);
     }
@@ -92,7 +97,7 @@ export class Buildings {
     static restore(items: SavedBuilding[]): void {
         Buildings.all = [];
         items.forEach(item => {
-            const type = Buildings.available.find(t => t.key === item.type);
+            const type = Buildings.allTypes.find(t => t.key === item.type);
             if (type && Number.isFinite(item.col) && Number.isFinite(item.row)) {
                 const b = Buildings.addBuilding(type, item.col, item.row, true);
                 if (Number.isFinite(item.health)) {
@@ -257,6 +262,17 @@ export class Buildings {
         Buildings.notify();
     }
 
+    /** Повернуть размещаемое строение (R): частокол поперёк ↔ вдоль экрана. true — повернули */
+    static rotatePlacing(): boolean {
+        const rotated = Buildings.placing?.rotated;
+        if (!rotated) {
+            return false;
+        }
+        Buildings.placing = rotated;
+        Buildings.notify();
+        return true;
+    }
+
     static cancelPlacing(): void {
         if (Planting.placing) {
             Planting.cancelPlacing();
@@ -338,6 +354,38 @@ export class Buildings {
         building.isMoving = true;
     }
 
+    /**
+     * Выстрел с земли из (x1, y1) в (x2, y2) (точки на земле: ноги стрелка и цели) упирается в частокол.
+     * Стрелок или цель вплотную у стены — отрезок задевает её основание, значит тоже нельзя.
+     */
+    static isShotBlocked(x1: number, y1: number, x2: number, y2: number): boolean {
+        return Buildings.all.some(b => b.type.blocksShots && !b.isMoving && Buildings.segmentHitsRect(x1, y1, x2, y2, b.footprint));
+    }
+
+    /** Отрезок пересекает прямоугольник (отсечение Лианга — Барски) */
+    private static segmentHitsRect(x1: number, y1: number, x2: number, y2: number, r: Rect): boolean {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        let t0 = 0;
+        let t1 = 1;
+        const clip = (p: number, q: number): boolean => {
+            if (p === 0) {
+                return q >= 0;
+            }
+            const t = q / p;
+            if (p < 0) {
+                if (t > t1) return false;
+                if (t > t0) t0 = t;
+            }
+            else {
+                if (t < t0) return false;
+                if (t < t1) t1 = t;
+            }
+            return true;
+        };
+        return clip(-dx, x1 - r.left) && clip(dx, r.right - x1) && clip(-dy, y1 - r.top) && clip(dy, r.bottom - y1);
+    }
+
     /** Точка непроходима для животных (внутри основания строения) */
     static isPointBlocked(px: number, py: number): boolean {
         return Buildings.all.some(b => !b.isMoving && b.containsPoint(px, py));
@@ -416,6 +464,7 @@ export class Buildings {
                     Buildings.clearUnder(footprint);
                     moving.col = col;
                     moving.row = row;
+                    moving.type = type; //частокол могли повернуть (R)
                     Buildings.onPlaced(moving, null);
                     Buildings.save();
                     Buildings.cancelPlacing();
@@ -437,6 +486,13 @@ export class Buildings {
         }
 
         return true;
+    }
+
+    /** Призрак размещаемого строения: тип и клетка под курсором (null — не размещаем строение) */
+    static get placingGhost(): { type: BuildingType; col: number; row: number } | null {
+        const type = Buildings.placing;
+        const pointer = Buildings._pointer;
+        return type && pointer ? { type, ...Buildings.getCell(type, pointer.x, pointer.y) } : null;
     }
 
     /** Сетка, подсветка основания и полупрозрачный призрак строения (в координатах мира) */

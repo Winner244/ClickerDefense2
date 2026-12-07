@@ -365,6 +365,11 @@ export class Villager {
         Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage);
     }
 
+    /** Выстрел с земли по цели упирается в частокол (с вышки стреляют поверх) */
+    protected isShotBlockedTo(animal: Animal): boolean {
+        return Buildings.isShotBlocked(this.footX, this.footY, animal.centerX, animal.y + animal.height);
+    }
+
     /** Удар в ближнем бою */
     protected meleeStrike(animal: Animal): void {
         AudioSystem.playAt(this.footX, this.footY, swordAttackSound, 100, 1, true);
@@ -1354,6 +1359,28 @@ export class Villager {
             this._isAiming = true;
             this._actionMs = 0;
         }
+    }
+
+    /** Радиус стрельбы с вышки (выбрана ПКМ или размещается): круг вокруг лука стрелка на площадке */
+    static drawTowerRange(b: Building): void {
+        const stand = b.towerStand;
+        if (!stand) {
+            return;
+        }
+        const r = Villager.TOWER_SHOOT_RANGE;
+        const cx = stand.x;
+        const cy = stand.y - Villager.HEIGHT * 0.6; //лук на уровне груди стрелка
+        const ctx = Draw.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 220, 120, 0.10)';
+        ctx.fill();
+        ctx.lineWidth = 3 / Camera.zoom;
+        ctx.strokeStyle = 'rgba(255, 220, 120, 0.85)';
+        ctx.setLineDash([16 / Camera.zoom, 10 / Camera.zoom]);
+        ctx.stroke();
+        ctx.restore();
     }
 
     // ---------- песочница (/sandbox) ----------
@@ -2430,7 +2457,10 @@ export class Villager {
                     break;
                 }
                 const dist = Math.hypot(animal.centerX - this.footX, animal.centerY - (this.footY - this.height * 0.55));
-                if (dist > this.shootRange) {
+                if (this.isShotBlockedTo(animal)) {
+                    this.moveTo(animal.centerX, animal.y + animal.height, drawsDiffMs, 40); //частокол мешает — обходим, пока не откроется выстрел
+                }
+                else if (dist > this.shootRange) {
                     this.moveTo(animal.centerX, animal.y + animal.height, drawsDiffMs, this.shootRange * 0.8);
                 }
                 else {
@@ -2449,6 +2479,11 @@ export class Villager {
                 }
                 if (animal.isPredator && this.canMelee && (!this.canShoot || this.distanceTo(animal) <= this.meleeRange)) {
                     this.engageMelee(animal); //хищник сам добежал вплотную — за меч
+                    break;
+                }
+                if (this.isShotBlockedTo(animal)) {
+                    this._isAiming = false; //цель ушла за частокол — сквозь него не стреляют
+                    task.phase = 'chase';
                     break;
                 }
                 this._actionMs += drawsDiffMs;

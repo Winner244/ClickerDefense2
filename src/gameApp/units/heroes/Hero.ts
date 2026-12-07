@@ -409,8 +409,8 @@ export class Hero extends Villager {
     private wizardLogic(drawsDiffMs: number): void {
         this._lightningMs = Math.min(Hero.LIGHTNING_MS, this._lightningMs + drawsDiffMs);
         const target = this.fightTarget;
-        if (!target || this.distanceTo(target) > this.shootRange * 1.1) {
-            return;
+        if (!target || this.distanceTo(target) > this.shootRange * 1.1 || this.isShotBlockedTo(target)) {
+            return; //молния, как и стрелы, сквозь частокол не бьёт
         }
         if (this._lightningMs >= Hero.LIGHTNING_MS) {
             this._lightningMs = 0;
