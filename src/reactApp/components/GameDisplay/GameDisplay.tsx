@@ -19,6 +19,7 @@ import ActionsPanel from '../ActionsPanel/ActionsPanel';
 import BuildingDialog from '../BuildingDialog/BuildingDialog';
 import CreatureDialog from '../CreatureDialog/CreatureDialog';
 import PlantDialog from '../PlantDialog/PlantDialog';
+import HeroDialogs from '../HeroDialogs/HeroDialogs';
 import MapMoveHint from '../MapMoveHint/MapMoveHint';
 import DayNightIndicator from '../DayNightIndicator/DayNightIndicator';
 import GameLog from '../GameLog/GameLog';
@@ -221,6 +222,7 @@ class GameDisplay extends React.Component<Props, State> {
             {this.props.hideTopHeader ? null : <BuildingDialog />}
             {this.props.hideTopHeader ? null : <CreatureDialog />}
             {this.props.hideTopHeader ? null : <PlantDialog />}
+            {this.props.hideTopHeader ? null : <HeroDialogs />}
             {this.props.hideTopHeader ? null : <MapMoveHint />}
             {this.props.hideTopHeader ? null : <GameLog />}
             {this.props.hideTopHeader ? null : <DevPanel />}

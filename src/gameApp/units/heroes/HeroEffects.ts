@@ -1,0 +1,258 @@
+import { Draw } from '../../gameSystems/Draw';
+import { AudioSystem } from '../../gameSystems/AudioSystem';
+import { Animal } from '../../animals/Animal';
+import { Animals } from '../../animals/Animals';
+
+import explosionSound from '../../../assets/sounds/explosion.mp3';
+import arrowStrikeSound from '../../../assets/sounds/arrow_strike.mp3';
+
+type Projectile = { kind: 'projectile'; shot: 'fireball' | 'bullet'; x: number; y: number; target: Animal; damage: number; shooter: object; ms: number };
+type Bolt = { kind: 'bolt'; points: { x: number; y: number }[]; ms: number; life: number };
+type Meteor = { kind: 'meteor'; tx: number; ty: number; ms: number; damage: number; shooter: object };
+type Burst = { kind: 'burst'; x: number; y: number; ms: number; life: number; radius: number; color: string };
+type Beam = { kind: 'beam'; x1: number; y1: number; x2: number; y2: number; ms: number; life: number; color: string };
+type Ring = { kind: 'ring'; x: number; y: number; ms: number; life: number; radius: number; color: string };
+type Cloud = { kind: 'cloud'; x: number; y: number; ms: number; life: number; puffs: { dx: number; dy: number; r: number }[] };
+
+type Effect = Projectile | Bolt | Meteor | Burst | Beam | Ring | Cloud;
+
+/** Эффекты умений героев: огненный шар, пуля, молния, метеор, лучи лечения, кольца бафов, тёмное облако - единичный статичный класс */
+export class HeroEffects {
+    private static readonly FIREBALL_SPEED: number = 650; //px/с
+    private static readonly BULLET_SPEED: number = 1600;
+    private static readonly METEOR_FALL_MS: number = 750;
+    static readonly METEOR_RADIUS: number = 170; //радиус взрыва метеора
+
+    private static _all: Effect[] = [];
+
+    static init(): void {
+        HeroEffects._all = [];
+        AudioSystem.load(explosionSound);
+        AudioSystem.load(arrowStrikeSound);
+    }
+
+    static fireball(x: number, y: number, target: Animal, damage: number, shooter: object): void {
+        HeroEffects._all.push({ kind: 'projectile', shot: 'fireball', x, y, target, damage, shooter, ms: 0 });
+    }
+
+    static bullet(x: number, y: number, target: Animal, damage: number, shooter: object): void {
+        AudioSystem.playAt(x, y, explosionSound, 35, 1.8, true);
+        HeroEffects._all.push({ kind: 'burst', x, y, ms: 0, life: 160, radius: 22, color: '255, 220, 140' });
+        HeroEffects._all.push({ kind: 'projectile', shot: 'bullet', x, y, target, damage, shooter, ms: 0 });
+    }
+
+    /** Молния: мгновенный урон, ломаная линия от посоха до цели */
+    static lightning(x: number, y: number, target: Animal, damage: number, shooter: object): void {
+        const tx = target.centerX;
+        const ty = target.centerY;
+        const points = [{ x, y }];
+        const steps = 9;
+        for (let i = 1; i < steps; i++) {
+            const k = i / steps;
+            const jitter = 26 * Math.sin(k * Math.PI);
+            points.push({ x: x + (tx - x) * k + (Math.random() - 0.5) * jitter * 2, y: y + (ty - y) * k + (Math.random() - 0.5) * jitter * 2 });
+        }
+        points.push({ x: tx, y: ty });
+        HeroEffects._all.push({ kind: 'bolt', points, ms: 0, life: 280 });
+        HeroEffects._all.push({ kind: 'burst', x: tx, y: ty, ms: 0, life: 300, radius: 50, color: '170, 210, 255' });
+        AudioSystem.playAt(tx, ty, arrowStrikeSound, 80, 0.6, true);
+        target.onMeleeHit(damage, tx, ty, shooter);
+    }
+
+    /** Метеор падает с неба на цель и взрывается: урон всем монстрам в радиусе */
+    static meteor(target: Animal, damage: number, shooter: object): void {
+        HeroEffects._all.push({ kind: 'meteor', tx: target.centerX, ty: target.y + target.height * 0.8, ms: 0, damage, shooter });
+    }
+
+    static healBeam(x1: number, y1: number, x2: number, y2: number): void {
+        HeroEffects._all.push({ kind: 'beam', x1, y1, x2, y2, ms: 0, life: 450, color: '255, 235, 120' });
+        HeroEffects._all.push({ kind: 'burst', x: x2, y: y2, ms: 0, life: 500, radius: 45, color: '255, 240, 150' });
+    }
+
+    static ring(x: number, y: number, radius: number, color: string): void {
+        HeroEffects._all.push({ kind: 'ring', x, y, ms: 0, life: 900, radius, color });
+    }
+
+    static burst(x: number, y: number, radius: number, color: string, life: number = 400): void {
+        HeroEffects._all.push({ kind: 'burst', x, y, ms: 0, life, radius, color });
+    }
+
+    /** Тёмное облако (телепорт тёмного эльфа) */
+    static darkCloud(x: number, y: number): void {
+        const puffs = Array.from({ length: 9 }, () => ({ dx: (Math.random() - 0.5) * 90, dy: -Math.random() * 120, r: 25 + Math.random() * 25 }));
+        HeroEffects._all.push({ kind: 'cloud', x, y, ms: 0, life: 900, puffs });
+    }
+
+    static logic(drawsDiffMs: number): void {
+        const next: Effect[] = [];
+        for (const e of HeroEffects._all) {
+            e.ms += drawsDiffMs;
+            switch (e.kind) {
+                case 'projectile': {
+                    const t = e.target;
+                    if (t.isDowned || t.isRemoved || t.isTamed) {
+                        continue; //цель уже убита — снаряд гаснет
+                    }
+                    const tx = t.centerX;
+                    const ty = t.centerY;
+                    const dist = Math.hypot(tx - e.x, ty - e.y);
+                    const step = (e.shot === 'fireball' ? HeroEffects.FIREBALL_SPEED : HeroEffects.BULLET_SPEED) * drawsDiffMs / 1000;
+                    if (dist <= step + 10) {
+                        t.onMeleeHit(e.damage, tx, ty, e.shooter);
+                        if (e.shot === 'fireball') {
+                            next.push({ kind: 'burst', x: tx, y: ty, ms: 0, life: 380, radius: 60, color: '255, 140, 40' });
+                            AudioSystem.playAt(tx, ty, explosionSound, 40, 1.4, true);
+                        }
+                        continue;
+                    }
+                    e.x += (tx - e.x) / dist * step;
+                    e.y += (ty - e.y) / dist * step;
+                    next.push(e);
+                    continue;
+                }
+                case 'meteor':
+                    if (e.ms >= HeroEffects.METEOR_FALL_MS) {
+                        HeroEffects.explodeMeteor(e);
+                        next.push({ kind: 'burst', x: e.tx, y: e.ty, ms: 0, life: 650, radius: HeroEffects.METEOR_RADIUS, color: '255, 120, 30' });
+                        next.push({ kind: 'ring', x: e.tx, y: e.ty, ms: 0, life: 600, radius: HeroEffects.METEOR_RADIUS * 1.1, color: '255, 180, 80' });
+                        continue;
+                    }
+                    next.push(e);
+                    continue;
+                default:
+                    if (e.ms < e.life) {
+                        next.push(e);
+                    }
+            }
+        }
+        HeroEffects._all = next;
+    }
+
+    private static explodeMeteor(e: Meteor): void {
+        AudioSystem.playAt(e.tx, e.ty, explosionSound, 100, 1, true);
+        Animals.all
+            .filter(a => a.isPredator && !a.isTamed && !a.isDowned && !a.isRemoved
+                && Math.hypot(a.centerX - e.tx, a.y + a.height * 0.8 - e.ty) <= HeroEffects.METEOR_RADIUS + a.width * 0.3)
+            .forEach(a => a.onMeleeHit(e.damage, a.centerX, a.centerY, e.shooter));
+    }
+
+    /** Рисуется поверх мира без затемнения ночью (эффекты светятся сами) */
+    static draw(): void {
+        const ctx = Draw.ctx;
+        ctx.save();
+        for (const e of HeroEffects._all) {
+            switch (e.kind) {
+                case 'projectile':
+                    if (e.shot === 'fireball') {
+                        HeroEffects.drawGlow(ctx, e.x, e.y, 30, '255, 150, 40', 1);
+                        HeroEffects.drawGlow(ctx, e.x, e.y, 12, '255, 245, 200', 1);
+                    }
+                    else {
+                        HeroEffects.drawGlow(ctx, e.x, e.y, 7, '255, 230, 160', 1);
+                    }
+                    break;
+                case 'bolt': {
+                    const alpha = 1 - e.ms / e.life;
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.lineJoin = 'round';
+                    [[10, `rgba(120, 170, 255, ${alpha * 0.45})`], [3, `rgba(235, 245, 255, ${alpha})`]].forEach(([w, c]) => {
+                        ctx.beginPath();
+                        e.points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+                        ctx.lineWidth = w as number;
+                        ctx.strokeStyle = c as string;
+                        ctx.stroke();
+                    });
+                    ctx.globalCompositeOperation = 'source-over';
+                    break;
+                }
+                case 'meteor': {
+                    const k = Math.min(1, e.ms / HeroEffects.METEOR_FALL_MS);
+                    const x = e.tx + (1 - k) * 260;
+                    const y = e.ty - (1 - k) * 900;
+                    HeroEffects.drawGlow(ctx, e.tx, e.ty, 40 + 80 * k, '255, 100, 20', 0.35 * k); //тень-отблеск на земле
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.strokeStyle = 'rgba(255, 150, 60, 0.5)';
+                    ctx.lineWidth = 26;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(x + 90, y - 300);
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                    ctx.globalCompositeOperation = 'source-over';
+                    HeroEffects.drawGlow(ctx, x, y, 55, '255, 120, 30', 1);
+                    ctx.fillStyle = '#3a2418';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                    HeroEffects.drawGlow(ctx, x, y, 18, '255, 220, 120', 0.8);
+                    break;
+                }
+                case 'burst': {
+                    const k = e.ms / e.life;
+                    HeroEffects.drawGlow(ctx, e.x, e.y, e.radius * (0.6 + 0.6 * k), e.color, 1 - k);
+                    break;
+                }
+                case 'beam': {
+                    const alpha = 1 - e.ms / e.life;
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.lineCap = 'round';
+                    [[16, 0.35], [5, 1]].forEach(([w, a]) => {
+                        ctx.beginPath();
+                        ctx.moveTo(e.x1, e.y1);
+                        ctx.lineTo(e.x2, e.y2);
+                        ctx.lineWidth = w;
+                        ctx.strokeStyle = `rgba(${e.color}, ${alpha * a})`;
+                        ctx.stroke();
+                    });
+                    ctx.globalCompositeOperation = 'source-over';
+                    break;
+                }
+                case 'ring': {
+                    const k = e.ms / e.life;
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.beginPath();
+                    ctx.ellipse(e.x, e.y, e.radius * k, e.radius * k * 0.5, 0, 0, Math.PI * 2);
+                    ctx.lineWidth = 10 * (1 - k) + 2;
+                    ctx.strokeStyle = `rgba(${e.color}, ${1 - k})`;
+                    ctx.stroke();
+                    ctx.globalCompositeOperation = 'source-over';
+                    break;
+                }
+                case 'cloud': {
+                    const k = e.ms / e.life;
+                    const alpha = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+                    e.puffs.forEach(p => {
+                        const r = p.r * (0.7 + k * 0.8);
+                        const g = ctx.createRadialGradient(e.x + p.dx, e.y + p.dy - k * 30, 0, e.x + p.dx, e.y + p.dy - k * 30, r);
+                        g.addColorStop(0, `rgba(30, 10, 45, ${0.85 * alpha})`);
+                        g.addColorStop(1, 'rgba(30, 10, 45, 0)');
+                        ctx.fillStyle = g;
+                        ctx.beginPath();
+                        ctx.arc(e.x + p.dx, e.y + p.dy - k * 30, r, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                    break;
+                }
+            }
+        }
+        ctx.restore();
+    }
+
+    /** Светящееся пятно (аддитивно) */
+    static drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, rgb: string, alpha: number): void {
+        if (alpha <= 0 || radius <= 0) {
+            return;
+        }
+        const prev = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+        g.addColorStop(0.4, `rgba(${rgb}, ${alpha * 0.5})`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = prev;
+    }
+}

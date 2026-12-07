@@ -192,15 +192,15 @@ export class Villager {
     isSelected: boolean = false;
     lastDroppedLoad: DroppedLoad | null = null; //последняя брошенная ноша (вернуть в руки при отмене приказа)
 
-    private _task: Task = { kind: 'idle' };
+    protected _task: Task = { kind: 'idle' };
     private _carry: Carry | null = null;
-    private _faceX: number = -1; //куда смотрит (вектор)
-    private _faceY: number = 1;
-    private _isMoving: boolean = false;
-    private _walkMs: number = 0; //для покачивания при ходьбе
-    private _actionMs: number = 0; //таймер текущего действия (удар, сбор, прицеливание)
-    private _isAiming: boolean = false;
-    private _isMeleeReady: boolean = false; //в ближнем бою: дошёл до хищника, топор поднят
+    protected _faceX: number = -1; //куда смотрит (вектор)
+    protected _faceY: number = 1;
+    protected _isMoving: boolean = false;
+    protected _walkMs: number = 0; //для покачивания при ходьбе
+    protected _actionMs: number = 0; //таймер текущего действия (удар, сбор, прицеливание)
+    protected _isAiming: boolean = false;
+    protected _isMeleeReady: boolean = false; //в ближнем бою: дошёл до хищника, топор поднят
     /** Приручаемый хищник: житель охотится (его не трогает) и каждый добытый кусок мяса несёт ему, пока не приручится */
     private _tameTarget: Animal | null = null;
 
@@ -240,7 +240,136 @@ export class Villager {
 
     readonly logKey: string = 'Villager';
     readonly isOurs: boolean = true;
-    private _noDamageMs: number = 0; //сколько мс прошло с последнего урона
+
+    // ---------- характеристики (герои переопределяют) ----------
+
+    /** Бафы целителя: прибавка к атаке/скорости и снижение получаемого урона (доли), оставшееся время (мс) */
+    buffAttack: number = 0;
+    buffDefense: number = 0;
+    buffSpeed: number = 0;
+    buffAttackMs: number = 0;
+    buffDefenseMs: number = 0;
+    buffSpeedMs: number = 0;
+
+    /** Наложить баф на время ms (сильнее/дольше заменяет слабее) */
+    applyBuff(kind: 'attack' | 'defense' | 'speed', value: number, ms: number): void {
+        switch (kind) {
+            case 'attack': this.buffAttack = Math.max(this.buffAttack, value); this.buffAttackMs = Math.max(this.buffAttackMs, ms); break;
+            case 'defense': this.buffDefense = Math.max(this.buffDefense, value); this.buffDefenseMs = Math.max(this.buffDefenseMs, ms); break;
+            case 'speed': this.buffSpeed = Math.max(this.buffSpeed, value); this.buffSpeedMs = Math.max(this.buffSpeedMs, ms); break;
+        }
+    }
+
+    private buffLogic(drawsDiffMs: number): void {
+        this.buffAttackMs = Math.max(0, this.buffAttackMs - drawsDiffMs);
+        this.buffDefenseMs = Math.max(0, this.buffDefenseMs - drawsDiffMs);
+        this.buffSpeedMs = Math.max(0, this.buffSpeedMs - drawsDiffMs);
+        if (this.buffAttackMs <= 0) {
+            this.buffAttack = 0;
+        }
+        if (this.buffDefenseMs <= 0) {
+            this.buffDefense = 0;
+        }
+        if (this.buffSpeedMs <= 0) {
+            this.buffSpeed = 0;
+        }
+    }
+
+    get hasBuff(): boolean {
+        return this.buffAttack > 0 || this.buffDefense > 0 || this.buffSpeed > 0;
+    }
+
+    /** Лечение (целитель): прибавить здоровье, не выше максимума. Возвращает, сколько вылечено */
+    heal(amount: number): number {
+        if (this.isDead || amount <= 0) {
+            return 0;
+        }
+        const before = this.health;
+        this.health = Math.min(this.maxHealth, this.health + amount);
+        const healed = this.health - before;
+        if (healed > 0.05) {
+            Labels.createHealLabel(this.footX, this.y + this.height * 0.3, '+' + healed.toFixed(1), 2000);
+        }
+        return healed;
+    }
+
+    get maxHealth(): number {
+        return Villager.HEALTH_MAX;
+    }
+
+    get moveSpeed(): number {
+        return Villager.SPEED * (1 + this.buffSpeed);
+    }
+
+    get meleeDamage(): number {
+        return Villager.MELEE_DAMAGE * (1 + this.buffAttack);
+    }
+
+    get rangedDamage(): number {
+        return 1 + this.buffAttack;
+    }
+
+    get swingMs(): number {
+        return Villager.SWING_MS;
+    }
+
+    get aimMs(): number {
+        return Villager.AIM_MS;
+    }
+
+    get meleeRange(): number {
+        return Villager.MELEE_RANGE;
+    }
+
+    get shootRange(): number {
+        return Villager.SHOOT_RANGE;
+    }
+
+    /** С какого расстояния сам нападает на ночного монстра */
+    get alertRadius(): number {
+        return Villager.MONSTER_ALERT_RADIUS;
+    }
+
+    get canMelee(): boolean {
+        return true;
+    }
+
+    get canShoot(): boolean {
+        return true;
+    }
+
+    /** Вступает в бой (целитель — нет) */
+    get isFighter(): boolean {
+        return true;
+    }
+
+    /** Ест из хранилища */
+    get isEater(): boolean {
+        return true;
+    }
+
+    /** Житель-работник: на ночь уходит домой, днём сам чинит строения, разделывает добычу (герой — нет) */
+    get isWorker(): boolean {
+        return true;
+    }
+
+    /** Урон с учётом защиты (баф целителя) */
+    protected takenDamage(damage: number): number {
+        return damage * (1 - this.buffDefense);
+    }
+
+    /** Выстрел по цели (по умолчанию — стрела из лука) */
+    protected shootAt(animal: Animal): void {
+        const from = this.bowPoint;
+        Arrows.shoot(from.x, from.y, animal, this, this.rangedDamage);
+    }
+
+    /** Удар в ближнем бою */
+    protected meleeStrike(animal: Animal): void {
+        AudioSystem.playAt(this.footX, this.footY, swordAttackSound, 100, 1, true);
+        animal.onMeleeHit(this.meleeDamage, animal.centerX, animal.centerY, this);
+    }
+    protected _noDamageMs: number = 0; //сколько мс прошло с последнего урона
     private _monsterScanMs: number = 0;
     private _hungerMs: number = 0; //сколько мс прошло с последней еды
     private _isStarving: boolean = false; //пора есть, а еды в хранилище нет — здоровье падает
@@ -380,7 +509,7 @@ export class Villager {
         if (typeof s.id === 'string' && s.id) {
             this.id = s.id;
         }
-        this.health = Math.max(0.1, Math.min(Villager.HEALTH_MAX, s.health));
+        this.health = Math.max(0.1, Math.min(this.maxHealth, s.health));
         this._hungerMs = Number.isFinite(s.hungerMs) ? Math.max(0, s.hungerMs!) : 0;
         this._faceX = s.faceX;
         this._faceY = s.faceY;
@@ -514,7 +643,7 @@ export class Villager {
 
     /** Попадание курсора по жителю (по телу, без пустых краёв картинки) */
     /** Рамка нарисованного кадра без пустых краёв (мир) — по ней наведение и клик; null — кадр ещё не рисовался */
-    private _hitRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
+    protected _hitRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
 
     containsPoint(px: number, py: number): boolean {
         const r = this._hitRect;
@@ -525,7 +654,7 @@ export class Villager {
         return px >= r.x1 && px <= r.x2 && py >= r.y1 && py <= r.y2;
     }
 
-    private updateHitRect(img: HTMLImageElement, fw: number, frame: number, w: number, h: number, flip: number, scaleY: number, bob: number): void {
+    protected updateHitRect(img: HTMLImageElement, fw: number, frame: number, w: number, h: number, flip: number, scaleY: number, bob: number): void {
         const rect = ContentBounds.get(img, fw * frame, 0, fw, img.height);
         if (!rect) {
             this._hitRect = null;
@@ -710,7 +839,7 @@ export class Villager {
      * живых ищем, только если таких туш поблизости нет.
      */
     private findNearestPrey(): Animal | null {
-        const canFightPredators = this.health >= Villager.HEALTH_MAX;
+        const canFightPredators = this.health >= this.maxHealth;
         let bestCarcass: Animal | null = null;
         let bestCarcassDist = Villager.HUNT_SEARCH_RADIUS;
         let bestAlive: Animal | null = null;
@@ -767,7 +896,7 @@ export class Villager {
         const dist = this.distanceTo(current);
         let next: Animal | null = null;
         if (!current.isPredator) {
-            if (this.health >= Villager.HEALTH_MAX) {
+            if (this.health >= this.maxHealth) {
                 next = this.findNearestAlive(true, dist);
             }
         }
@@ -802,6 +931,9 @@ export class Villager {
      * с рассветом — возвращаются к тому, чем занимались. Бой с хищником не прерывается.
      */
     private nightRoutine(): void {
+        if (!this.isWorker) {
+            return; //герой ночью не уходит домой
+        }
         if (DayNight.isNight) {
             if (this._isNightMode) {
                 return;
@@ -1182,7 +1314,7 @@ export class Villager {
             this.releaseAnimal();
             this._task = { kind: 'idle' };
         }
-        const step = Villager.SPEED * (isRun ? 2 : 1) * drawsDiffMs / 1000;
+        const step = this.moveSpeed * (isRun ? 2 : 1) * drawsDiffMs / 1000;
         const sx = dirX / len * step;
         const sy = dirY / len * step;
         if (isSolid && !this.isStaticBlocked(this.footX, this.footY)) {
@@ -1329,7 +1461,7 @@ export class Villager {
 
     debugHeal(): void {
         if (!this.isDead) {
-            this.health = Villager.HEALTH_MAX;
+            this.health = this.maxHealth;
         }
     }
 
@@ -1362,6 +1494,7 @@ export class Villager {
         if (this.isDead) {
             return;
         }
+        damage = this.takenDamage(damage);
         this.health = Math.max(0, this.health - damage);
         this._noDamageMs = 0;
         Labels.createDamageLabel(this.footX, this.y + this.height * 0.3, '-' + damage.toFixed(1), 3000);
@@ -1411,7 +1544,7 @@ export class Villager {
      * подошёл ближе MONSTER_ALERT_RADIUS или ломает строение ближе MONSTER_BUILDING_ALERT_RADIUS.
      * После боя житель вернётся к прерванному делу. true — вступил в бой.
      */
-    private monsterAlertLogic(drawsDiffMs: number): boolean {
+    protected monsterAlertLogic(drawsDiffMs: number): boolean {
         this._monsterScanMs += drawsDiffMs;
         if (this._monsterScanMs < Villager.MONSTER_SCAN_MS) {
             return false;
@@ -1431,7 +1564,7 @@ export class Villager {
                 continue;
             }
             const dist = this.distanceTo(a);
-            let isAlert = dist <= Villager.MONSTER_ALERT_RADIUS;
+            let isAlert = dist <= this.alertRadius;
             if (!isAlert) {
                 const b = a.attackedBuilding;
                 if (b) {
@@ -1467,13 +1600,14 @@ export class Villager {
      * Вступить в бой с хищником/монстром: isMelee — сразу мечом (подошёл вплотную), иначе из лука
      * (меч достанем, только если он сам подойдёт ближе MELEE_RANGE)
      */
-    private engageFight(predator: Animal, isMelee: boolean): void {
+    protected engageFight(predator: Animal, isMelee: boolean): void {
         if (this.isOnTower) {
             return; //на вышке не отвлекается: стреляет сам
         }
-        if (predator.isDowned || predator.isRemoved || predator.isTamed) {
+        if (predator.isDowned || predator.isRemoved || predator.isTamed || !this.isFighter) {
             return;
         }
+        isMelee = this.canMelee && (isMelee || !this.canShoot);
         const task = this._task;
         if (task.kind === 'hunt' && task.animal === predator) {
             task.isFight = true;
@@ -1516,13 +1650,13 @@ export class Villager {
     }
 
     /** Расстояние от ног жителя до центра животного */
-    private distanceTo(animal: Animal): number {
+    protected distanceTo(animal: Animal): number {
         return Math.hypot(animal.centerX - this.footX, animal.centerY - (this.footY - this.height * 0.3));
     }
 
     // ---------- движение ----------
 
-    private face(tx: number, ty: number): void {
+    protected face(tx: number, ty: number): void {
         const dx = tx - this.footX;
         const dy = ty - this.footY;
         if (Math.hypot(dx, dy) > 1) {
@@ -1676,7 +1810,7 @@ export class Villager {
      * Шаг к точке (с обходом препятствий по пути). true — дошёл или дойти нельзя (тогда _gaveUp = true).
      * Если цель недостижима, житель доходит до ближайшей свободной точки и стоит, а не дёргается на месте.
      */
-    private moveTo(tx: number, ty: number, drawsDiffMs: number, stopDistance: number = 4): boolean {
+    protected moveTo(tx: number, ty: number, drawsDiffMs: number, stopDistance: number = 4): boolean {
         if (this._moveTask !== this._task || Math.hypot(tx - this._pathGoalX, ty - this._pathGoalY) > Villager.REPATH_GOAL_SHIFT) {
             this.resetGiveUp();
             this._unreachableMs = 0;
@@ -1720,7 +1854,7 @@ export class Villager {
         const beforeY = this.footY;
         this.stepTowards(wp.x, wp.y, tx, drawsDiffMs);
         const moved = Math.hypot(this.footX - beforeX, this.footY - beforeY);
-        const expected = Villager.SPEED * drawsDiffMs / 1000;
+        const expected = this.moveSpeed * drawsDiffMs / 1000;
         this._stuckMs = moved < expected * 0.3 ? this._stuckMs + drawsDiffMs : 0;
         // топчемся на месте (упёрлись, скользим туда-сюда) — дальше не идём
         if (Math.hypot(this.footX - this._anchorX, this.footY - this._anchorY) > Villager.GIVEUP_RADIUS) {
@@ -1786,7 +1920,7 @@ export class Villager {
         if (dist < 0.5) {
             return false;
         }
-        const step = Math.min(dist, Villager.SPEED * drawsDiffMs / 1000);
+        const step = Math.min(dist, this.moveSpeed * drawsDiffMs / 1000);
         const sx = dx / dist * step;
         const sy = dy / dist * step;
         const tx0 = finalX;
@@ -1886,7 +2020,7 @@ export class Villager {
 
     /** Раз в 5 секунд житель ест из общего хранилища; нет еды — здоровье медленно падает, появилась — он ест и снова лечится */
     private hungerLogic(drawsDiffMs: number): void {
-        if (Gamer.isFrozen) {
+        if (Gamer.isFrozen || !this.isEater) {
             return;
         }
         this._hungerMs = Math.min(Villager.EAT_INTERVAL_MS, this._hungerMs + drawsDiffMs);
@@ -1910,6 +2044,7 @@ export class Villager {
     }
 
     logic(drawsDiffMs: number): void {
+        this.buffLogic(drawsDiffMs);
         this._isMoving = false;
         this._isHeading = false;
         this.leaveTower(); //дело сменилось (рассвет, приказ игрока) — спускаемся с вышки
@@ -1924,11 +2059,11 @@ export class Villager {
         if (this.isDead) {
             return;
         }
-        if (!this._isStarving && this.health < Villager.HEALTH_MAX && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
-            this.health = Math.min(Villager.HEALTH_MAX, this.health + Villager.HEALTH_REGEN_PER_SEC * drawsDiffMs / 1000);
+        if (!this._isStarving && this.health < this.maxHealth && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
+            this.health = Math.min(this.maxHealth, this.health + Villager.HEALTH_REGEN_PER_SEC * drawsDiffMs / 1000);
         }
         this.nightRoutine();
-        if (DayNight.isNight && this.isHuntingAtNight) {
+        if (DayNight.isNight && this.isWorker && this.isHuntingAtNight) {
             this.goHomeForNight();
             return;
         }
@@ -1988,7 +2123,7 @@ export class Villager {
                 this.towerLogic(task, drawsDiffMs);
                 break;
         }
-        if (this._task.kind === 'idle' && !DayNight.isNight) {
+        if (this._task.kind === 'idle' && !DayNight.isNight && this.isWorker) {
             this._repairScanMs += drawsDiffMs;
             if (this._repairScanMs >= Villager.REPAIR_SCAN_MS) {
                 this._repairScanMs = 0;
@@ -2172,6 +2307,16 @@ export class Villager {
     private huntLogic(task: Extract<Task, { kind: 'hunt' }>, drawsDiffMs: number): void {
         const animal = task.animal;
         const fb = this._fightBack;
+        if (!this.isWorker && (animal.isDowned || animal.isRemoved || animal.isTamed)) {
+            //герой не разделывает туши и не охотится дальше: цель убита — возвращается туда, где стоял
+            if (fb && fb.fight === task) {
+                this.resumeAfterFight(fb.back);
+            }
+            else {
+                this.stop();
+            }
+            return;
+        }
         if (fb && fb.fight !== task) {
             this._fightBack = null; //задание сменилось (приказ игрока, закат) — возвращаться некуда
         }
@@ -2226,13 +2371,13 @@ export class Villager {
                     task.phase = 'toCarcass';
                     break;
                 }
-                if (animal.isPredator && this.distanceTo(animal) <= Villager.MELEE_RANGE) {
+                if (animal.isPredator && this.canMelee && (!this.canShoot || this.distanceTo(animal) <= this.meleeRange)) {
                     this.engageMelee(animal);
                     break;
                 }
                 const dist = Math.hypot(animal.centerX - this.footX, animal.centerY - (this.footY - this.height * 0.55));
-                if (dist > Villager.SHOOT_RANGE) {
-                    this.moveTo(animal.centerX, animal.y + animal.height, drawsDiffMs, Villager.SHOOT_RANGE * 0.8);
+                if (dist > this.shootRange) {
+                    this.moveTo(animal.centerX, animal.y + animal.height, drawsDiffMs, this.shootRange * 0.8);
                 }
                 else {
                     task.phase = 'aim';
@@ -2248,14 +2393,13 @@ export class Villager {
                     task.phase = 'toCarcass';
                     break;
                 }
-                if (animal.isPredator && this.distanceTo(animal) <= Villager.MELEE_RANGE) {
+                if (animal.isPredator && this.canMelee && (!this.canShoot || this.distanceTo(animal) <= this.meleeRange)) {
                     this.engageMelee(animal); //хищник сам добежал вплотную — за меч
                     break;
                 }
                 this._actionMs += drawsDiffMs;
-                if (this._isAiming && this._actionMs >= Villager.AIM_MS) {
-                    const from = this.bowPoint;
-                    Arrows.shoot(from.x, from.y, animal, this);
+                if (this._isAiming && this._actionMs >= this.aimMs) {
+                    this.shootAt(animal);
                     this._isAiming = false;
                     this._actionMs = 0;
                 }
@@ -2270,7 +2414,7 @@ export class Villager {
                     break;
                 }
                 const dist = this.distanceTo(animal);
-                if (dist > Villager.MELEE_RANGE * 1.6) {
+                if (this.canShoot && dist > this.meleeRange * 1.6) {
                     task.phase = 'chase'; //хищник отбежал — снова лук (за ним вплотную не бегаем)
                     this._isMeleeReady = false;
                     break;
@@ -2289,10 +2433,9 @@ export class Villager {
                 }
                 this.face(animal.centerX, this.footY);
                 this._actionMs += drawsDiffMs;
-                if (this._actionMs >= Villager.SWING_MS) {
+                if (this._actionMs >= this.swingMs) {
                     this._actionMs = 0;
-                    AudioSystem.playAt(this.footX, this.footY, swordAttackSound, 100, 1, true);
-                    animal.onMeleeHit(Villager.MELEE_DAMAGE, animal.centerX, animal.centerY, this);
+                    this.meleeStrike(animal);
                 }
                 break;
             }
@@ -2531,16 +2674,16 @@ export class Villager {
     }
 
     /** Длительность одного шага (полцикла: от «стоит» через шаг обратно к «стоит») под текущий ракурс */
-    private get walkStepMs(): number {
+    protected get walkStepMs(): number {
         const sector = this.faceSector;
         return (sector === 0 || sector === 4 ? Villager.WALK_FRAME_MS_SIDE : Villager.WALK_FRAME_MS) * 2;
     }
 
-    private static readonly GLOW_PAD: number = 16; //запас по краям под свечение (px исходной картинки)
+    protected static readonly GLOW_PAD: number = 16; //запас по краям под свечение (px исходной картинки)
     private static readonly _glowCache: Map<HTMLImageElement, HTMLCanvasElement> = new Map();
 
     /** Картинка выделенного жителя: светлее и с жёлтым контуром. Фильтр дорогой, поэтому рисуем один раз. */
-    private static getGlowImage(img: HTMLImageElement): HTMLCanvasElement {
+    protected static getGlowImage(img: HTMLImageElement): HTMLCanvasElement {
         let canvas = Villager._glowCache.get(img);
         if (!canvas) {
             // каждый кадр листа — в своей ячейке с запасом pad со всех сторон
@@ -2592,7 +2735,7 @@ export class Villager {
     }
 
     /** Откуда вылетает стрела */
-    private get bowPoint(): { x: number; y: number } {
+    protected get bowPoint(): { x: number; y: number } {
         const len = Math.hypot(this._faceX, this._faceY) || 1;
         const dx = this._faceX / len;
         const dy = this._faceY / len;
@@ -2883,12 +3026,12 @@ export class Villager {
         ctx.restore();
     }
 
-    private drawHealth(): void {
-        if (this.health >= Villager.HEALTH_MAX || this.health <= 0) {
+    protected drawHealth(): void {
+        if (this.health >= this.maxHealth || this.health <= 0) {
             return;
         }
         const w = this.width * 0.6;
-        Draw.drawHealth(this.footX - w / 2, this.y - 4, w, Villager.HEALTH_MAX, this.health, 'red', 'orange', 'black');
+        Draw.drawHealth(this.footX - w / 2, this.y - 4, w, this.maxHealth, this.health, 'red', 'orange', 'black');
     }
 
     /** Ширина одной иконки груза (px мира) */
