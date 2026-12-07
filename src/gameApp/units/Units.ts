@@ -1,5 +1,6 @@
 import { Villager, SavedVillager, VillagerOrder, VillagerCorpse } from './Villager';
 import { Arrows } from './Arrows';
+import { Heroes } from './heroes/Heroes';
 
 import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
@@ -179,6 +180,7 @@ export class Units {
         Units.isLoaded = false;
         Villager.init();
         Arrows.init();
+        Heroes.init();
         window.removeEventListener('beforeunload', Units.save);
         window.addEventListener('beforeunload', Units.save);
     }
@@ -186,6 +188,7 @@ export class Units {
     /** Больше не писать жителей в сохранение (редактор карты: жители в нём — устаревшая копия), до следующего loadSaved */
     static stopSaving(): void {
         Units.isLoaded = false;
+        Heroes.stopSaving();
     }
 
     /** Восстановить жителей (после загрузки карты и строений): место, здоровье, груз и текущее дело */
@@ -218,6 +221,7 @@ export class Units {
             }
         });
         Units.isLoaded = true;
+        Heroes.loadSaved(); //герой — после жителей (он тоже в списке жителей)
     }
 
     static save(): void {
@@ -225,8 +229,9 @@ export class Units {
             return;
         }
         const saved: SavedVillager[] = [];
+        Heroes.save();
         Units.villagers.forEach(v => {
-            if (!v.isDead) {
+            if (!v.isDead && v.isWorker) { //герой сохраняется отдельно
                 saved.push(v.toSaved(Buildings.all.find(b => b.id === v.homeId) ?? null));
             }
         });
@@ -264,7 +269,7 @@ export class Units {
                 const f = b.footprint;
                 const cx = (f.left + f.right) / 2;
                 Units.villagers
-                    .filter(v => v.homeId === null && !v.isDead)
+                    .filter(v => v.homeId === null && !v.isDead && v.isWorker)
                     .sort((a, c) => Math.hypot(a.footX - cx, a.footY - f.bottom) - Math.hypot(c.footX - cx, c.footY - f.bottom))
                     .slice(0, need - own.length)
                     .forEach(v => v.homeId = b.id);
@@ -314,6 +319,11 @@ export class Units {
             Units.respawnMs[id] -= drawsDiffMs;
         });
         Units.villagers.filter(v => v.isDead).forEach(v => {
+            if (Heroes.isHero(v)) {
+                Heroes.onHeroDied(v); //на месте гибели героя — статуя, тела нет
+                Units.remove(v);
+                return;
+            }
             if (v.homeId !== null && !(v.homeId in Units.respawnMs)) {
                 Units.respawnMs[v.homeId] = Units.RESPAWN_MS; //уже идущий таймер не сбрасываем
             }
@@ -323,12 +333,14 @@ export class Units {
         Units.corpses.forEach(c => c.logic(drawsDiffMs));
         Units.corpses = Units.corpses.filter(c => !c.isDone);
         Units.sync();
-        if (!Gamer.isFrozen && Gamer.populationCount.value !== Units.villagers.length) {
-            Gamer.populationCount.value = Units.villagers.length; //население = живые жители, включая бездомных
+        const population = Units.villagers.filter(v => v.isWorker).length;
+        if (!Gamer.isFrozen && Gamer.populationCount.value !== population) {
+            Gamer.populationCount.value = population; //население = живые жители, включая бездомных (герой не считается)
         }
         Villager.crowd = Units.villagers;
         Units.villagers.forEach(v => v.logic(drawsDiffMs));
         Arrows.logic(drawsDiffMs);
+        Heroes.logic(drawsDiffMs);
         if (Units.selectedPets.some(p => !Units.isPetAlive(p))) {
             Units.selectMany(Units.selected, Units.selectedPets.filter(p => Units.isPetAlive(p)));
         }
@@ -414,7 +426,7 @@ export class Units {
 
     /** Живые жители без дела, которые сейчас не выделены */
     static getIdleUnselected(): Villager[] {
-        return Units.villagers.filter(v => !v.isDead && v.isIdle && !v.isSelected);
+        return Units.villagers.filter(v => !v.isDead && v.isIdle && !v.isSelected && v.isWorker);
     }
 
     /** Выделить одного жителя (null — снять выделение) */

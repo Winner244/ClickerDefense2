@@ -16,6 +16,7 @@ type FlyingArrow = {
     angle: number; //радианы
     fadePx: number; //последние столько px полёта стрела растворяется
     shooter: object | null; //кто стрелял (житель); null — игрок
+    damage: number; //урон при попадании
 };
 
 /**
@@ -45,14 +46,14 @@ export class Arrows {
     }
 
     /** Выпустить стрелу в животное: летит в точку на его теле (непрозрачный пиксель текущего кадра), где оно сейчас */
-    static shoot(fromX: number, fromY: number, target: Animal, shooter: object | null = null): void {
+    static shoot(fromX: number, fromY: number, target: Animal, shooter: object | null = null, damage: number = 1): void {
         const aim = target.randomBodyPoint() ?? { x: target.centerX, y: target.centerY };
         const angle = Math.atan2(aim.y - fromY, aim.x - fromX);
         const dist = Math.hypot(aim.x - fromX, aim.y - fromY);
         Arrows.playShotSound(fromX, fromY); //выстрел: клик луком или житель
         Arrows._all.push({
             target, x: fromX, y: fromY, aimX: aim.x, aimY: aim.y, fromX, fromY, angle,
-            fadePx: Math.min(Arrows.FADE_PX, dist * Arrows.FADE_SHARE), shooter,
+            fadePx: Math.min(Arrows.FADE_PX, dist * Arrows.FADE_SHARE), shooter, damage,
         });
     }
 
@@ -77,7 +78,7 @@ export class Arrows {
             return; //цель уже убита другой стрелой или приручена — стрела просто растворилась
         }
         const p = t.randomBodyPoint() ?? { x: t.centerX, y: t.centerY };
-        t.onArrowHit(p.x, p.y, a.angle, a.fromX, a.fromY, a.shooter);
+        t.onArrowHit(p.x, p.y, a.angle, a.fromX, a.fromY, a.shooter, a.damage);
     }
 
     /** Летящие стрелы (поверх объектов); в конце полёта растворяются */

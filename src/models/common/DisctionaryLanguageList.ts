@@ -74,6 +74,34 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         ForgetHint: string,
         NeedHerbalismHint: string
     },
+    Heroes: {
+        SelectTitle: string,
+        SelectHint: string,
+        ChooseButton: string,
+        CloseLabel: string,
+        /** Ключи — типы героев (healer, berserker, wizard, paladin, archer, dwarf, seraphim, darkElf) */
+        Names: { [key: string]: string },
+        Descriptions: { [key: string]: string },
+        /** Короткое описание умений для карточки выбора */
+        Abilities: { [key: string]: string },
+        XpLabel: string,
+        XpHint: string,
+        DefenseLabel: string,
+        LevelShort: string,
+        UpgradeButton: string,
+        XpCost: string,
+        MaxLevel: string,
+        /** attack, health, speed */
+        Stats: { [key: string]: string },
+        /** Умения: ключ «тип.skillN» (healer.skill1 ...) */
+        Skills: { [key: string]: string },
+        StatueTitle: string,
+        StatueText: string,
+        ReviveCostLabel: string,
+        ReviveButton: string,
+        ReviveNightHint: string,
+        ReviveNoResources: string
+    },
     CreatureInfo: {
         CloseLabel: string,
         HealthLabel: string,

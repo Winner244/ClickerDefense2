@@ -7,6 +7,7 @@ import * as SettingsStore from '../../store/SettingsStore';
 
 import { CreatureInfo, CreatureInfoTarget } from '../../../gameApp/gamer/CreatureInfo';
 import { Villager } from '../../../gameApp/units/Villager';
+import { Hero } from '../../../gameApp/units/heroes/Hero';
 import { Wolf } from '../../../gameApp/animals/Wolf';
 import { Hare } from '../../../gameApp/animals/Hare';
 import { SmokeSpider } from '../../../gameApp/animals/SmokeSpider';
@@ -117,7 +118,7 @@ class CreatureDialog extends React.Component<Props, State> {
 
     render() {
         const target = this.state.target;
-        if (!target) {
+        if (!target || target instanceof Hero) { //у героя своё окно (HeroDialogs)
             return null;
         }
 

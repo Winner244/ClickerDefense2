@@ -48,6 +48,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         StarvedText: '{0} starved to death',
         Actors: {
             Player: 'Player',
+            Hero: 'Hero',
             Villager: 'Villager',
             Wolf: 'Wolf',
             TamedWolf: 'Tamed wolf',
@@ -57,6 +58,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         },
         Victims: {
             Villager: 'villager',
+            Hero: 'hero',
             Wolf: 'wolf',
             TamedWolf: 'tamed wolf',
             Hare: 'hare',
@@ -98,6 +100,69 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         ForgetLabel: 'Forget',
         ForgetHint: 'To remove it from the building list',
         NeedHerbalismHint: 'Requires the Herbalism science to learn'
+    },
+    Heroes: {
+        SelectTitle: 'Choose your hero',
+        SelectHint: 'The hero defends the settlement and gains experience for monsters killed nearby (within 1000 px). Spend experience on upgrades. Your choice is saved.',
+        ChooseButton: 'Choose',
+        CloseLabel: 'Close',
+        Names: {
+            healer: 'Healer',
+            berserker: 'Barbarian Berserker',
+            wizard: 'Wizard',
+            paladin: 'Paladin',
+            archer: 'Archer',
+            dwarf: 'Dwarf',
+            seraphim: 'Seraphim',
+            darkElf: 'Dark Elf'
+        },
+        Descriptions: {
+            healer: 'Does not fight. Heals wounded allies one by one and with a mass spell, blesses allies: defense, attack, speed.',
+            berserker: 'A huge battle axe and fury. Melee only, heavy slow blows.',
+            wizard: 'A staff with a blue crystal orb. Fireball, lightning and a meteor on the monster\'s head.',
+            paladin: 'Sword, shield and heavy armor. Melee only, takes hits better than anyone.',
+            archer: 'Ranged only: shoots from afar and keeps shooting at close range.',
+            dwarf: 'A rifle for ranged combat, a hammer when a monster comes close.',
+            seraphim: 'A warrior woman with two short swords. Melee, very fast strikes.',
+            darkElf: 'Dark elven blades. Melee. Teleports behind a monster in a dark cloud and backstabs for double damage.'
+        },
+        Abilities: {
+            healer: 'Heal • Mass heal • Blessings',
+            berserker: 'Melee • Two-handed axe',
+            wizard: 'Fireball • Lightning • Meteor',
+            paladin: 'Melee • Shield: −35% damage',
+            archer: 'Ranged • Bow',
+            dwarf: 'Rifle • Hammer',
+            seraphim: 'Melee • Two swords',
+            darkElf: 'Melee • Teleport and backstab ×2'
+        },
+        XpLabel: 'Experience',
+        XpHint: 'Experience is gained for monsters killed within 1000 px of the hero.',
+        DefenseLabel: 'Defense',
+        LevelShort: 'lv.',
+        UpgradeButton: 'Upgrade',
+        XpCost: '{cost} XP',
+        MaxLevel: 'Max',
+        Stats: {
+            attack: 'Attack',
+            health: 'Health',
+            speed: 'Speed'
+        },
+        Skills: {
+            'healer.skill1': 'Heal',
+            'healer.skill2': 'Mass heal',
+            'healer.skill3': 'Blessings',
+            'wizard.skill1': 'Fireball',
+            'wizard.skill2': 'Lightning',
+            'wizard.skill3': 'Meteor',
+            'darkElf.skill1': 'Teleport behind'
+        },
+        StatueTitle: 'Hero monument',
+        StatueText: 'Here fell the hero "{name}". During the day the hero can be revived on this spot with full health.',
+        ReviveCostLabel: 'Revival cost',
+        ReviveButton: 'Revive',
+        ReviveNightHint: 'The hero can be revived only during the day',
+        ReviveNoResources: 'Not enough resources'
     },
     CreatureInfo: {
         CloseLabel: 'Close',

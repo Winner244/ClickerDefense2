@@ -96,6 +96,8 @@ export class Animal extends AttackedObject {
     meatAmount: number = 0; //сколько мяса (еды) даёт туша
     fleeSpeed: number = 300; //скорость бегства (px/с)
     isDowned: boolean = false; //подстрелено и лежит
+    /** Подписчики на гибель животного от чьей-то руки (опыт героев) */
+    static readonly killListeners: Set<(animal: Animal, killer: object | null) => void> = new Set();
     isRemoved: boolean = false; //убрано с карты
     carcassMs: number = 0; //сколько мс туша лежит без дела (никто не разделывает и не ест)
     isRespawnQueued: boolean = false; //гибель уже учтена — таймер респавна запущен (не ставить второй раз)
@@ -295,12 +297,13 @@ export class Animal extends AttackedObject {
 
     /** Погибло от рук killer (null — игрок): запись в журнал и падение тушей */
     protected die(killer: object | null): void {
+        Animal.killListeners.forEach(l => l(this, killer));
         GameLog.logKill(GameLog.actorOf(killer), this);
         this.fallDown();
     }
 
     /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает. shooter — стрелок (null — игрок) */
-    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number, shooter: object | null = null): void {
+    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number, shooter: object | null = null, damage: number = 1): void {
         if (this.isDowned || this.isRemoved || this.isTamed) { //на домашних не охотятся
             return;
         }
@@ -320,7 +323,7 @@ export class Animal extends AttackedObject {
             snapY: 0,
         });
         this.isArrowHit = true;
-        this.applyDamage(1, hitX, hitY, null, false);
+        this.applyDamage(damage, hitX, hitY, null, false);
         if (this._health <= 0) {
             this.die(shooter);
             return;

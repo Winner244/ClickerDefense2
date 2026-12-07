@@ -32,6 +32,7 @@ import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { Units } from '../units/Units';
 import { Arrows } from '../units/Arrows';
 import { CreatureInfo } from '../gamer/CreatureInfo';
+import { Heroes } from '../units/heroes/Heroes';
 import { PlantInfo } from '../gamer/PlantInfo';
 import { TabSync } from './TabSync';
 import { GameClock } from './GameClock';
@@ -291,7 +292,7 @@ export class Game {
 		const isClick = Mouse.isLeftClick;
 
 		// открыто окно строения или существа — игра не реагирует на мышь, курсор обычный
-		if(Buildings.selected || CreatureInfo.target || PlantInfo.target){
+		if(Buildings.selected || CreatureInfo.target || PlantInfo.target || Heroes.isStatueDialogOpen || Heroes.needsChoice){
 			Cursor.setCursor(Cursor.default);
 			Game.resetMouseClicks();
 			return;
@@ -339,6 +340,12 @@ export class Game {
 			Units.startBox();
 		}
 		if(Units.handleBox()){
+			Game.resetMouseClicks();
+			return;
+		}
+
+		// статуя погибшего героя: клик — окно воскрешения
+		if(Heroes.handleMouse(worldX, worldY, isClick)){
 			Game.resetMouseClicks();
 			return;
 		}
@@ -537,6 +544,7 @@ export class Game {
 			...Animals.all,
 			...(MapEditor.isActive ? [] : Buildings.all), // в редакторе карты строения не показываем
 			...(MapEditor.isActive ? [] : Units.villagers),
+			...(MapEditor.isActive ? [] : Heroes.worldObjects), //статуя погибшего героя
 		];
 		const occluders = [...Resources.allMined, ...(MapEditor.isActive ? [] : Buildings.all)];
 		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers)];
@@ -585,6 +593,7 @@ export class Game {
 		Camera.beginWorld();
 		AnimationsSystem.draw(drawsDiffMs); //вспышки (взрыв энергии) светятся сами — ночью не затемняются
 		if(!MapEditor.isActive){
+			Heroes.drawOverlay(); //заклинания героев, сияние статуи, вспышка воскрешения
 			Units.drawOrdersArrows(millisecondsFromStart);
 			Buildings.drawPlacement();
 		}

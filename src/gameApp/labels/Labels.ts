@@ -20,6 +20,10 @@ export class Labels{
 	static createDamageLabel(x: number, y: number, text: string, lifeTimeMs: number = Labels.labelLifetimeMs): void{
 		Labels.labels.push(new Label(x, y, text, (text == '0' ? 0 : 255), 0, 0, lifeTimeMs, true));
 	}
+	//лечение (зелёным)
+	static createHealLabel(x: number, y: number, text: string, lifeTimeMs: number = Labels.labelLifetimeMs): void{
+		Labels.labels.push(new Label(x, y, text, 60, 230, 60, lifeTimeMs, true));
+	}
 	static createGamerDamageLabel(x: number, y: number, text: string, lifeTimeMs: number = Labels.labelLifetimeMs): void{
 		Labels.labels.push(new Label(x, y, text, 255, 0, 0, lifeTimeMs, true, true, 0, 0, 0));
 	}
