@@ -370,14 +370,14 @@ export class AudioSystem{
 			return;
 		}
 		void Tone.start();
-		const gain = new Tone.Gain(gainValue * 0.5).toDestination();
+		const gain = new Tone.Gain(gainValue).toDestination();
 		const reverb = new Tone.Reverb({ decay: 1.8, wet: 0.35 }).connect(gain);
 		const bell = new Tone.PolySynth(Tone.FMSynth, {
 			harmonicity: 3,
 			modulationIndex: 6,
 			envelope: { attack: 0.003, decay: 0.5, sustain: 0, release: 0.6 },
 			modulationEnvelope: { attack: 0.003, decay: 0.3, sustain: 0, release: 0.4 },
-			volume: -12,
+			volume: -6,
 		}).connect(reverb);
 
 		const t = Tone.now() + 0.02;
