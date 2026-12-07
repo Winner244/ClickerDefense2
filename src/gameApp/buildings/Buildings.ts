@@ -3,6 +3,7 @@ import { ShalashType, initShalash } from './Shalash';
 import { TorchType, initTorch } from './Torch';
 import { WatchtowerType, initWatchtower } from './Watchtower';
 import { PalisadeType, PalisadeVType, initPalisade } from './Palisade';
+import { SpikeBarricadeType, initSpikeBarricade } from './SpikeBarricade';
 
 import { Draw } from '../gameSystems/Draw';
 import { Camera } from '../gameSystems/Camera';
@@ -30,7 +31,7 @@ export class Buildings {
     static all: Building[] = [];
 
     /** Строения, доступные игроку для постройки */
-    static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType, PalisadeType];
+    static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType, PalisadeType, SpikeBarricadeType];
 
     /** Все типы строений (с повёрнутыми вариантами) — для загрузки сохранений */
     static readonly allTypes: BuildingType[] = [...Buildings.available, PalisadeVType];
@@ -65,6 +66,7 @@ export class Buildings {
         initTorch();
         initWatchtower();
         initPalisade();
+        initSpikeBarricade();
         AudioSystem.load(placingSound);
         AudioSystem.load(repairHammerSound);
     }
@@ -359,7 +361,23 @@ export class Buildings {
      * Стрелок или цель вплотную у стены — отрезок задевает её основание, значит тоже нельзя.
      */
     static isShotBlocked(x1: number, y1: number, x2: number, y2: number): boolean {
-        return Buildings.all.some(b => b.type.blocksShots && !b.isMoving && Buildings.segmentHitsRect(x1, y1, x2, y2, b.footprint));
+        return Buildings.all.some(b => {
+            if (b.isMoving || !Buildings.segmentHitsRect(x1, y1, x2, y2, b.footprint)) {
+                return false;
+            }
+            if (b.type.blocksShots) {
+                return true;
+            }
+            //шипастая баррикада: сквозь неё — только по цели вплотную у кольев
+            return !!b.type.shootsAdjacentOnly && Buildings.distanceToRect(x2, y2, b.footprint) > Buildings.ADJACENT_SHOT_DISTANCE;
+        });
+    }
+
+    /** Цель ближе этого к основанию шипастой баррикады — по ней стреляют сквозь баррикаду (px мира) */
+    static readonly ADJACENT_SHOT_DISTANCE: number = Building.CELL_SIZE * 1.5;
+
+    private static distanceToRect(px: number, py: number, r: Rect): number {
+        return Math.hypot(Math.max(r.left - px, 0, px - r.right), Math.max(r.top - py, 0, py - r.bottom));
     }
 
     /** Отрезок пересекает прямоугольник (отсечение Лианга — Барски) */

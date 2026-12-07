@@ -83,7 +83,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             shalash: 'Hut',
             torch: 'Torch',
             watchtower: 'Watchtower',
-            palisade: 'Palisade'
+            palisade: 'Palisade',
+            spikeBarricade: 'Spiked barricade'
         },
         HerbalismEmptyHint: 'Right-click a tree or bush on the map to learn it',
         Plants: { Tree: 'Tree', FruitTree: 'Apple tree', Bush: 'Bush', BerryBush: 'Berry bush' },
@@ -207,7 +208,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
             shalash: 'A dwelling that increases population and brings coin income',
             torch: 'Lights up the surroundings with warm light at night',
             watchtower: 'At night one villager climbs up and shoots monsters with a bow: longer range and 20% more damage, arrows fly over buildings',
-            palisade: 'A sturdy wooden wall. Nobody can shoot through it from the ground — only from a watchtower. Press R while placing to rotate'
+            palisade: 'A sturdy wooden wall. Nobody can shoot through it from the ground — only from a watchtower. Press R while placing to rotate',
+            spikeBarricade: 'Sharpened stakes: a monster attacking the barricade gets hurt by the spikes. Archers can shoot through it, but only at monsters right next to the stakes'
         }
     },
     BuildingsSettings: {

@@ -452,6 +452,9 @@ export class SmokeSpider extends Animal {
         }
         else if (t instanceof Building) {
             Buildings.damage(t, S.BUILDING_DAMAGE);
+            if (t.type.thornsDamage) {
+                this.onMeleeHit(t.type.thornsDamage, this.centerX, this.centerY, null); //шипы баррикады ранят монстра
+            }
         }
         else {
             t.onBitten(S.CREATURE_DAMAGE, t.centerX, t.y + t.height * 0.3, this);
