@@ -21,6 +21,8 @@ export interface BuildingType {
     blocksShots?: boolean; //сквозь строение не стреляют с земли (частокол); с вышки — можно
     shootsAdjacentOnly?: boolean; //сквозь строение стреляют с земли только по цели вплотную у него (шипастая баррикада)
     thornsDamage?: number; //урон монстру за каждый его удар по строению (шипы)
+    /** Часть картинки (доли ширины/высоты), которая просвечивает, когда за ней кто-то стоит; остальное всегда плотное (поле — только мельница) */
+    seeThroughArea?: { left: number; top: number; right: number; bottom: number };
     foodPerSecond?: number; //сколько еды приносит в секунду (поле)
     rotated?: BuildingType; //то же строение в другом положении (R при размещении)
     baseType?: BuildingType; //повёрнутый вариант: цена, настройки и название — от этого типа
@@ -140,6 +142,15 @@ export class Building {
         const w = this.type.watchtower;
         const k = this.imageScale;
         return w ? w.parapet.map(([px, py]) => ({ x: this.x + px * k, y: this.y + py * k })) : [];
+    }
+
+    /** Просвечивающая часть картинки в координатах мира (null — вся картинка) */
+    get seeThroughRect(): { left: number; top: number; right: number; bottom: number } | null {
+        const a = this.type.seeThroughArea;
+        return a ? {
+            left: this.x + a.left * this.width, top: this.y + a.top * this.height,
+            right: this.x + a.right * this.width, bottom: this.y + a.bottom * this.height,
+        } : null;
     }
 
     containsPoint(px: number, py: number): boolean {

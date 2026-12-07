@@ -42,6 +42,28 @@ export class Occlusion {
 			draw();
 			return;
 		}
+		const area = obj instanceof Building ? obj.seeThroughRect : null;
+		if (obj instanceof Building && area && !DayNight.fadeAlpha.has(obj)) {
+			//просвечивает только своя часть (мельница), остальное (поле) рисуется плотным
+			const ctx = Draw.ctx;
+			const outer = { x: obj.x - 100, y: obj.y - 100, w: obj.width + 200, h: obj.height + 200 }; //с запасом: полоска прочности над картинкой
+			const inner = () => ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(outer.x, outer.y, outer.w, outer.h);
+			inner();
+			ctx.clip('evenodd');
+			draw();
+			ctx.restore();
+			ctx.save();
+			ctx.beginPath();
+			inner();
+			ctx.clip();
+			ctx.globalAlpha *= alpha;
+			draw();
+			ctx.restore();
+			return;
+		}
 		Draw.ctx.save();
 		Draw.ctx.globalAlpha *= alpha;
 		draw();
@@ -75,6 +97,10 @@ export class Occlusion {
 					total++;
 					if (px <= obj.x || px >= obj.x + obj.width || py <= obj.y || py >= objBottom) {
 						continue;
+					}
+					const area = obj instanceof Building ? obj.seeThroughRect : null;
+					if (area && (px < area.left || px > area.right || py < area.top || py > area.bottom)) {
+						continue; //за полем можно стоять: просвечивает только мельница
 					}
 					const isHit = obj instanceof Building
 						? obj.containsImagePoint(px, py)
