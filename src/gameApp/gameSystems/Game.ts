@@ -1,5 +1,6 @@
 import {Draw} from './Draw';
 import {AudioSystem} from './AudioSystem';
+import {NightMusic} from './NightMusic';
 import {AnimationsSystem} from './AnimationsSystem';
 import {Camera} from './Camera';
 
@@ -257,6 +258,7 @@ export class Game {
 		
 		Labels.logic(drawsDiffMs);
 		Lighting.logic(drawsDiffMs, !Sandbox.isActive, MapEditor.isActive); //в игре день и ночь сменяются сами
+		NightMusic.logic(!MapEditor.isActive && (TabSync.isActive || Sandbox.isActive)); //ночью играет музыка (в спящей вкладке — нет)
 
 		AnimationsSystem.logic();
 
@@ -683,6 +685,7 @@ export class Game {
 		Menu.show();
 		Game.drawAll(0, 0);
 		AudioSystem.pauseSounds();
+		NightMusic.pause();
 	}
 
 	/** Продолжить игру */
@@ -693,6 +696,7 @@ export class Game {
 
 		if(Game.isPaused){
 			AudioSystem.resumeSounds();
+			NightMusic.resume();
 		}
 
 		Game.isPaused = false;
