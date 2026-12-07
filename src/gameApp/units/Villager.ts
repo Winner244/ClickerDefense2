@@ -2124,9 +2124,9 @@ export class Villager {
 
     // ---------- логика ----------
 
-    /** Раз в 5 секунд житель ест из общего хранилища; нет еды — здоровье медленно падает, появилась — он ест и снова лечится */
+    /** Раз в 5 секунд житель ест из общего хранилища; нет еды — здоровье медленно падает, появилась — он ест и снова лечится. Ночью не ест и не голодает (таймер стоит) */
     private hungerLogic(drawsDiffMs: number): void {
-        if (Gamer.isFrozen || !this.isEater) {
+        if (Gamer.isFrozen || !this.isEater || DayNight.isNight) {
             return;
         }
         this._hungerMs = Math.min(Villager.EAT_INTERVAL_MS, this._hungerMs + drawsDiffMs);
