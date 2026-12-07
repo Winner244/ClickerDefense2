@@ -30,6 +30,8 @@ export class Hero extends Villager {
     static readonly HEAL_MS: number = 1500; //лечение одного раненого
     static readonly HEAL_AMOUNT: number = 3;
     static readonly HEAL_RADIUS: number = 450;
+    static readonly HEAL_SEEK_RADIUS: number = 1500; //раненых дальше HEAL_RADIUS, но ближе этого — целитель идёт к ним сам
+    private static readonly HEAL_SEEK_MS: number = 400; //как часто пересматривает, к кому идти
     static readonly MASS_HEAL_MS: number = 14000;
     static readonly MASS_HEAL_AMOUNT: number = 4;
     static readonly MASS_HEAL_RADIUS: number = 500;
@@ -74,6 +76,9 @@ export class Hero extends Villager {
     xp: number = 0;
 
     private _healMs: number = 0;
+    /** Задание «идти к раненому», выданное самим целителем (приказ игрока его заменяет) */
+    private _seekTask: object | null = null;
+    private _seekMs: number = 0;
     private _massHealMs: number = Hero.MASS_HEAL_MS; //умения готовы сразу
     private _buffMs: number = Hero.BUFF_MS;
     private _buffIndex: number = 0;
@@ -315,7 +320,44 @@ export class Hero extends Villager {
         return Animals.all.some(a => Hero.isMonster(a) && Math.hypot(a.centerX - this.footX, a.centerY - this.footY) <= radius);
     }
 
+    /**
+     * Целитель сам идёт к раненым: если рядом (в HEAL_RADIUS) лечить некого, а дальше (до HEAL_SEEK_RADIUS) есть раненый —
+     * подходит к нему на расстояние лечения. Только когда стоит без дела или уже идёт к раненому сам: приказ игрока не перебивает.
+     */
+    private seekWoundedLogic(drawsDiffMs: number): void {
+        this._seekMs += drawsDiffMs;
+        if (this._seekMs < Hero.HEAL_SEEK_MS) {
+            return;
+        }
+        this._seekMs = 0;
+        const isSeeking = this._seekTask !== null && this._task === this._seekTask;
+        if (!isSeeking) {
+            this._seekTask = null;
+            if (this._task.kind !== 'idle') {
+                return; //занят приказом игрока
+            }
+        }
+        const wounded = Units.villagers
+            .filter(v => v !== this && !v.isDead && v.health < v.maxHealth - 0.05)
+            .map(v => ({ v, dist: Math.hypot(v.footX - this.footX, v.footY - this.footY) }))
+            .filter(o => o.dist <= Hero.HEAL_SEEK_RADIUS)
+            .sort((a, b) => (a.v.health / a.v.maxHealth) - (b.v.health / b.v.maxHealth) || a.dist - b.dist);
+        const target = wounded[0];
+        if (!target || target.dist <= Hero.HEAL_RADIUS * 0.6) {
+            if (isSeeking) {
+                this.stop(); //дошёл или лечить некого — стоит и лечит
+                this._seekTask = null;
+            }
+            return;
+        }
+        // подходим со своей стороны на расстояние уверенного лечения
+        const k = Hero.HEAL_RADIUS * 0.45 / target.dist;
+        this.commandWalk(target.v.footX + (this.footX - target.v.footX) * k, target.v.footY + (this.footY - target.v.footY) * k);
+        this._seekTask = this._task;
+    }
+
     private healerLogic(drawsDiffMs: number): void {
+        this.seekWoundedLogic(drawsDiffMs);
         // лечение одного: самый раненый рядом
         this._healMs = Math.min(Hero.HEAL_MS, this._healMs + drawsDiffMs);
         if (this._healMs >= Hero.HEAL_MS) {

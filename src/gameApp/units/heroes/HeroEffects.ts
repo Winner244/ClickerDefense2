@@ -5,28 +5,49 @@ import { Animals } from '../../animals/Animals';
 
 import explosionSound from '../../../assets/sounds/explosion.mp3';
 import arrowStrikeSound from '../../../assets/sounds/arrow_strike.mp3';
+import MeteorImage from '../../../assets/img/units/heroes/effects/meteor.png'; //4 кадра: камень внизу слева, хвост вверх-вправо
+import MeteorExplosionImage from '../../../assets/img/units/heroes/effects/meteor_explosion.png'; //10 кадров взрыва
 
 type Projectile = { kind: 'projectile'; shot: 'fireball' | 'bullet'; x: number; y: number; target: Animal; damage: number; shooter: object; ms: number };
 type Bolt = { kind: 'bolt'; points: { x: number; y: number }[]; ms: number; life: number };
 type Meteor = { kind: 'meteor'; tx: number; ty: number; ms: number; damage: number; shooter: object };
+type Explosion = { kind: 'explosion'; x: number; y: number; ms: number };
 type Burst = { kind: 'burst'; x: number; y: number; ms: number; life: number; radius: number; color: string };
 type Beam = { kind: 'beam'; x1: number; y1: number; x2: number; y2: number; ms: number; life: number; color: string };
 type Ring = { kind: 'ring'; x: number; y: number; ms: number; life: number; radius: number; color: string };
 type Cloud = { kind: 'cloud'; x: number; y: number; ms: number; life: number; puffs: { dx: number; dy: number; r: number }[] };
 
-type Effect = Projectile | Bolt | Meteor | Burst | Beam | Ring | Cloud;
+type Effect = Projectile | Bolt | Meteor | Explosion | Burst | Beam | Ring | Cloud;
 
 /** Эффекты умений героев: огненный шар, пуля, молния, метеор, лучи лечения, кольца бафов, тёмное облако - единичный статичный класс */
 export class HeroEffects {
-    private static readonly FIREBALL_SPEED: number = 650; //px/с
+    private static readonly FIREBALL_SPEED: number = 1400; //px/с
     private static readonly BULLET_SPEED: number = 1600;
     private static readonly METEOR_FALL_MS: number = 750;
+    /** Метеор падает вдоль своего хвоста: откуда (смещение от точки удара) — вверх-вправо */
+    private static readonly METEOR_FROM_X: number = 620;
+    private static readonly METEOR_FROM_Y: number = -560;
+    private static readonly METEOR_FRAMES: number = 4;
+    private static readonly METEOR_FRAME_MS: number = 70;
+    private static readonly METEOR_WIDTH: number = 200; //как в файле
+    /** Камень в кадре метеора (доли кадра) — эта точка летит в цель */
+    private static readonly METEOR_ROCK_X: number = 0.17;
+    private static readonly METEOR_ROCK_Y: number = 0.8;
+    private static readonly EXPLOSION_FRAMES: number = 10;
+    private static readonly EXPLOSION_FRAME_MS: number = 65;
+    private static readonly EXPLOSION_SIZE: number = 300; //кадр 200 px растянут: взрыв накрывает радиус урона
+    private static readonly meteorImage: HTMLImageElement = new Image();
+    private static readonly explosionImage: HTMLImageElement = new Image();
     static readonly METEOR_RADIUS: number = 170; //радиус взрыва метеора
 
     private static _all: Effect[] = [];
 
     static init(): void {
         HeroEffects._all = [];
+        if (!HeroEffects.meteorImage.src) {
+            HeroEffects.meteorImage.src = MeteorImage;
+            HeroEffects.explosionImage.src = MeteorExplosionImage;
+        }
         AudioSystem.load(explosionSound);
         AudioSystem.load(arrowStrikeSound);
     }
@@ -113,11 +134,16 @@ export class HeroEffects {
                 case 'meteor':
                     if (e.ms >= HeroEffects.METEOR_FALL_MS) {
                         HeroEffects.explodeMeteor(e);
-                        next.push({ kind: 'burst', x: e.tx, y: e.ty, ms: 0, life: 650, radius: HeroEffects.METEOR_RADIUS, color: '255, 120, 30' });
-                        next.push({ kind: 'ring', x: e.tx, y: e.ty, ms: 0, life: 600, radius: HeroEffects.METEOR_RADIUS * 1.1, color: '255, 180, 80' });
+                        next.push({ kind: 'explosion', x: e.tx, y: e.ty, ms: 0 });
+                        next.push({ kind: 'burst', x: e.tx, y: e.ty, ms: 0, life: 400, radius: HeroEffects.METEOR_RADIUS, color: '255, 140, 40' });
                         continue;
                     }
                     next.push(e);
+                    continue;
+                case 'explosion':
+                    if (e.ms < HeroEffects.EXPLOSION_FRAMES * HeroEffects.EXPLOSION_FRAME_MS) {
+                        next.push(e);
+                    }
                     continue;
                 default:
                     if (e.ms < e.life) {
@@ -167,24 +193,30 @@ export class HeroEffects {
                 }
                 case 'meteor': {
                     const k = Math.min(1, e.ms / HeroEffects.METEOR_FALL_MS);
-                    const x = e.tx + (1 - k) * 260;
-                    const y = e.ty - (1 - k) * 900;
-                    HeroEffects.drawGlow(ctx, e.tx, e.ty, 40 + 80 * k, '255, 100, 20', 0.35 * k); //тень-отблеск на земле
-                    ctx.globalCompositeOperation = 'lighter';
-                    ctx.strokeStyle = 'rgba(255, 150, 60, 0.5)';
-                    ctx.lineWidth = 26;
-                    ctx.lineCap = 'round';
-                    ctx.beginPath();
-                    ctx.moveTo(x + 90, y - 300);
-                    ctx.lineTo(x, y);
-                    ctx.stroke();
-                    ctx.globalCompositeOperation = 'source-over';
-                    HeroEffects.drawGlow(ctx, x, y, 55, '255, 120, 30', 1);
-                    ctx.fillStyle = '#3a2418';
-                    ctx.beginPath();
-                    ctx.arc(x, y, 20, 0, Math.PI * 2);
-                    ctx.fill();
-                    HeroEffects.drawGlow(ctx, x, y, 18, '255, 220, 120', 0.8);
+                    const x = e.tx + (1 - k) * HeroEffects.METEOR_FROM_X;
+                    const y = e.ty + (1 - k) * HeroEffects.METEOR_FROM_Y;
+                    HeroEffects.drawGlow(ctx, e.tx, e.ty, 40 + 80 * k, '255, 100, 20', 0.35 * k); //отблеск на земле, куда упадёт
+                    const img = HeroEffects.meteorImage;
+                    if (img.complete && img.width > 0) {
+                        const n = HeroEffects.METEOR_FRAMES;
+                        const fw = img.width / n;
+                        const frame = Math.floor(e.ms / HeroEffects.METEOR_FRAME_MS) % n;
+                        const w = HeroEffects.METEOR_WIDTH;
+                        const h = w * img.height / fw;
+                        ctx.drawImage(img, fw * frame, 0, fw, img.height, x - w * HeroEffects.METEOR_ROCK_X, y - h * HeroEffects.METEOR_ROCK_Y, w, h);
+                    }
+                    break;
+                }
+                case 'explosion': {
+                    const img = HeroEffects.explosionImage;
+                    if (img.complete && img.width > 0) {
+                        const n = HeroEffects.EXPLOSION_FRAMES;
+                        const fw = img.width / n;
+                        const frame = Math.min(n - 1, Math.floor(e.ms / HeroEffects.EXPLOSION_FRAME_MS));
+                        const size = HeroEffects.EXPLOSION_SIZE;
+                        const h = size * img.height / fw;
+                        ctx.drawImage(img, fw * frame, 0, fw, img.height, e.x - size / 2, e.y - h * 0.6, size, h);
+                    }
                     break;
                 }
                 case 'burst': {
