@@ -9,6 +9,7 @@ import { Labels } from '../labels/Labels';
 import { Buildings } from '../buildings/Buildings';
 import type { Building } from '../buildings/Building';
 import { BuildingSettings } from '../buildings/BuildingSettings';
+import { WATCHTOWER_DAMAGE_MULT, WATCHTOWER_RANGE_MULT } from '../buildings/Watchtower';
 import { DayNight } from '../gameSystems/DayNight';
 import { Resources } from '../resources/Resources';
 import { Tree } from '../resources/mined/Tree';
@@ -68,7 +69,8 @@ type Task =
     | { kind: 'huntWait'; scanMs: number } //охотник ждёт появления добычи
     | { kind: 'feed'; animal: Animal } //несёт мясо хищнику (приручение): подходит, оставляет кусок и отходит
     | { kind: 'pickup'; load: ResourceCollected; then?: Task } //идёт подобрать лежащий на земле ресурс (брошенную ношу, бревно) и отнести в шалаш; then — дело, к которому вернуться с ношей (бросил её в бою)
-    | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null }; //чинит повреждённое строение молотком; then — дело, к которому вернуться
+    | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null } //чинит повреждённое строение молотком; then — дело, к которому вернуться
+    | { kind: 'tower'; building: Building; phase: 'go' | 'up'; target: Animal | null; scanMs: number }; //ночью: идёт к смотровой вышке, на ней стреляет по монстрам
 
 type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
 
@@ -142,6 +144,9 @@ export class Villager {
     private static readonly CARRY_HEIGHT: number = 0.45; //высота ноши в руках (доля роста от ног)
     private static readonly CARRY_BACK_HEIGHT: number = 0.8; //высота ноши при ходьбе вверх/вверх наискось — почти у головы
     static readonly SHOOT_RANGE: number = 380; //дистанция выстрела из лука
+    static readonly TOWER_SHOOT_RANGE: number = Villager.SHOOT_RANGE * WATCHTOWER_RANGE_MULT; //с вышки — дальше
+    static readonly TOWER_ARROW_DAMAGE: number = WATCHTOWER_DAMAGE_MULT; //урон стрелы с вышки (с земли — 1)
+    private static readonly TOWER_SCAN_MS: number = 250; //как часто стрелок на вышке ищет цель
     static readonly BUTCHER_MS: number = 3000; //сколько возится с тушей
     static readonly DROP_REACH: number = 20; //с какого расстояния до видимой части строения можно сдать груз
     static readonly HEALTH_MAX: number = 10; //здоровье жителя
@@ -243,6 +248,7 @@ export class Villager {
     private _isNightMode: boolean = false; //закат уже обработан: житель идёт к шалашу / стоит у него
     private _dayTask: Task | null = null; //дело, брошенное на закате (продолжим утром)
     private _nightTask: Task | null = null; //задание «идти к шалашу», выданное на закате
+    private _towerBase: { x: number; y: number } | null = null; //стоит на вышке: где был внизу (туда спустится)
     private _fightBack: { fight: Task; back: Task } | null = null; //дело, от которого оторвал бой с хищником (fight — задание боя): вернёмся к нему после боя
 
     constructor(homeId: string | null, footX: number, footY: number) {
@@ -345,7 +351,8 @@ export class Villager {
                 task = { kind: 'idle' }; //ресурсы на земле после перезагрузки не сохраняются
                 break;
             case 'repair':
-                task = { kind: 'idle' }; //после перезагрузки свободный житель сам найдёт повреждённое строение
+            case 'tower':
+                task = { kind: 'idle' }; //после перезагрузки свободный житель сам найдёт повреждённое строение / ночью вышку
                 break;
             default:
                 task = { kind: t.kind };
@@ -357,8 +364,8 @@ export class Villager {
             ...(tame && tameIndex >= 0 ? { tame: { animalIndex: tameIndex, animalType: tame.constructor.name } } : {}),
             homeCol: home?.col ?? null,
             homeRow: home?.row ?? null,
-            footX: this.footX,
-            footY: this.footY,
+            footX: this._towerBase?.x ?? this.footX,
+            footY: this._towerBase?.y ?? this.footY,
             health: this.health,
             hungerMs: this._hungerMs,
             faceX: this._faceX,
@@ -483,6 +490,22 @@ export class Villager {
 
     get y(): number {
         return this.footY - this.height;
+    }
+
+    /** Стоит на смотровой вышке (монстры и волки до него не достают) */
+    get isOnTower(): boolean {
+        return this._towerBase !== null;
+    }
+
+    /** Глубина отрисовки: на вышке — сразу перед вышкой (ноги на площадке выше её основания) */
+    get sortY(): number {
+        const t = this._task;
+        return this._towerBase && t.kind === 'tower' ? t.building.sortY + 0.5 : this.footY;
+    }
+
+    /** Кто занял вышку (идёт к ней или уже на ней) */
+    static towerOccupant(building: Building): Villager | null {
+        return Villager.crowd.find(v => !v.isDead && v._task.kind === 'tower' && v._task.building === building) ?? null;
     }
 
     get isIdle(): boolean {
@@ -979,6 +1002,14 @@ export class Villager {
     private goHomeForNight(): void {
         this._tameTarget = null;
         this.releaseAnimal();
+        if (!this._carry) {
+            const tower = this.findFreeTower();
+            if (tower) {
+                this._task = { kind: 'tower', building: tower, phase: 'go', target: null, scanMs: 0 };
+                this._nightTask = this._task;
+                return;
+            }
+        }
         let best: { x: number; y: number; building: Building } | null = null;
         let bestDist = Infinity;
         Buildings.all.forEach(b => {
@@ -1015,6 +1046,128 @@ export class Villager {
         this.dropCarry();
         this.releaseAnimal();
         this._task = { kind: 'idle' };
+        this.leaveTower();
+    }
+
+    // ---------- смотровая вышка ----------
+
+    /** Ближайшая вышка, которую никто не занял */
+    private findFreeTower(): Building | null {
+        let best: Building | null = null;
+        let bestDist = Infinity;
+        for (const b of Buildings.all) {
+            if (!b.type.watchtower || b.isMoving) {
+                continue;
+            }
+            const occupant = Villager.towerOccupant(b);
+            if (occupant && occupant !== this) {
+                continue; //на вышку — по одному
+            }
+            const f = b.footprint;
+            const d = Math.hypot((f.left + f.right) / 2 - this.footX, f.bottom - this.footY);
+            if (d < bestDist) {
+                bestDist = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    /** Спуститься с вышки (дело уже не «на вышке»): встаёт внизу, где поднимался */
+    private leaveTower(): void {
+        const base = this._towerBase;
+        if (!base || (this._task.kind === 'tower' && this._task.phase === 'up')) {
+            return;
+        }
+        this._towerBase = null;
+        this.footX = base.x;
+        this.footY = base.y;
+        this._isAiming = false;
+        this._path = [];
+    }
+
+    /** Монстр, по которому можно стрелять с вышки (ночной хищник ближе TOWER_SHOOT_RANGE) */
+    private isTowerTarget(a: Animal): boolean {
+        if (!a.isNocturnal || !a.isPredator || a.isDowned || a.isRemoved || a.isTamed) {
+            return false;
+        }
+        const from = this.bowPoint;
+        return Math.hypot(a.centerX - from.x, a.centerY - from.y) <= Villager.TOWER_SHOOT_RANGE;
+    }
+
+    private towerLogic(task: Extract<Task, { kind: 'tower' }>, drawsDiffMs: number): void {
+        const b = task.building;
+        const stand = b.towerStand;
+        if (!stand || b.isMoving || !Buildings.all.includes(b)) {
+            // вышку разрушили или переносят — спускаемся и идём к другой вышке или к шалашу
+            this._task = { kind: 'idle' };
+            this.leaveTower();
+            if (this._isNightMode) {
+                this.goHomeForNight();
+            }
+            return;
+        }
+        if (task.phase === 'go') {
+            const f = b.footprint;
+            const entrance = this.reachablePoint((f.left + f.right) / 2, f.bottom + 14);
+            if (!this.moveTo(entrance.x, entrance.y, drawsDiffMs)) {
+                return;
+            }
+            if (this.isStuckFar(entrance.x, entrance.y, Villager.WORK_REACH)) {
+                if (this.isUnreachable(drawsDiffMs)) {
+                    this._task = { kind: 'idle' }; //к вышке не подойти
+                }
+                return;
+            }
+            // поднялся на площадку
+            this._towerBase = { x: this.footX, y: this.footY };
+            task.phase = 'up';
+            this.footX = stand.x;
+            this.footY = stand.y;
+            this._path = [];
+            this._faceX = 0;
+            this._faceY = 1;
+            this._actionMs = 0;
+            this._isAiming = false;
+            return;
+        }
+        // на площадке: выбираем ближайшего монстра в радиусе и стреляем (стрелы летят поверх строений)
+        if (task.target && !this.isTowerTarget(task.target)) {
+            task.target = null;
+            this._isAiming = false;
+        }
+        task.scanMs += drawsDiffMs;
+        if (!task.target && task.scanMs >= Villager.TOWER_SCAN_MS) {
+            task.scanMs = 0;
+            let bestDist = Infinity;
+            for (const a of Animals.all) {
+                const d = Math.hypot(a.centerX - this.footX, a.centerY - this.footY);
+                if (d < bestDist && this.isTowerTarget(a)) {
+                    bestDist = d;
+                    task.target = a;
+                }
+            }
+            if (task.target) {
+                this._actionMs = 0;
+                this._isAiming = true;
+            }
+        }
+        const target = task.target;
+        if (!target) {
+            return;
+        }
+        this.face(target.centerX, target.centerY + this.height * 0.5);
+        this._actionMs += drawsDiffMs;
+        if (this._isAiming && this._actionMs >= Villager.AIM_MS) {
+            const from = this.bowPoint;
+            Arrows.shoot(from.x, from.y, target, this, Villager.TOWER_ARROW_DAMAGE);
+            this._isAiming = false;
+            this._actionMs = 0;
+        }
+        else if (!this._isAiming && this._actionMs >= Villager.SHOT_PAUSE_MS) {
+            this._isAiming = true;
+            this._actionMs = 0;
+        }
     }
 
     // ---------- песочница (/sandbox) ----------
@@ -1265,6 +1418,9 @@ export class Villager {
         }
         this._monsterScanMs = 0;
         const t = this._task;
+        if (t.kind === 'tower' && t.phase === 'up') {
+            return false; //на вышке стреляет сам
+        }
         if (t.kind === 'hunt' && (t.phase === 'melee' || t.isFight || (t.animal.isNocturnal && t.animal.isPredator && !t.animal.isDowned))) {
             return false; //уже дерётся или гонится за монстром
         }
@@ -1312,6 +1468,9 @@ export class Villager {
      * (меч достанем, только если он сам подойдёт ближе MELEE_RANGE)
      */
     private engageFight(predator: Animal, isMelee: boolean): void {
+        if (this.isOnTower) {
+            return; //на вышке не отвлекается: стреляет сам
+        }
         if (predator.isDowned || predator.isRemoved || predator.isTamed) {
             return;
         }
@@ -1421,7 +1580,7 @@ export class Villager {
 
     /** Другие жители, с которыми можно столкнуться */
     private get others(): Villager[] {
-        return Villager.crowd.filter(o => o !== this && !o.isDead);
+        return Villager.crowd.filter(o => o !== this && !o.isDead && !o.isOnTower);
     }
 
     /** Шаг в (px, py) упирается в другого жителя. Если уже стоим в нём — можно только отходить */
@@ -1753,6 +1912,7 @@ export class Villager {
     logic(drawsDiffMs: number): void {
         this._isMoving = false;
         this._isHeading = false;
+        this.leaveTower(); //дело сменилось (рассвет, приказ игрока) — спускаемся с вышки
         const task = this._task;
         if (task.kind === 'hunt' && task.phase === 'melee') {
             this._noDamageMs = 0; //в бою не восстанавливается
@@ -1823,6 +1983,9 @@ export class Villager {
                 break;
             case 'repair':
                 this.repairLogic(task, drawsDiffMs);
+                break;
+            case 'tower':
+                this.towerLogic(task, drawsDiffMs);
                 break;
         }
         if (this._task.kind === 'idle' && !DayNight.isNight) {
@@ -2352,6 +2515,9 @@ export class Villager {
         if (task.kind === 'hunt' && task.phase === 'aim') {
             return this.bowSprite(this._isAiming); //натянул тетиву / выстрелил
         }
+        if (task.kind === 'tower' && task.phase === 'up' && task.target) {
+            return this.bowSprite(this._isAiming); //стреляет с вышки
+        }
         return null;
     }
 
@@ -2469,6 +2635,7 @@ export class Villager {
             this.drawCarry(bob);
         }
 
+        const isClipped = this.clipToTower();
         ctx.save();
         const footPad = action ? 0 : (Villager.FOOT_PAD.get(img) ?? 0) * h / img.height;
         ctx.translate(this.footX, this.footY + bob + footPad);
@@ -2485,6 +2652,9 @@ export class Villager {
             ctx.drawImage(img, fw * frame, 0, fw, img.height, -w / 2, -h, w, h);
         }
         ctx.restore();
+        if (isClipped) {
+            ctx.restore();
+        }
         this.updateHitRect(img, fw, frame, w, h, flip, scaleY, bob + footPad);
 
         if (this._carry && !carryBehind) {
@@ -2494,6 +2664,28 @@ export class Villager {
             this.drawZzz();
         }
         this.drawHealth();
+    }
+
+    /** На вышке: обрезать рисунок по верхнему краю перил (ноги за перилами). true — сделан ctx.save() */
+    private clipToTower(): boolean {
+        const t = this._task;
+        if (!this._towerBase || t.kind !== 'tower') {
+            return false;
+        }
+        const line = t.building.towerParapet;
+        if (line.length < 2) {
+            return false;
+        }
+        const ctx = Draw.ctx;
+        const top = this.footY - this.height * 3;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(line[0].x, top);
+        line.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.lineTo(line[line.length - 1].x, top);
+        ctx.closePath();
+        ctx.clip();
+        return true;
     }
 
     /** Zzz над головой простаивающего жителя: буквы по очереди уплывают вверх и гаснут */

@@ -16,9 +16,20 @@ export interface BuildingType {
     population: number; //сколько жителей добавляет
     acceptsResources?: boolean; //жители сдают сюда ресурсы (по умолчанию да)
     lights?: BuildingLight[]; //источники света ночью (по умолчанию — огонь у входа)
+    watchtower?: WatchtowerSpot; //смотровая вышка: ночью сюда поднимается стрелок
     /** Дорисовка поверх картинки (анимация), координаты мира; seed — сдвиг фазы для разных строений */
     drawOverlay?(left: number, top: number, width: number, height: number, seed: number): void;
     create(col: number, row: number): Building;
+}
+
+/**
+ * Площадка вышки (пиксели картинки при displayWidth): standX, standY — где ноги стрелка;
+ * parapet — верхний край перил перед ним (ломаная слева направо): ниже неё стрелка не видно
+ */
+export interface WatchtowerSpot {
+    standX: number;
+    standY: number;
+    parapet: [number, number][];
 }
 
 /** Источник света строения: dx, dy — смещение от центра низа основания (px мира) */
@@ -88,6 +99,29 @@ export class Building {
     static getFootprint(type: BuildingType, col: number, row: number): Rect {
         const c = Building.CELL_SIZE;
         return { left: col * c, top: row * c, right: (col + type.cellsW) * c, bottom: (row + type.cellsH) * c };
+    }
+
+    /** Масштаб картинки на карте относительно координат type.watchtower (картинка = размер на карте, обычно 1) */
+    private get imageScale(): number {
+        const img = this.type.image;
+        return img.width > 0 ? this.width / img.width : 1;
+    }
+
+    /** Где стоят ноги стрелка на вышке (мир); null — не вышка */
+    get towerStand(): { x: number; y: number } | null {
+        const w = this.type.watchtower;
+        if (!w) {
+            return null;
+        }
+        const k = this.imageScale;
+        return { x: this.x + w.standX * k, y: this.y + w.standY * k };
+    }
+
+    /** Верхний край перил вышки (мир), слева направо */
+    get towerParapet(): { x: number; y: number }[] {
+        const w = this.type.watchtower;
+        const k = this.imageScale;
+        return w ? w.parapet.map(([px, py]) => ({ x: this.x + px * k, y: this.y + py * k })) : [];
     }
 
     containsPoint(px: number, py: number): boolean {

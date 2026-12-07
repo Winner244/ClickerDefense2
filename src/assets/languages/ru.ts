@@ -77,7 +77,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         NightNoScienceHint: 'Ночью не изучают',
         Buildings: {
             shalash: 'Шалаш',
-            torch: 'Факел'
+            torch: 'Факел',
+            watchtower: 'Смотровая вышка'
         },
         HerbalismEmptyHint: 'ПКМ по дереву или кусту на карте — изучить его',
         Plants: { Tree: 'Дерево', FruitTree: 'Яблоня', Bush: 'Куст', BerryBush: 'Ягодный куст' },
@@ -137,7 +138,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         CloseLabel: 'Закрыть',
         Descriptions: {
             shalash: 'Жилище увеличивает население и даёт доход в монетах',
-            torch: 'Ночью освещает всё вокруг тёплым светом'
+            torch: 'Ночью освещает всё вокруг тёплым светом',
+            watchtower: 'Ночью на вышку поднимается один житель и стреляет из лука по монстрам: дальше и на 20% сильнее, стрелы летят поверх строений'
         }
     },
     BuildingsSettings: {

@@ -77,7 +77,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         NightNoScienceHint: 'No research at night',
         Buildings: {
             shalash: 'Hut',
-            torch: 'Torch'
+            torch: 'Torch',
+            watchtower: 'Watchtower'
         },
         HerbalismEmptyHint: 'Right-click a tree or bush on the map to learn it',
         Plants: { Tree: 'Tree', FruitTree: 'Apple tree', Bush: 'Bush', BerryBush: 'Berry bush' },
@@ -137,7 +138,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         CloseLabel: 'Close',
         Descriptions: {
             shalash: 'A dwelling that increases population and brings coin income',
-            torch: 'Lights up the surroundings with warm light at night'
+            torch: 'Lights up the surroundings with warm light at night',
+            watchtower: 'At night one villager climbs up and shoots monsters with a bow: longer range and 20% more damage, arrows fly over buildings'
         }
     },
     BuildingsSettings: {

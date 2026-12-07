@@ -300,7 +300,7 @@ export class Animal extends AttackedObject {
     }
 
     /** Попадание стрелой: стрела застревает, животное убегает за пределы своего круга или падает. shooter — стрелок (null — игрок) */
-    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number, shooter: object | null = null): void {
+    onArrowHit(hitX: number, hitY: number, angle: number, fromX: number, fromY: number, shooter: object | null = null, damage: number = 1): void {
         if (this.isDowned || this.isRemoved || this.isTamed) { //на домашних не охотятся
             return;
         }
@@ -320,7 +320,7 @@ export class Animal extends AttackedObject {
             snapY: 0,
         });
         this.isArrowHit = true;
-        this.applyDamage(1, hitX, hitY, null, false);
+        this.applyDamage(damage, hitX, hitY, null, false);
         if (this._health <= 0) {
             this.die(shooter);
             return;

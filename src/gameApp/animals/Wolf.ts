@@ -302,7 +302,7 @@ export class Wolf extends Animal {
     }
 
     private static isEnemyGone(e: WolfEnemy): boolean {
-        return e instanceof Villager ? e.isDead : (e.isDowned || e.isRemoved);
+        return e instanceof Villager ? (e.isDead || e.isOnTower) : (e.isDowned || e.isRemoved);
     }
 
     /** Восстановление из сохранения */
@@ -483,7 +483,7 @@ export class Wolf extends Animal {
         let best: Villager | null = null;
         let bestDist = Wolf.VILLAGER_DETECT_RADIUS;
         for (const v of Units.villagers) {
-            if (v.isDead) {
+            if (v.isDead || v.isOnTower) {
                 continue;
             }
             const d = Math.hypot(v.footX - this.centerX, (v.footY - v.height * 0.3) - this.centerY);
@@ -931,7 +931,7 @@ export class Wolf extends Animal {
         let best: Villager | null = null;
         let bestDist = radius;
         for (const v of Units.villagers) {
-            if (v.isDead) {
+            if (v.isDead || v.isOnTower) {
                 continue;
             }
             const d = Math.hypot(v.footX - this.centerX, (v.footY - v.height * 0.3) - this.centerY);

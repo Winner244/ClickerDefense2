@@ -30,6 +30,7 @@ import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
 import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { Units } from '../units/Units';
+import { Villager } from '../units/Villager';
 import { Arrows } from '../units/Arrows';
 import { CreatureInfo } from '../gamer/CreatureInfo';
 import { PlantInfo } from '../gamer/PlantInfo';
@@ -514,6 +515,7 @@ export class Game {
 	/** Ключ сортировки по глубине: у строений — низ основания, у остальных — низ картинки */
 	private static depthY(obj: { y: number; height: number }): number {
 		if (obj instanceof Building) return obj.sortY;
+		if (obj instanceof Villager) return obj.sortY; //на вышке — перед вышкой
 		if (obj instanceof ResourceCollected && obj.sortY !== null) return obj.sortY;
 		return obj.y + obj.height;
 	}
@@ -539,7 +541,7 @@ export class Game {
 			...(MapEditor.isActive ? [] : Units.villagers),
 		];
 		const occluders = [...Resources.allMined, ...(MapEditor.isActive ? [] : Buildings.all)];
-		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers)];
+		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers.filter(v => !v.isOnTower))]; //стрелок на вышке её не просвечивает
 		Occlusion.update(occluders, movers, drawsDiffMs);
 		if (Sandbox.isActive) {
 			Sandbox.drawGround();

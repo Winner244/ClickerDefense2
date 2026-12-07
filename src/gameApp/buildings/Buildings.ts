@@ -1,6 +1,7 @@
 import { Building, BuildingType, Rect } from './Building';
 import { ShalashType, initShalash } from './Shalash';
 import { TorchType, initTorch } from './Torch';
+import { WatchtowerType, initWatchtower } from './Watchtower';
 
 import { Draw } from '../gameSystems/Draw';
 import { Camera } from '../gameSystems/Camera';
@@ -28,7 +29,7 @@ export class Buildings {
     static all: Building[] = [];
 
     /** Строения, доступные игроку для постройки */
-    static readonly available: BuildingType[] = [ShalashType, TorchType];
+    static readonly available: BuildingType[] = [ShalashType, TorchType, WatchtowerType];
 
     /** Тип строения, которое сейчас размещаем (null — режим размещения выключен) */
     static placing: BuildingType | null = null;
@@ -58,6 +59,7 @@ export class Buildings {
         Buildings._pointer = null;
         initShalash();
         initTorch();
+        initWatchtower();
         AudioSystem.load(placingSound);
         AudioSystem.load(repairHammerSound);
     }

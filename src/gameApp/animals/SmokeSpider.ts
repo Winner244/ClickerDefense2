@@ -221,7 +221,7 @@ export class SmokeSpider extends Animal {
             this.die(attacker);
             return;
         }
-        if (attacker instanceof Villager && !attacker.isDead && !(this._prey instanceof Villager)) {
+        if (attacker instanceof Villager && !attacker.isDead && !attacker.isOnTower && !(this._prey instanceof Villager)) {
             this.setPrey(attacker); //напал житель — переключаемся на него
         }
         else if (attacker instanceof Animal && attacker !== this && !SmokeSpider.isTargetGone(attacker)
@@ -276,7 +276,7 @@ export class SmokeSpider extends Animal {
 
     private static isTargetGone(t: SpiderTarget): boolean {
         if (t instanceof Villager) {
-            return t.isDead;
+            return t.isDead || t.isOnTower; //на вышку паук не достаёт — ломает саму вышку
         }
         if (t instanceof Building) {
             return t.health <= 0 || !Buildings.all.includes(t);
@@ -301,7 +301,7 @@ export class SmokeSpider extends Animal {
             }
         };
         Units.villagers.forEach(v => {
-            if (!v.isDead) {
+            if (!v.isDead && !v.isOnTower) {
                 consider(v);
             }
         });
@@ -355,7 +355,7 @@ export class SmokeSpider extends Animal {
                 best = { x: p.x, y: p.y, dist };
             }
         };
-        Units.villagers.forEach(v => !v.isDead && consider(v));
+        Units.villagers.forEach(v => !v.isDead && !v.isOnTower && consider(v));
         Animals.all.forEach(a => a.isTamed && !SmokeSpider.isTargetGone(a) && consider(a));
         Buildings.all.forEach(b => !b.isMoving && consider(b));
         return best;
