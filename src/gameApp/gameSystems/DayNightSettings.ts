@@ -5,7 +5,7 @@
  */
 export class DayNightSettings {
     /** День */
-    static readonly DAY_MS: number = 10 * 60 * 1000;
+    static readonly DAY_MS: number = 5 * 60 * 1000;
     /** Закат: свет плавно гаснет */
     static readonly DUSK_MS: number = 20 * 1000;
     /** Ночь: полная темнота */
