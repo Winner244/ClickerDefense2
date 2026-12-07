@@ -73,7 +73,7 @@ def rail(draw, x0, y0, x1, y1, w):
     draw.line([(x0, y0 - w // 3), (x1, y1 - w // 3)], fill=(150, 110, 70, 255), width=max(1, w // 3))
 
 
-def make_h(stake, width, rnd):
+def make_h(stake, width, rnd, rails=True):
     n = 8
     step = (width - stake.width) / (n - 1)
     h = stake.height + 10
@@ -83,13 +83,13 @@ def make_h(stake, width, rnd):
     for i, s in enumerate(stakes):
         out.alpha_composite(s, (round(i * step), base - s.height + rnd.randint(0, 3)))
     d = ImageDraw.Draw(out)
-    for frac in (0.38, 0.72):
+    for frac in ((0.38, 0.72) if rails else ()):
         y = round(base - stake.height * (1 - frac))
         rail(d, 2, y, width - 2, y, 6)
     return out
 
 
-def make_v(stake, width, length, rnd):
+def make_v(stake, width, length, rnd, rails=True):
     n = 7
     step = length / n
     h = round(length + stake.height + 6)
@@ -112,7 +112,7 @@ def make_v(stake, width, length, rnd):
         out.alpha_composite(rgb, (sx, base - s.height))
     # жерди вдоль стены: видны сбоку на кольях
     d = ImageDraw.Draw(out)
-    for frac in (0.38, 0.72):
+    for frac in ((0.38, 0.72) if rails else ()):
         y0 = round(h - 4 - (n - 1) * step - stake.height * (1 - frac))
         y1 = round(h - 4 - stake.height * (1 - frac))
         rail(d, x + stake.width - 3, y0, x + stake.width - 3, y1, 4)
@@ -127,13 +127,14 @@ def main():
     ap.add_argument('--seed', type=int, default=7)
     ap.add_argument('--out', default=OUT, help='папка (для вариантов на выбор — src/assets/img/temp)')
     ap.add_argument('--sharpen', action='store_true', help='заострить верхушку кола (если на картинке он тупой)')
+    ap.add_argument('--no-rails', action='store_true', help='без поперечных жердей')
     ap.add_argument('--suffix', default='', help='добавка к имени файлов: palisade_h<suffix>.png')
     a = ap.parse_args()
     stake = load_stake(a.stake, a.stake_h, a.stake_w, a.sharpen)
     os.makedirs(a.out, exist_ok=True)
-    h = make_h(stake, 176, random.Random(a.seed))
+    h = make_h(stake, 176, random.Random(a.seed), not a.no_rails)
     h.save(os.path.join(a.out, f'palisade_h{a.suffix}.png'), optimize=True)
-    v = make_v(stake, 62, CELL * 4 - 10, random.Random(a.seed + 1))
+    v = make_v(stake, 62, CELL * 4 - 10, random.Random(a.seed + 1), not a.no_rails)
     v.save(os.path.join(a.out, f'palisade_v{a.suffix}.png'), optimize=True)
     print('palisade_h', h.size, 'palisade_v', v.size)
 
