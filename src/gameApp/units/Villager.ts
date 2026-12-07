@@ -13,6 +13,8 @@ import { WATCHTOWER_DAMAGE_MULT, WATCHTOWER_RANGE_MULT } from '../buildings/Watc
 import { DayNight } from '../gameSystems/DayNight';
 import { Resources } from '../resources/Resources';
 import { Tree } from '../resources/mined/Tree';
+import { Rock } from '../resources/mined/Rock';
+import { Stone } from '../resources/collected/Stone';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
 import { ResourceMined } from '../resources/mined/ResourceMined';
@@ -56,13 +58,13 @@ import takeSound from '../../assets/sounds/take.mp3';
 import swordAttackSound from '../../assets/sounds/sword_attack.mp3';
 import { GameClock } from '../gameSystems/GameClock';
 
-type Carry = { kind: 'wood' | 'food'; amount: number; icon: HTMLImageElement; count: number };
+type Carry = { kind: 'wood' | 'food' | 'stone'; amount: number; icon: HTMLImageElement; count: number };
 
 type Task =
     | { kind: 'idle' }
     | { kind: 'deliver'; thenHunt?: boolean; building?: Building } //thenHunt — после сдачи мяса продолжить охоту; building — куда нести (приказ игрока)
     | { kind: 'walk'; x: number; y: number; thenHunt?: boolean } //thenHunt — дойдя, начать охоту (отошёл от покормленного волка)
-    | { kind: 'chop'; tree: Tree; phase: 'go' | 'chop' | 'waitLog' | 'toLog' | 'deliver'; hits: number; wood: Wood | null }
+    | { kind: 'chop'; tree: Tree | Rock; phase: 'go' | 'chop' | 'waitLog' | 'toLog' | 'deliver'; hits: number; wood: Wood | null }
     | { kind: 'gather'; source: ResourceMined; phase: 'go' | 'gather' | 'deliver'; picks: number }
     // auto — охота по приказу: после сдачи мяса житель сам ищет следующую добычу
     | { kind: 'hunt'; animal: Animal; phase: 'chase' | 'aim' | 'melee' | 'toCarcass' | 'butcher' | 'deliver'; meat: number; auto: boolean; isOrdered?: boolean; isFight?: boolean } //isOrdered — цель указал игрок: на другую не переключаемся; isFight — отбиваемся от хищника/монстра (лук, вплотную — меч)
@@ -72,7 +74,7 @@ type Task =
     | { kind: 'repair'; building: Building; phase: 'go' | 'fix'; then: Task | null } //чинит повреждённое строение молотком; then — дело, к которому вернуться
     | { kind: 'tower'; building: Building; phase: 'go' | 'up'; target: Animal | null; scanMs: number; manual?: boolean }; //ночью: идёт к смотровой вышке, на ней стреляет по монстрам; manual — приказ игрока: стоит там и днём
 
-type CarryIcon = 'wood' | 'fruit' | 'berry' | 'meat';
+type CarryIcon = 'wood' | 'stone' | 'fruit' | 'berry' | 'meat';
 
 /** Задание жителя до приказа игрока (для отмены приказа) */
 export type VillagerOrder = { task: Task; carry: Carry | null; droppedLoad: DroppedLoad | null };
@@ -88,7 +90,7 @@ export type SavedVillager = {
     hungerMs?: number;
     faceX: number;
     faceY: number;
-    carry: { kind: 'wood' | 'food'; amount: number; icon: CarryIcon; count: number } | null;
+    carry: { kind: 'wood' | 'food' | 'stone'; amount: number; icon: CarryIcon; count: number } | null;
     tame?: { animalIndex: number; animalType: string }; //приручаемый хищник (по индексу в Animals.all)
     task:
         | { kind: 'idle' }
@@ -142,6 +144,8 @@ export class Villager {
     static readonly GATHER_PICKS: number = 5; //движений сбора до полной охапки
     static readonly GATHER_AMOUNT: number = 1; //сколько еды приносит со сбора
     static readonly WOOD_AMOUNT: number = 1; //сколько дерева в бревне
+    static readonly MINE_HITS: number = 2; //ударов по камню до выпадения куска
+    static readonly STONE_AMOUNT: number = 1; //сколько камня в куске
     private static readonly CARRY_HEIGHT: number = 0.45; //высота ноши в руках (доля роста от ног)
     private static readonly CARRY_BACK_HEIGHT: number = 0.8; //высота ноши при ходьбе вверх/вверх наискось — почти у головы
     static readonly SHOOT_RANGE: number = 380; //дистанция выстрела из лука
@@ -437,9 +441,9 @@ export class Villager {
 
     // ---------- сохранение ----------
 
-    private static carryIconKey(icon: HTMLImageElement, kind: 'wood' | 'food'): CarryIcon {
-        if (kind === 'wood') {
-            return 'wood';
+    private static carryIconKey(icon: HTMLImageElement, kind: 'wood' | 'food' | 'stone'): CarryIcon {
+        if (kind === 'wood' || kind === 'stone') {
+            return kind;
         }
         if (icon === Cursor.meat) {
             return 'meat';
@@ -450,6 +454,7 @@ export class Villager {
     private static carryIconImage(key: CarryIcon): HTMLImageElement {
         switch (key) {
             case 'wood': return images.wood;
+            case 'stone': return Stone.image;
             case 'meat': return Cursor.meat;
             case 'fruit': return FruitTree.fruitIcon;
             default: return Bush.foodIconImage;
@@ -559,7 +564,7 @@ export class Villager {
                 break;
             case 'chop': {
                 const tree = findMined(t.treeX, t.treeY);
-                if (tree instanceof Tree) {
+                if (tree instanceof Tree || tree instanceof Rock) {
                     // бревно не сохраняется — если ждали/шли к нему, рубим заново
                     const phase = t.phase === 'chop' || t.phase === 'deliver' ? t.phase : 'go';
                     this._task = { kind: 'chop', tree, phase: phase === 'deliver' && !this._carry ? 'go' : phase, hits: t.hits, wood: null };
@@ -695,7 +700,7 @@ export class Villager {
         this._task = { kind: 'walk', x, y };
     }
 
-    commandChop(tree: Tree): void {
+    commandChop(tree: Tree | Rock): void {
         if (this._task.kind === 'chop' && this._task.tree === tree) {
             return; //то же задание — продолжаем (ношу не бросаем)
         }
@@ -789,6 +794,9 @@ export class Villager {
     private static carryFromLoad(load: ResourceCollected): Carry | null {
         if (load instanceof DroppedLoad) {
             return { kind: load.kind, amount: load.amount, icon: load.image, count: load.count };
+        }
+        if (load instanceof Stone) {
+            return { kind: 'stone', amount: Villager.STONE_AMOUNT, icon: load.image, count: 1 };
         }
         if (load instanceof Wood) {
             return { kind: 'wood', amount: Villager.WOOD_AMOUNT, icon: load.image, count: 1 };
@@ -1499,7 +1507,7 @@ export class Villager {
         }
         switch (t.kind) {
             case 'chop':
-                return { icons: [icon(AxeImage)], target: null };
+                return { icons: [icon(t.tree instanceof Rock ? Rock.cursorPickaxe.src : AxeImage)], target: null };
             case 'gather':
                 return { icons: [icon((t.source instanceof FruitTree ? FruitTree.fruitIcon : Bush.foodIconImage).src)], target: null };
             case 'hunt':
@@ -2087,6 +2095,9 @@ export class Villager {
             if (carry.kind === 'wood') {
                 Gamer.addWood(carry.amount);
             }
+            else if (carry.kind === 'stone') {
+                Gamer.addStone(carry.amount);
+            }
             else {
                 Gamer.addFood(carry.amount);
             }
@@ -2265,7 +2276,7 @@ export class Villager {
         // встаём сбоку от ствола, с той стороны, где стоим
         const side = this.footX < tree.trunkBaseX ? -1 : 1;
         // встаём перед деревом (ниже его нижней границы), чтобы в отрисовке быть перед ним
-        const standX = tree.trunkBaseX + side * (tree.width * 0.08 + this.width * 0.35);
+        const standX = tree.trunkBaseX + side * (tree.workOffsetX + this.width * 0.35);
         const standY = tree.y + tree.height + 8;
 
         switch (task.phase) {
@@ -2287,10 +2298,18 @@ export class Villager {
                 if (this._actionMs >= Villager.SWING_MS) {
                     this._actionMs = 0;
                     task.hits++;
-                    AudioSystem.playAt(this.footX, this.footY, Axe1Sound, 100, 1, true);
-                    if (task.hits >= Villager.CHOP_HITS) {
+                    const isRock = tree instanceof Rock;
+                    if (isRock) {
+                        Rock.playHitSound(this.footX, this.footY);
+                    }
+                    else {
+                        AudioSystem.playAt(this.footX, this.footY, Axe1Sound, 100, 1, true);
+                    }
+                    if (task.hits >= (isRock ? Villager.MINE_HITS : Villager.CHOP_HITS)) {
                         task.hits = 0;
-                        const wood = tree.spawnWood(tree.trunkBaseX, tree.y + tree.height * 0.6);
+                        const wood = tree instanceof Rock
+                            ? tree.spawnStone(tree.trunkBaseX + (this.footX < tree.trunkBaseX ? -1 : 1) * tree.workOffsetX * 0.6, tree.y + tree.height * 0.5)
+                            : tree.spawnWood(tree.trunkBaseX, tree.y + tree.height * 0.6);
                         wood.lifeTime = null; //бревно ждёт жителя
                         task.wood = wood;
                         task.phase = 'waitLog';
@@ -2324,7 +2343,9 @@ export class Villager {
                     }
                     Resources.DestroyResource(wood.id);
                     task.wood = null;
-                    this._carry = { kind: 'wood', amount: Villager.WOOD_AMOUNT, icon: wood.image, count: 1 };
+                    this._carry = wood instanceof Stone
+                        ? { kind: 'stone', amount: Villager.STONE_AMOUNT, icon: wood.image, count: 1 }
+                        : { kind: 'wood', amount: Villager.WOOD_AMOUNT, icon: wood.image, count: 1 };
                     task.phase = 'deliver';
                 }
                 break;
@@ -3125,7 +3146,7 @@ export class Villager {
 
     /** Ширина одной иконки груза (px мира) */
     private carrySize(carry: Carry): number {
-        return carry.kind === 'wood' ? this.width * 0.95 : this.width * (carry.icon === Cursor.meat ? 0.6 : 0.3);
+        return carry.kind === 'wood' ? this.width * 0.95 : carry.kind === 'stone' ? this.width * 0.4 : this.width * (carry.icon === Cursor.meat ? 0.6 : 0.3);
     }
 
     /** Груз в руках */

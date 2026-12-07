@@ -12,6 +12,7 @@ import { Gamer } from '../gamer/Gamer';
 import { Resources } from '../resources/Resources';
 import { ResourceCollected } from '../resources/collected/ResourceCollected';
 import { Tree } from '../resources/mined/Tree';
+import { Rock } from '../resources/mined/Rock';
 import { FruitTree } from '../resources/mined/FruitTree';
 import { Bush } from '../resources/mined/Bush';
 import { ObservableSavedValue } from '../../models/common/ObservableSavedValue';
@@ -690,8 +691,8 @@ export class Units {
             }
             return true;
         }
-        if (resource instanceof Tree) {
-            Cursor.setCustomCursor(Tree.cursorAxe);
+        if (resource instanceof Tree || resource instanceof Rock) {
+            Cursor.setCustomCursor(resource instanceof Rock ? Rock.cursorPickaxe : Tree.cursorAxe);
             if (isClick) {
                 Units.recordOrder();
                 selected.forEach(v => v.commandChop(resource));

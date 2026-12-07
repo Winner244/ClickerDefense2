@@ -2,6 +2,7 @@ import { Resources } from './Resources';
 import { Tree } from './mined/Tree';
 import { FruitTree } from './mined/FruitTree';
 import { Bush } from './mined/Bush';
+import { Rock } from './mined/Rock';
 import { Ground } from '../floor/Ground';
 import { Animals } from '../animals/Animals';
 import { Deer } from '../animals/Deer';
@@ -10,7 +11,7 @@ import { Wolf } from '../animals/Wolf';
 import { AnimalsStorage } from '../animals/AnimalsStorage';
 import { ObjectScale } from '../../models/objects/ObjectScale';
 
-export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'deer' | 'hare' | 'wolf';
+export type MapResourceType = 'tree' | 'fruit_tree' | 'bush' | 'rock' | 'deer' | 'hare' | 'wolf';
 
 export interface MapResourceDto {
     type: MapResourceType;
@@ -123,6 +124,15 @@ export class MapStorage {
                   scale: MapStorage.scaleOrUndefined(resource.scale),
               });
           }
+          else if (resource instanceof Rock) {
+              map.push({
+                  type: 'rock',
+                  x: resource.x,
+                  y: resource.y,
+                  variant: resource.variant,
+                  scale: MapStorage.scaleOrUndefined(resource.scale),
+              });
+          }
           else if (resource instanceof Tree) {
               map.push({
                   type: 'tree',
@@ -203,6 +213,14 @@ export class MapStorage {
                 break;
             }
 
+            case 'rock': {
+                Rock.init();
+                const rock = new Rock(item.x, item.y, item.variant ?? 0);
+                rock.scale = scale;
+                Resources.AddResource(rock);
+                break;
+            }
+
             case 'deer': {
                 Deer.init();
                 const deer = new Deer(item.x, item.y, item.radius ?? Deer.DEFAULT_RADIUS);
@@ -238,7 +256,7 @@ export class MapStorage {
             return null;
         }
 
-		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'bush' && raw.type !== 'deer' && raw.type !== 'hare' && raw.type !== 'wolf') {
+		if (raw.type !== 'tree' && raw.type !== 'fruit_tree' && raw.type !== 'bush' && raw.type !== 'rock' && raw.type !== 'deer' && raw.type !== 'hare' && raw.type !== 'wolf') {
             return null;
         }
 

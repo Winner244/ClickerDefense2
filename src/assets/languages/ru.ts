@@ -34,6 +34,7 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         PopulationLabel: 'Население',
         WoodLabel: 'Древесина',
         FoodLabel: 'Еда',
+        StoneLabel: 'Камень',
         MapMoveHint: 'Перемещение по карте зажатием левой кнопки мыши или на стрелочки; рамка выделения — Ctrl + зажатая левая, снять выделение — правая',
         TimeToNight: 'До ночи: {0}',
         TimeToMorning: 'До утра: {0}',
@@ -232,6 +233,8 @@ export const DisctionaryRuList: DisctionaryLanguageList = {
         BushLabel: 'Куст',
         BerryBushLabel: 'Ягодный куст',
         BerryBushShortLabel: 'Ягодный',
+        SectionRocksLabel: 'Камни',
+        RockLabel: 'Камень',
 
 
         SectionGroundLabel: 'Поверхность',

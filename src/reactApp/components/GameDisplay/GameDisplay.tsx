@@ -13,6 +13,7 @@ import s from './GameDisplay.module.scss';
 
 import woodImg from '../../../assets/img/resources/wood/wood1.png';
 import foodImg from '../../../assets/img/resources/food/meat.png';
+import stoneImg from '../../../assets/img/resources/stone/stone1.png';
 import populationImg from '../../../assets/img/units/villager/initial.png';
 import { Menu } from '../Menu/Menu';
 import ActionsPanel from '../ActionsPanel/ActionsPanel';
@@ -33,6 +34,7 @@ type Props = SettingsStore.SettingsState & OwnProps;
 
 type State = {
     woodCount: number;
+    stoneCount: number;
     foodCount: number;
     populationCount: number;
     isTimePaused: boolean;
@@ -46,6 +48,7 @@ class GameDisplay extends React.Component<Props, State> {
     private canvasStack: React.RefObject<HTMLDivElement>;
     private unsubscribeWoodCount?: () => void;
     private unsubscribeFoodCount?: () => void;
+    private unsubscribeStoneCount?: () => void;
     private unsubscribePopulationCount?: () => void;
     private unsubscribeTimePause?: () => void;
     private unsubscribeUnits?: () => void;
@@ -60,6 +63,7 @@ class GameDisplay extends React.Component<Props, State> {
 
         this.state = {
             woodCount: Gamer.woodCount.value,
+            stoneCount: Gamer.stoneCount.value,
             foodCount: Gamer.foodCount.value,
             populationCount: Gamer.populationCount.value,
             isTimePaused: Game.isTimePaused,
@@ -78,6 +82,10 @@ class GameDisplay extends React.Component<Props, State> {
 
         this.unsubscribeWoodCount = Gamer.woodCount.subscribe((woodCount) => {
             this.setState({ woodCount });
+        });
+
+        this.unsubscribeStoneCount = Gamer.stoneCount.subscribe((stoneCount) => {
+            this.setState({ stoneCount });
         });
 
         this.unsubscribeFoodCount = Gamer.foodCount.subscribe((foodCount) => {
@@ -115,6 +123,7 @@ class GameDisplay extends React.Component<Props, State> {
     componentWillUnmount() {
         this.unsubscribeWoodCount?.();
         this.unsubscribeFoodCount?.();
+        this.unsubscribeStoneCount?.();
         this.unsubscribePopulationCount?.();
         this.unsubscribeTimePause?.();
         this.unsubscribeUnits?.();
@@ -199,6 +208,7 @@ class GameDisplay extends React.Component<Props, State> {
                         </div>
                         <div className={s.gameDisplay__group}>
                             {this.renderResource(woodImg, this.props.language.TopHeader.WoodLabel, this.state.woodCount)}
+                            {this.renderResource(stoneImg, this.props.language.TopHeader.StoneLabel, this.state.stoneCount)}
                             {this.renderResource(foodImg, this.props.language.TopHeader.FoodLabel, this.state.foodCount)}
                         </div>
                     </div>

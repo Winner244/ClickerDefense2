@@ -10,13 +10,13 @@ import {ImageHandler} from "../../ImageHandler";
 export class DroppedLoad extends ResourceCollected{
 	private static readonly imageHandler: ImageHandler = new ImageHandler(); //картинки ноши уже загружены жителем
 
-	readonly kind: 'wood' | 'food';
+	readonly kind: 'wood' | 'food' | 'stone';
 	readonly amount: number;
 	readonly count: number; //сколько иконок рисовать (как в руках)
 	private readonly iconSize: number; //ширина одной иконки (px мира)
 
 	/** centerX, topY — откуда падает (руки жителя), bottomY — земля */
-	constructor(kind: 'wood' | 'food', amount: number, icon: HTMLImageElement, count: number, iconSize: number,
+	constructor(kind: 'wood' | 'food' | 'stone', amount: number, icon: HTMLImageElement, count: number, iconSize: number,
 		centerX: number, topY: number, bottomY: number)
 	{
 		super(0, topY, bottomY, 1, DroppedLoad.name, icon, DroppedLoad.imageHandler, 0, 0);
@@ -48,6 +48,9 @@ export class DroppedLoad extends ResourceCollected{
 	onClicked(damage: number, mouseX: number, mouseY: number): void{
 		if(this.kind === 'wood'){
 			Gamer.addWood(this.amount);
+		}
+		else if(this.kind === 'stone'){
+			Gamer.addStone(this.amount);
 		}
 		else{
 			Gamer.addFood(this.amount);

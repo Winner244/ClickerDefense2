@@ -34,6 +34,7 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         PopulationLabel: 'Population',
         WoodLabel: 'Wood',
         FoodLabel: 'Food',
+        StoneLabel: 'Stone',
         MapMoveHint: 'Move around the map by holding the left mouse button or with the arrow keys; Ctrl + hold the left button to box-select, right-click to clear selection',
         TimeToNight: 'Night in {0}',
         TimeToMorning: 'Morning in {0}',
@@ -232,6 +233,8 @@ export const DisctionaryEnList: DisctionaryLanguageList = {
         BushLabel: 'Bush',
         BerryBushLabel: 'Berry bush',
         BerryBushShortLabel: 'Berry',
+        SectionRocksLabel: 'Rocks',
+        RockLabel: 'Rock',
 
 
         SectionGroundLabel: 'Surface',

@@ -7,6 +7,7 @@ import { GameClock } from '../../gameSystems/GameClock';
 import { Animal } from '../../animals/Animal';
 import { Animals } from '../../animals/Animals';
 import type { Tree } from '../../resources/mined/Tree';
+import type { Rock } from '../../resources/mined/Rock';
 import type { ResourceMined } from '../../resources/mined/ResourceMined';
 import type { ResourceCollected } from '../../resources/collected/ResourceCollected';
 import type { Building } from '../../buildings/Building';
@@ -210,7 +211,7 @@ export class Hero extends Villager {
         this.commandWalk(x, y);
     }
 
-    commandChop(tree: Tree): void {
+    commandChop(tree: Tree | Rock): void {
         this.walkNear(tree.x + tree.width / 2, tree.y + tree.height + 20);
     }
 

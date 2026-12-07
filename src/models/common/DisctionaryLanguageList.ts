@@ -32,6 +32,7 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         PopulationLabel: string,
         WoodLabel: string,
         FoodLabel: string,
+        StoneLabel: string,
         MapMoveHint: string,
         TimeToNight: string,
         TimeToMorning: string,
@@ -152,6 +153,8 @@ export type DisctionaryLanguageList = {  //values are stored in /assets/language
         BushLabel: string;
         BerryBushLabel: string;
         BerryBushShortLabel: string;
+        SectionRocksLabel: string;
+        RockLabel: string;
 
 
         SectionGroundLabel: string;

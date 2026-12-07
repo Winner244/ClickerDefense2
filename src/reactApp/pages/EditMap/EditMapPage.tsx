@@ -8,6 +8,7 @@ import { Menu } from '../../components/Menu/Menu';
 import { Tree } from '../../../gameApp/resources/mined/Tree';
 import { FruitTree } from '../../../gameApp/resources/mined/FruitTree';
 import { Bush } from '../../../gameApp/resources/mined/Bush';
+import { Rock } from '../../../gameApp/resources/mined/Rock';
 import { Ground } from '../../../gameApp/floor/Ground';
 import { Deer } from '../../../gameApp/animals/Deer';
 import { Hare } from '../../../gameApp/animals/Hare';
@@ -27,6 +28,7 @@ type State = {
     saveStatus: string | null;
     isResourcesOpen: boolean;
     isBushesOpen: boolean;
+    isRocksOpen: boolean;
     isGroundOpen: boolean;
     isAnimalsOpen: boolean;
     isControlsOpen: boolean;
@@ -34,6 +36,7 @@ type State = {
     
 const treeVariants = Tree.EDITOR_VARIANT_IMAGE_URLS;
 const bushVariants = Bush.EDITOR_VARIANT_IMAGE_URLS;
+const rockVariants = Rock.EDITOR_VARIANT_IMAGE_URLS;
 
 type Props = SettingsStore.SettingsState;
 
@@ -49,6 +52,7 @@ export class EditMapPage extends React.Component<Props, State> {
             saveStatus: null,
             isResourcesOpen: true,
             isBushesOpen: true,
+            isRocksOpen: true,
             isGroundOpen: true,
             isAnimalsOpen: true,
             isControlsOpen: true,
@@ -59,6 +63,7 @@ export class EditMapPage extends React.Component<Props, State> {
         Tree.init();
         FruitTree.init();
         Bush.init();
+        Rock.init();
         Deer.init();
         Hare.init();
         Wolf.init();
@@ -111,6 +116,15 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setPalette(nextPalette);
     }
 
+    onSelectRock(variantIndex: number): void {
+        const nextPalette: PaletteSelection | null =
+            this.state.ui.palette?.type === 'rock' && this.state.ui.palette?.variant === variantIndex
+                ? null
+                : { type: 'rock', variant: variantIndex };
+
+        MapEditor.setPalette(nextPalette);
+    }
+
     onSelectGround(type: number): void {
         const nextPalette: PaletteSelection | null =
             this.state.ui.palette?.type === 'ground' && this.state.ui.palette?.variant === type
@@ -140,13 +154,16 @@ export class EditMapPage extends React.Component<Props, State> {
         MapEditor.setPalette(nextPalette);
     }
 
-    toggleSection(section: 'resources' | 'bushes' | 'ground' | 'animals' | 'controls'): void {
+    toggleSection(section: 'resources' | 'bushes' | 'rocks' | 'ground' | 'animals' | 'controls'): void {
         switch (section) {
             case 'resources':
                 this.setState({ isResourcesOpen: !this.state.isResourcesOpen });
                 return;
             case 'bushes':
                 this.setState({ isBushesOpen: !this.state.isBushesOpen });
+                return;
+            case 'rocks':
+                this.setState({ isRocksOpen: !this.state.isRocksOpen });
                 return;
             case 'ground':
                 this.setState({ isGroundOpen: !this.state.isGroundOpen });
@@ -160,7 +177,7 @@ export class EditMapPage extends React.Component<Props, State> {
         }
     }
 
-    renderSectionTitle(section: 'resources' | 'bushes' | 'ground' | 'animals' | 'controls', label: string, isOpen: boolean): React.ReactNode {
+    renderSectionTitle(section: 'resources' | 'bushes' | 'rocks' | 'ground' | 'animals' | 'controls', label: string, isOpen: boolean): React.ReactNode {
         return <div
             className='edit-map__sectionTitle'
             onClick={() => this.toggleSection(section)}
@@ -297,6 +314,27 @@ export class EditMapPage extends React.Component<Props, State> {
                                 >
                                     <img src={src} alt={label} />
                                     <span className='edit-map__itemLabel'>{isBerry ? lang.BerryBushShortLabel : '#' + (i + 1)}</span>
+                                </button>;
+                            })}
+                        </div>
+                    ) : null}
+                </div>
+
+                <div className='edit-map__section'>
+                    {this.renderSectionTitle('rocks', lang.SectionRocksLabel, this.state.isRocksOpen)}
+                    {this.state.isRocksOpen ? (
+                        <div className='edit-map__items'>
+                            {rockVariants.map((src, i) => {
+                                const isSelected = this.state.ui.palette?.type === 'rock' && this.state.ui.palette.variant === i;
+                                return <button
+                                    key={i}
+                                    className={'edit-map__itemButton' + (isSelected ? ' edit-map__itemButton--selected' : '')}
+                                    onClick={() => this.onSelectRock(i)}
+                                    aria-pressed={isSelected}
+                                    title={lang.RockLabel}
+                                >
+                                    <img src={src} alt={lang.RockLabel + ' ' + (i + 1)} />
+                                    <span className='edit-map__itemLabel'>#{i + 1}</span>
                                 </button>;
                             })}
                         </div>

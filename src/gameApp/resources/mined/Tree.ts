@@ -185,6 +185,11 @@ export class Tree extends ResourceMined{
         return this.x + this.width * (this.clickOffset.xMin + this.clickOffset.xMax) / 2;
     }
 
+    /** На сколько от ствола встаёт дровосек */
+    get workOffsetX(): number {
+        return this.width * 0.08;
+    }
+
     get trunkBaseY(): number {
         return this.y + this.height * this.clickOffset.yMax;
     }

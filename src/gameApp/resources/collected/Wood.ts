@@ -34,12 +34,14 @@ export class Wood extends ResourceCollected{
 
 	private static readonly images: HTMLImageElement[] = []; //разные деревяшки
 
-	constructor(x: number, y: number, bottomY: number, variant: number = 0){
+	constructor(x: number, y: number, bottomY: number, variant: number = 0,
+		options?: { name?: string; image?: HTMLImageElement; imageHandler?: ImageHandler })
+	{
 		super(x, y, bottomY, 
 			1, //health max
-            Wood.name,
-			Wood.images[variant % Wood.images.length], 
-            Wood.imageHandler, 0, 0);
+            options?.name ?? Wood.name,
+			options?.image ?? Wood.images[variant % Wood.images.length], 
+            options?.imageHandler ?? Wood.imageHandler, 0, 0);
 			
         this.cursorHover = Cursor.hand;
 		this.lifeTime = Wood.LIFE_TIME_MS;
