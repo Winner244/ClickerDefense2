@@ -532,7 +532,7 @@ export class Sandbox {
 
         if (Sandbox.tool === 'player') {
             // клики игрока как в игре: лук/меч по зверям, разделка туш, рубка и сбор
-            if (!Animals.mouseLogic(worldX, worldY, isLeftClick, true)
+            if (!Animals.mouseLogic(worldX, worldY, isLeftClick)
                 && !Buildings.playerRepairMouse(Buildings.getBuildingAt(worldX, worldY), worldX, worldY, isLeftClick)) {
                 Resources.mouseLogic(worldX, worldY, isLeftClick, true);
             }

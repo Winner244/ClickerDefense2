@@ -52,11 +52,8 @@ export class Animals{
 	}
 
 	/** Охота игроком: клик выпускает стрелу; по упавшему животному — разделка (5 кликов) */
-	static mouseLogic(mouseX: number, mouseY: number, isClick: boolean, isHoverFound: boolean): boolean{
-		if(!isHoverFound){
-			return false;
-		}
-
+	static mouseLogic(mouseX: number, mouseY: number, isClick: boolean): boolean{
+		// попадание по рамке кадра (getAt без isPixel), а не по пикселю: между ног и у краёв тоже считается
 		const animal = Animals.getAt(mouseX, mouseY);
 		if(!animal){
 			return false;

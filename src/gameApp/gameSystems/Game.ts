@@ -432,7 +432,7 @@ export class Game {
         let isCursorChanged = Game.isTimePaused;
 
 		if(!isCursorChanged){
-			isCursorChanged = Animals.mouseLogic(worldX, worldY, isClick, isHoverFound);
+			isCursorChanged = Animals.mouseLogic(worldX, worldY, isClick);
 		}
 
 		if(!isCursorChanged){
