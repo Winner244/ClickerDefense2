@@ -27,6 +27,8 @@ import { Hare } from '../animals/Hare';
 import { SmokeSpiders } from '../animals/SmokeSpiders';
 import { Wolf } from '../animals/Wolf';
 import { Ground } from '../floor/Ground';
+import { Trails } from '../floor/Trails';
+import { SmokeSpider } from '../animals/SmokeSpider';
 import { Buildings } from '../buildings/Buildings';
 import { Building } from '../buildings/Building';
 import { ResourceCollected } from '../resources/collected/ResourceCollected';
@@ -102,6 +104,10 @@ export class Game {
 				AnimalsStorage.loadSaved(); //место и здоровье зверей из прошлой игры (вместо зверей с карты)
 				Buildings.loadSaved();
 				Units.loadSaved();
+				Trails.loadSaved();
+			}
+			else {
+				Trails.reset(); //у песочницы и редактора свои тропинки, не сохраняются
 			}
 			Menu.loadSelectSound();
 			
@@ -158,6 +164,7 @@ export class Game {
 	private static saveState(): void {
 		Units.save();
 		AnimalsStorage.save();
+		Trails.save();
 	}
 
 	/** Перечитать состояние игры из localStorage (пока вкладка спала, играли в другой) */
@@ -179,6 +186,7 @@ export class Game {
 		AnimalsStorage.loadSaved();
 		Buildings.loadSaved();
 		Units.loadSaved();
+		Trails.loadSaved();
 		Game.lastDrawTime = 0;
 		if (Game.isPaused) {
 			Game.drawAll(0, 0);
@@ -284,6 +292,7 @@ export class Game {
 			Animals.logic(drawsDiffMs, Resources.allCollected, Resources.allMined);
 			Units.logic(drawsDiffMs);
 			Buildings.logic(drawsDiffMs);
+			Trails.logic(drawsDiffMs, Game.trailWalkers());
 			Sandbox.logic(drawsDiffMs);
 		}
 		else if (!MapEditor.isActive && TabSync.isActive) {
@@ -294,6 +303,7 @@ export class Game {
 			Units.logic(drawsDiffMs);
 			Buildings.logic(drawsDiffMs);
 			Units.keyControl(drawsDiffMs, !Game.isPaused && !Game.isTimePaused);
+			Trails.logic(drawsDiffMs, Game.trailWalkers());
 			CreatureInfo.logic();
 		}
 
@@ -574,6 +584,22 @@ export class Game {
 		return () => { Game._timePauseListeners.delete(listener); };
 	}
 
+	/** Кто вытаптывает тропинки: живые жители на земле и звери (дымные пауки парят — не топчут) */
+	private static trailWalkers(): Array<{ key: object; footX: number; footY: number; weight: number }> {
+		const walkers: Array<{ key: object; footX: number; footY: number; weight: number }> = [];
+		Units.villagers.forEach(v => {
+			if (!v.isDead && !v.isOnTower) {
+				walkers.push({ key: v, footX: v.footX, footY: v.footY, weight: 1 });
+			}
+		});
+		Animals.all.forEach(a => {
+			if (!a.isDead && !a.isDowned && !a.isRemoved && !(a instanceof SmokeSpider)) {
+				walkers.push({ key: a, footX: a.footX, footY: a.footY, weight: a instanceof Hare ? 0.4 : 1 });
+			}
+		});
+		return walkers;
+	}
+
 	/** Ключ сортировки по глубине: у строений — низ основания, у остальных — низ картинки */
 	private static depthY(obj: { y: number; height: number }): number {
 		if (obj instanceof Building) return obj.sortY;
@@ -588,6 +614,9 @@ export class Game {
 		if (Draw.backgroundCtx) {
 			Ground.drawBackground(Draw.backgroundCtx);
 			Ground.draw(Draw.backgroundCtx); // в экранных координатах
+			if (!MapEditor.isActive) {
+				Trails.draw(Draw.backgroundCtx); //вытоптанные тропинки — часть земли
+			}
 		}
 
 		Draw.clear(); //очищаем холст
