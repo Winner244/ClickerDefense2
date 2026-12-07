@@ -188,7 +188,7 @@ export class HeroEffects {
                         //огненный шар волшебника — маленький метеор, повёрнутый по направлению полёта
                         const angle = Math.atan2(e.target.centerY - e.y, e.target.centerX - e.x);
                         HeroEffects.drawGlow(ctx, e.x, e.y, 28, '255, 150, 40', 0.7);
-                        HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, angle - HeroEffects.METEOR_SPRITE_ANGLE, 0.6); //обычная атака — мельче заклинания
+                        HeroEffects.drawMeteorSprite(ctx, e.x, e.y, e.ms, angle - HeroEffects.METEOR_SPRITE_ANGLE);
                     }
                     else {
                         HeroEffects.drawGlow(ctx, e.x, e.y, 7, '255, 230, 160', 1);
