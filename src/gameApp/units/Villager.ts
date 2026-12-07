@@ -179,6 +179,7 @@ export class Villager {
     private static readonly SWING_WINDUP: number = 0.7; //доля удара на замах (кадр «замах»), остальное — удар
     static readonly REPAIR_PER_HIT: number = 1; //прочности за удар молотком
     private static readonly REPAIR_SCAN_MS: number = 1000; //как часто свободный житель днём ищет, что починить
+    private static readonly REPAIR_SKIP_MS: number = 30000; //строение, к которому не подойти, столько не пытаемся чинить
     static readonly MELEE_DAMAGE: number = 1; //урон топором по хищнику
 
     /** Урон в секунду в ближнем бою (для окна информации) */
@@ -396,6 +397,7 @@ export class Villager {
     private _hungerMs: number = 0; //сколько мс прошло с последней еды
     private _isStarving: boolean = false; //пора есть, а еды в хранилище нет — здоровье падает
     private _repairScanMs: number = 0;
+    private _repairSkip: Map<Building, number> = new Map(); //строения, к которым не подойти: сколько мс ещё не пытаться чинить
     private _isNightMode: boolean = false; //закат уже обработан: житель идёт к шалашу / стоит у него
     private _dayTask: Task | null = null; //дело, брошенное на закате (продолжим утром)
     private _nightTask: Task | null = null; //задание «идти к шалашу», выданное на закате
@@ -1067,7 +1069,7 @@ export class Villager {
         let best: Building | null = null;
         let bestDist = Infinity;
         for (const b of Buildings.all) {
-            if (!Buildings.canRepair(b)) {
+            if (!Buildings.canRepair(b) || this._repairSkip.has(b)) {
                 continue;
             }
             const f = b.footprint;
@@ -1107,7 +1109,8 @@ export class Villager {
                 if (this.moveTo(stand.x, stand.y, drawsDiffMs)) {
                     if (this.isStuckFar(stand.x, stand.y, Villager.WORK_REACH)) {
                         if (this.isUnreachable(drawsDiffMs)) {
-                            this._task = { kind: 'idle' }; //к строению не подойти
+                            this._repairSkip.set(b, Villager.REPAIR_SKIP_MS); //к строению не подойти — пока его не трогаем
+                            this.finishRepair(task.then); //и возвращаемся к прежнему делу, а не стоим без дела
                         }
                         break;
                     }
@@ -2241,6 +2244,14 @@ export class Villager {
         if (!this._isStarving && this.health < this.maxHealth && this._noDamageMs >= Villager.HEALTH_REGEN_DELAY_MS) {
             this.health = Math.min(this.maxHealth, this.health + Villager.HEALTH_REGEN_PER_SEC * drawsDiffMs / 1000);
         }
+        this._repairSkip.forEach((ms, b) => {
+            if (ms <= drawsDiffMs || !Buildings.all.includes(b)) {
+                this._repairSkip.delete(b);
+            }
+            else {
+                this._repairSkip.set(b, ms - drawsDiffMs);
+            }
+        });
         this.nightRoutine();
         if (DayNight.isNight && this.isWorker && this.isHuntingAtNight) {
             this.goHomeForNight();
