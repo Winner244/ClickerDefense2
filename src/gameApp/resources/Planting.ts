@@ -175,27 +175,27 @@ export class Planting {
 
     /**
      * Мышь в режиме посадки. blocked — основания строений.
-     * Возвращает true — растение посажено (режим выключается).
+     * Возвращает посаженное растение (или null, если не посажено).
      */
-    static handleMouse(worldX: number, worldY: number, isClick: boolean, blocked: Rect[], isFree: boolean): boolean {
+    static handleMouse(worldX: number, worldY: number, isClick: boolean, blocked: Rect[], isFree: boolean): ResourceMined | null {
         const type = Planting.placing;
         if (!type) {
-            return false;
+            return null;
         }
         const plant = Planting.makeGhost(type, worldX, worldY);
         Planting._ghost = plant;
         if (!isClick || !Planting.canPlace(plant, blocked)) {
-            return false;
+            return null;
         }
         if (!isFree && !Gamer.spend(type.cost)) {
-            return false;
+            return null;
         }
         plant.isPlanted = !isFree;
         Resources.AddResource(plant);
         if (!isFree) {
             Planting.save();
         }
-        return true;
+        return plant;
     }
 
     /** Полупрозрачный призрак растения и его основание (в координатах мира) */

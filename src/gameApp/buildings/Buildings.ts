@@ -85,8 +85,8 @@ export class Buildings {
         AudioSystem.load(repairHammerSound);
     }
 
-    /** Строение поставлено: звук и (если за плату) поднимающиеся над ним потраченные ресурсы */
-    private static onPlaced(building: Building, cost: ResourceCost | null): void {
+    /** Строение или растение поставлено: звук и (если за плату) поднимающиеся над ним потраченные ресурсы */
+    private static onPlaced(building: { x: number; y: number; width: number; height: number }, cost: ResourceCost | null): void {
         const centerX = building.x + building.width / 2;
         AudioSystem.playAt(centerX, building.y + building.height / 2, placingSound, 100, 1, false);
         if (!cost) {
@@ -490,9 +490,14 @@ export class Buildings {
             if (isRightClick) {
                 Buildings.cancelPlacing();
             }
-            else if (Planting.handleMouse(worldX, worldY, isClick, Buildings.all.map(b => b.footprint), Buildings.isSandbox)
-                && !Buildings.isSandbox && !Gamer.canAfford(plant.cost)) {
-                Buildings.cancelPlacing(); //на следующее растение ресурсов не хватает
+            else {
+                const planted = Planting.handleMouse(worldX, worldY, isClick, Buildings.all.map(b => b.footprint), Buildings.isSandbox);
+                if (planted) {
+                    Buildings.onPlaced(planted, Buildings.isSandbox ? null : plant.cost);
+                    if (!Buildings.isSandbox && !Gamer.canAfford(plant.cost)) {
+                        Buildings.cancelPlacing(); //на следующее растение ресурсов не хватает
+                    }
+                }
             }
             return true;
         }
