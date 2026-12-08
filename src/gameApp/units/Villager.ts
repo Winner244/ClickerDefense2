@@ -48,7 +48,7 @@ import ActBowRightImage from '../../assets/img/units/villager/act_bow_right.png'
 import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png'; //вверх (от нас), из 3D-модели лучника
 // бой мечом — 5 ракурсов: кадры [замах, удар]
 import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left.png';
-import ActSwordFrontLeftImage from '../../assets/img/units/villager/act_sword_front_left.png';
+import ActSwordDownRightImage from '../../assets/img/units/villager/act_sword_down_right.png'; //наискось вниз: выпад, нарисован лицом вниз-вправо
 import ActSwordFrontImage from '../../assets/img/units/villager/act_sword_front.png';
 import ActSwordBackLeftImage from '../../assets/img/units/villager/act_sword_back_left.png';
 import ActSwordBackImage from '../../assets/img/units/villager/act_sword_back.png';
@@ -438,13 +438,13 @@ export class Villager {
             images.actBowRight.src = ActBowRightImage;
             images.actBowBack.src = ActBowBackImage;
             swordImages.left.src = ActSwordLeftImage;
-            swordImages.frontLeft.src = ActSwordFrontLeftImage;
+            swordImages.frontLeft.src = ActSwordDownRightImage;
             swordImages.front.src = ActSwordFrontImage;
             swordImages.backLeft.src = ActSwordBackLeftImage;
             swordImages.back.src = ActSwordBackImage;
             [images.actChop, images.actMine, images.actBowDown, images.actBowUp, images.actBowFront, images.actBowRight, images.actBowBack, ...Object.values(swordImages)].forEach(img => Villager.FRAMES.set(img, Villager.ACTION_FRAMES));
             Villager.FRAMES.set(images.actRepair, Villager.REPAIR_FRAMES);
-            Villager.FRAMES.set(swordImages.front, Villager.SWORD_LUNGE_FRAMES);
+            Villager.FRAMES.set(swordImages.frontLeft, Villager.SWORD_LUNGE_FRAMES);
             Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
@@ -2911,9 +2911,13 @@ export class Villager {
         }
     }
 
-    /** Бой мечом по доле удара t (0..1): листы из 2 кадров [замах, удар], «вниз» — выпад из 3 [стойка, полувыпад, рука и меч вбок] */
+    /** Бой мечом по доле удара t (0..1): листы из 2 кадров [замах, удар], наискось вниз — выпад из 3 [стойка, полувыпад, рука и меч вбок] */
     private swordSprite(t: number): SheetSprite {
         const sprite = this.directionalSprite(swordImages, 0);
+        if (sprite.img === swordImages.frontLeft) {
+            sprite.flip = -sprite.flip; //лист выпада нарисован лицом вниз-вправо, а не влево
+        }
+        //выпад: стойка → полувыпад → рука вытянута, меч опускается сразу в стойку (без среднего кадра)
         sprite.frame = Villager.sheetFrames(sprite.img) === Villager.SWORD_LUNGE_FRAMES
             ? Villager.repairFrame(t)
             : t < Villager.SWING_WINDUP ? 0 : 1;
@@ -2926,7 +2930,7 @@ export class Villager {
     }
 
     static readonly GATHER_FRAMES: number = 4; //сбор: [тянется, достал, несёт, взял]
-    static readonly SWORD_LUNGE_FRAMES: number = 3; //меч «вниз»: [стойка, полувыпад, рука и меч вбок]
+    static readonly SWORD_LUNGE_FRAMES: number = 3; //меч наискось вниз: [стойка, полувыпад, рука и меч вбок]
     static readonly REPAIR_FRAMES: number = 3; //починка: [замах, молоток на середине, удар]
     static readonly BUTCHER_FRAMES: number = 3; //разделка: [нож вперёд, середина, нож на себя] — аккуратно режет у земли
     private static readonly BUTCHER_CYCLE: number[] = [0, 1, 2, 1]; //нож ходит туда-обратно
