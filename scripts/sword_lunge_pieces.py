@@ -61,12 +61,15 @@ def main():
     p.add_argument("--arm", required=True, help="многоугольник руки (плечо→кулак)")
     p.add_argument("--pad", required=True, help="многоугольник наплечника — рисуется поверх руки, прячет корень")
     p.add_argument("--clip", help="многоугольник, где поднятой руки быть не может (край плеча вне корпуса)")
+    p.add_argument("--keep", help="многоугольник: часть руки у плеча, которая остаётся в корпусе (иначе на её месте дыра)")
     p.add_argument("--shoulder", required=True)
     p.add_argument("--grip", required=True, help="точка рукояти в кулаке")
     p.add_argument("--hand", help="точка кулака, если меч в стойке не в руке (Qwen положил рядом) — меч переносится в кулак")
     p.add_argument("--behind", action="store_true", help="рука и меч за корпусом (вид со спины: рука вытянута вперёд, от камеры)")
     p.add_argument("--arm-angles", required=True)
     p.add_argument("--sword-angles", required=True, help="поворот меча (сверх поворота руки)")
+    p.add_argument("--arm-scales", help="укорочение руки по длине в каждом кадре (рука идёт к камере/от камеры)")
+    p.add_argument("--flip-sword", action="store_true", help="отразить меч по его оси (рукоять→острие): изгиб лезвия в другую сторону")
     p.add_argument("--scale", type=float, default=1.0)
     p.add_argument("-o", "--out", type=Path, required=True)
     p.add_argument("--debug", type=Path)
@@ -80,6 +83,7 @@ def main():
     sh = lambda s: [v + m for v in nums(s)]  # noqa: E731 — координаты исходника → холст с полями
     a.arm, a.pad, a.shoulder, a.grip = sh(a.arm), sh(a.pad), sh(a.shoulder), sh(a.grip)
     a.clip = sh(a.clip) if a.clip else None
+    a.keep = sh(a.keep) if a.keep else None
     a.hand = sh(a.hand) if a.hand else a.grip
     arm_m = poly_mask(size, a.arm)
     # меч: заметная разница стойки и подложки вне руки
@@ -97,23 +101,37 @@ def main():
         keep = [i + 1 for i, v in enumerate(sizes) if v >= max(sizes) * 0.04]
         sword_m = Image.fromarray((np.isin(lab, keep) * 255).astype(np.uint8))
     sword = masked(guard, sword_m)
+    if a.flip_sword:
+        gx0, gy0 = a.grip
+        ys, xs = np.nonzero(np.array(sword_m))
+        far = np.argmax((xs - gx0) ** 2 + (ys - gy0) ** 2)
+        ux, uy = xs[far] - gx0, ys[far] - gy0
+        n_ = math.hypot(ux, uy)
+        ux, uy = ux / n_, uy / n_
+        r00, r01, r11 = ux * ux - uy * uy, 2 * ux * uy, uy * uy - ux * ux
+        sword = sword.transform(size, Image.AFFINE, (r00, r01, gx0 - r00 * gx0 - r01 * gy0,
+                                                     r01, r11, gy0 - r01 * gx0 - r11 * gy0), Image.BICUBIC)
     arm = masked(guard, arm_m)
     body = plate.copy()
-    body.paste((0, 0, 0, 0), (0, 0), arm_m)  # висящей руки нет — она поднята
+    hole = ImageChops.subtract(arm_m, poly_mask(size, a.keep)) if a.keep else arm_m
+    body.paste((0, 0, 0, 0), (0, 0), hole)  # висящей руки нет — она поднята
     pad = masked(plate, poly_mask(size, a.pad))
 
     sx, sy = a.shoulder
     gx, gy = a.grip
     kx, ky = a.hand
     frames = []
-    for i, (aa, sa) in enumerate(zip(nums(a.arm_angles), nums(a.sword_angles))):
-        if i == 0 and aa == 0 and sa == 0 and a.hand == a.grip:
+    scales = nums(a.arm_scales) if a.arm_scales else [1.0] * len(nums(a.arm_angles))
+    for i, (aa, sa, k) in enumerate(zip(nums(a.arm_angles), nums(a.sword_angles), scales)):
+        if i == 0 and aa == 0 and sa == 0 and k == 1 and a.hand == a.grip and not a.flip_sword:
             frames.append(guard)
             continue
-        hx, hy = rot_point(kx, ky, sx, sy, aa)
+        # укорочение руки вдоль висящей руки (вертикаль) от плеча
+        hx, hy = rot_point(kx, sy + (ky - sy) * k, sx, sy, aa)
         sw = sword.rotate(aa + sa, resample=Image.BICUBIC, center=(gx, gy),
                           translate=(hx - gx, hy - gy))
-        ra = arm.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
+        ka = arm if k == 1 else arm.transform(size, Image.AFFINE, (1, 0, 0, 0, 1 / k, sy - sy / k), Image.BICUBIC)
+        ra = ka.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
         if a.clip and i > 0:
             ra.paste((0, 0, 0, 0), (0, 0), poly_mask(size, a.clip))
         if a.behind and i > 0:

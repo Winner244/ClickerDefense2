@@ -47,11 +47,11 @@ import ActBowFrontImage from '../../assets/img/units/villager/act_bow_front.png'
 import ActBowRightImage from '../../assets/img/units/villager/act_bow_right.png'; //вправо, из 3D-модели лучника
 import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png'; //вверх (от нас), из 3D-модели лучника
 // бой мечом — 5 ракурсов, выпад из 3 кадров [стойка, полувыпад, рука вытянута и меч поднят] (scripts/sword_lunge_pieces.py)
-import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left_v2.png';
+import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left_v3.png';
 import ActSwordDownRightImage from '../../assets/img/units/villager/act_sword_down_right.png'; //наискось вниз: выпад, нарисован лицом вниз-вправо
 import ActSwordFrontImage from '../../assets/img/units/villager/act_sword_front_v2.png';
-import ActSwordBackLeftImage from '../../assets/img/units/villager/act_sword_back_left_v2.png';
-import ActSwordBackImage from '../../assets/img/units/villager/act_sword_back_v2.png';
+import ActSwordBackLeftImage from '../../assets/img/units/villager/act_sword_back_left_v3.png';
+import ActSwordBackImage from '../../assets/img/units/villager/act_sword_back_v3.png';
 import AxeImage from '../../assets/img/cursors/axe1.png';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';
@@ -450,7 +450,7 @@ export class Villager {
             Villager.FOOT_PAD.set(swordImages.frontLeft, 6);
             Villager.FOOT_PAD.set(swordImages.front, 33);
             Villager.FOOT_PAD.set(swordImages.backLeft, 32);
-            Villager.FOOT_PAD.set(swordImages.back, 65);
+            Villager.FOOT_PAD.set(swordImages.back, 23);
             Villager.FRAMES.set(images.actButcher, Villager.BUTCHER_FRAMES);
             Villager.FRAMES.set(images.actBush, Villager.GATHER_FRAMES);
             Villager.FRAMES.set(images.actApple, Villager.GATHER_FRAMES);
