@@ -66,6 +66,7 @@ def main():
     p.add_argument("--grip", required=True, help="точка рукояти в кулаке")
     p.add_argument("--hand", help="точка кулака, если меч в стойке не в руке (Qwen положил рядом) — меч переносится в кулак")
     p.add_argument("--behind", action="store_true", help="рука и меч за корпусом (вид со спины: рука вытянута вперёд, от камеры)")
+    p.add_argument("--guard-behind", action="store_true", help="в стойке меч за корпусом (вид со спины: клинок перед персонажем)")
     p.add_argument("--arm-angles", required=True)
     p.add_argument("--sword-angles", required=True, help="поворот меча (сверх поворота руки)")
     p.add_argument("--arm-scales", help="укорочение руки по длине в каждом кадре (рука идёт к камере/от камеры)")
@@ -141,6 +142,12 @@ def main():
             f.alpha_composite(sw)
             f.alpha_composite(ra)
             f.alpha_composite(body)
+        elif a.guard_behind and i == 0:
+            f = Image.new("RGBA", size)
+            f.alpha_composite(sw)
+            f.alpha_composite(body)
+            f.alpha_composite(ra)
+            f.alpha_composite(pad)
         else:
             f = body.copy()
             f.alpha_composite(sw)
