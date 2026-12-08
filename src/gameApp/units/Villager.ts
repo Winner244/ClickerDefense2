@@ -50,8 +50,8 @@ import ActBowBackImage from '../../assets/img/units/villager/act_bow_back.png'; 
 import ActSwordLeftImage from '../../assets/img/units/villager/act_sword_left_v3.png';
 import ActSwordDownRightImage from '../../assets/img/units/villager/act_sword_down_right.png'; //наискось вниз: выпад, нарисован лицом вниз-вправо
 import ActSwordFrontImage from '../../assets/img/units/villager/act_sword_front_v2.png';
-import ActSwordBackLeftImage from '../../assets/img/units/villager/act_sword_back_left_v4.png';
-import ActSwordBackImage from '../../assets/img/units/villager/act_sword_back_v4.png';
+import ActSwordBackLeftImage from '../../assets/img/units/villager/act_sword_back_left_v5.png';
+import ActSwordBackImage from '../../assets/img/units/villager/act_sword_back_v5.png';
 import AxeImage from '../../assets/img/cursors/axe1.png';
 import WoodImage from '../../assets/img/resources/wood/wood1.png';
 import Axe1Sound from '../../assets/sounds/axe/axe1.mp3';

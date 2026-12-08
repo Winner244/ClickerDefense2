@@ -131,6 +131,8 @@ def main():
         hx, hy = rot_point(kx, sy + (ky - sy) * k, sx, sy, aa)
         sw = sword.rotate(aa + sa, resample=Image.BICUBIC, center=(gx, gy),
                           translate=(hx - gx, hy - gy))
+        if i == 0:
+            sword0_bottom = sw.getbbox()[3]
         ka = arm if k == 1 else arm.transform(size, Image.AFFINE, (1, 0, 0, 0, 1 / k, sy - sy / k), Image.BICUBIC)
         ra = ka.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
         if a.clip and i > 0:
@@ -177,6 +179,8 @@ def main():
     # клинок ниже ног: низ ячейки не на ногах — отступ вписать в Villager.FOOT_PAD для этого листа
     foot_pad = round((b - (rows[-1] + 1)) * a.scale)
     print(a.out, out.size, "cell", (cw, ch), "отступ под ногами", foot_pad)
+    if "sword0_bottom" in locals():
+        print("низ меча в стойке выше ног на", round((rows[-1] + 1 - sword0_bottom) * a.scale), "px в игре")
 
 
 if __name__ == "__main__":
