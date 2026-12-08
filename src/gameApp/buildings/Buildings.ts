@@ -139,6 +139,18 @@ export class Buildings {
         Buildings._saved.value = Buildings.serialize();
     }
 
+    /** Деревья и кусты на слое земли строения (поле) убираются; звери по полю ходят — их не трогаем */
+    private static clearResourcesOnGround(type: BuildingType, col: number, row: number): void {
+        if (type.ground) {
+            Buildings.getResourcesUnder(Building.getArea(type, col, row)).forEach(r => Resources.DestroyResource(r.id));
+        }
+    }
+
+    /** Слои на земле (поля) — до всех объектов мира: по ним ходят, они не просвечивают */
+    static drawGrounds(): void {
+        Buildings.all.forEach(b => b.drawGround());
+    }
+
     private static clearUnder(footprint: Rect, isRestore: boolean = false): void {
         Buildings.getResourcesUnder(footprint).forEach(r => Resources.DestroyResource(r.id));
         Buildings.getAnimalsUnder(footprint).forEach(a => {
@@ -154,6 +166,7 @@ export class Buildings {
 
     private static addBuilding(type: BuildingType, col: number, row: number, isRestore: boolean = false): Building {
         Buildings.clearUnder(Building.getFootprint(type, col, row), isRestore);
+        Buildings.clearResourcesOnGround(type, col, row);
         const b = type.create(col, row);
         Buildings.all.push(b);
         return b;
@@ -471,8 +484,9 @@ export class Buildings {
         return { left: a.x + a.width * 0.25, top: a.y + a.height * 0.5, right: a.x + a.width * 0.75, bottom: a.y + a.height };
     }
 
-    private static canPlace(footprint: Rect): boolean {
-        return !Buildings.all.some(b => b !== Buildings.moving && Buildings.intersects(b.footprint, footprint));
+    /** Площадь нового строения (с полем) не пересекает площади остальных */
+    private static canPlace(area: Rect): boolean {
+        return !Buildings.all.some(b => b !== Buildings.moving && Buildings.intersects(b.area, area));
     }
 
     private static getResourcesUnder(footprint: Rect): ResourceMined[] {
@@ -491,7 +505,7 @@ export class Buildings {
                 Buildings.cancelPlacing();
             }
             else {
-                const planted = Planting.handleMouse(worldX, worldY, isClick, Buildings.all.map(b => b.footprint), Buildings.isSandbox);
+                const planted = Planting.handleMouse(worldX, worldY, isClick, Buildings.all.map(b => b.area), Buildings.isSandbox);
                 if (planted) {
                     Buildings.onPlaced(planted, Buildings.isSandbox ? null : plant.cost);
                     if (!Buildings.isSandbox && !Gamer.canAfford(plant.cost)) {
@@ -517,12 +531,14 @@ export class Buildings {
         if (isClick) {
             const { col, row } = Buildings.getCell(type, worldX, worldY);
             const footprint = Building.getFootprint(type, col, row);
+            const area = Building.getArea(type, col, row);
             const config = BuildingSettings.get(type);
             const moving = Buildings.moving;
             if (moving) {
                 // перенос: без оплаты, место под новым основанием расчищается
-                if (Buildings.canPlace(footprint)) {
+                if (Buildings.canPlace(area)) {
                     Buildings.clearUnder(footprint);
+                    Buildings.clearResourcesOnGround(type, col, row);
                     moving.col = col;
                     moving.row = row;
                     moving.type = type; //частокол могли повернуть (R)
@@ -532,14 +548,14 @@ export class Buildings {
                 }
             }
             else if (Buildings.isSandbox) {
-                if (Buildings.canPlace(footprint)) {
+                if (Buildings.canPlace(area)) {
                     Buildings.onPlaced(Buildings.addBuilding(type, col, row), null); //режим остаётся включённым — можно ставить подряд
                 }
             }
             else if (!Gamer.canAfford(config.cost)) {
                 Buildings.cancelPlacing(); //ресурсы закончились
             }
-            else if (Buildings.canPlace(footprint) && Gamer.spend(config.cost)) {
+            else if (Buildings.canPlace(area) && Gamer.spend(config.cost)) {
                 Buildings.onPlaced(Buildings.addBuilding(type, col, row), config.cost);
                 Buildings.save();
                 Buildings.cancelPlacing();
@@ -559,7 +575,7 @@ export class Buildings {
     /** Сетка, подсветка основания и полупрозрачный призрак строения (в координатах мира) */
     static drawPlacement(): void {
         if (Planting.placing) {
-            Planting.drawPlacement(Buildings.all.map(b => b.footprint));
+            Planting.drawPlacement(Buildings.all.map(b => b.area));
             return;
         }
         const type = Buildings.placing;
@@ -571,8 +587,10 @@ export class Buildings {
         const c = Building.CELL_SIZE;
         const { col, row } = Buildings.getCell(type, pointer.x, pointer.y);
         const footprint = Building.getFootprint(type, col, row);
-        const isAllowed = Buildings.canPlace(footprint);
+        const area = Building.getArea(type, col, row);
+        const isAllowed = Buildings.canPlace(area);
         const ctx = Draw.ctx;
+        Building.drawGround(type, col, row, isAllowed ? 0.75 : 0.45); //поле — под сеткой
 
         // сетка вокруг основания, затухает к краям
         const centerCol = col + type.cellsW / 2;
@@ -595,7 +613,7 @@ export class Buildings {
         // занятые основания других строений
         ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
         Buildings.all.filter(b => b !== Buildings.moving).forEach(b => {
-            const f = b.footprint;
+            const f = b.area;
             ctx.fillRect(f.left, f.top, f.right - f.left, f.bottom - f.top);
         });
 
@@ -603,6 +621,9 @@ export class Buildings {
         ctx.fillStyle = isAllowed ? 'rgba(80, 220, 90, 0.35)' : 'rgba(230, 50, 40, 0.4)';
         ctx.strokeStyle = isAllowed ? 'rgba(120, 255, 130, 0.9)' : 'rgba(255, 80, 70, 0.9)';
         ctx.lineWidth = 2 / Camera.zoom;
+        if (type.ground) {
+            ctx.strokeRect(area.left, area.top, area.right - area.left, area.bottom - area.top); //граница поля
+        }
         ctx.fillRect(footprint.left, footprint.top, footprint.right - footprint.left, footprint.bottom - footprint.top);
         ctx.strokeRect(footprint.left, footprint.top, footprint.right - footprint.left, footprint.bottom - footprint.top);
 
@@ -611,7 +632,7 @@ export class Buildings {
             ctx.strokeStyle = 'rgba(255, 170, 40, 0.95)';
             ctx.setLineDash([6 / Camera.zoom, 4 / Camera.zoom]);
             [
-                ...Buildings.getResourcesUnder(footprint).map(r => Buildings.getResourceBase(r)),
+                ...Buildings.getResourcesUnder(area).map(r => Buildings.getResourceBase(r)),
                 ...Buildings.getAnimalsUnder(footprint).map(a => Buildings.getAnimalBody(a)),
             ].forEach(r => ctx.strokeRect(r.left, r.top, r.right - r.left, r.bottom - r.top));
         }

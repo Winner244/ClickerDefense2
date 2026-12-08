@@ -21,8 +21,11 @@ export interface BuildingType {
     blocksShots?: boolean; //сквозь строение не стреляют с земли (частокол); с вышки — можно
     shootsAdjacentOnly?: boolean; //сквозь строение стреляют с земли только по цели вплотную у него (шипастая баррикада)
     thornsDamage?: number; //урон монстру за каждый его удар по строению (шипы)
-    /** Часть картинки (доли ширины/высоты), которая просвечивает, когда за ней кто-то стоит; остальное всегда плотное (поле — только мельница) */
-    seeThroughArea?: { left: number; top: number; right: number; bottom: number };
+    /**
+     * Слой на земле вокруг основания (поле у мельницы): по нему ходят все, рисуется под всеми объектами и не просвечивает.
+     * cellsW/cellsH — размер в клетках, центр совпадает с центром основания; на нём нельзя ставить другие строения и сажать деревья.
+     */
+    ground?: { image: HTMLImageElement; cellsW: number; cellsH: number };
     foodPerSecond?: number; //сколько еды приносит в секунду (поле)
     rotated?: BuildingType; //то же строение в другом положении (R при размещении)
     baseType?: BuildingType; //повёрнутый вариант: цена, настройки и название — от этого типа
@@ -144,13 +147,37 @@ export class Building {
         return w ? w.parapet.map(([px, py]) => ({ x: this.x + px * k, y: this.y + py * k })) : [];
     }
 
-    /** Просвечивающая часть картинки в координатах мира (null — вся картинка) */
-    get seeThroughRect(): { left: number; top: number; right: number; bottom: number } | null {
-        const a = this.type.seeThroughArea;
-        return a ? {
-            left: this.x + a.left * this.width, top: this.y + a.top * this.height,
-            right: this.x + a.right * this.width, bottom: this.y + a.bottom * this.height,
-        } : null;
+    /** Вся занятая строением площадь: слой на земле (поле) или основание */
+    get area(): Rect {
+        return Building.getArea(this.type, this.col, this.row);
+    }
+
+    static getArea(type: BuildingType, col: number, row: number): Rect {
+        const g = type.ground;
+        if (!g) {
+            return Building.getFootprint(type, col, row);
+        }
+        const c = Building.CELL_SIZE;
+        const left = col + (type.cellsW - g.cellsW) / 2;
+        const top = row + (type.cellsH - g.cellsH) / 2;
+        return { left: left * c, top: top * c, right: (left + g.cellsW) * c, bottom: (top + g.cellsH) * c };
+    }
+
+    /** Слой на земле (поле) — рисуется до всех объектов мира */
+    static drawGround(type: BuildingType, col: number, row: number, alpha: number = 1): void {
+        const img = type.ground?.image;
+        if (!img || !img.complete || img.width <= 0) {
+            return;
+        }
+        const a = Building.getArea(type, col, row);
+        Draw.ctx.save();
+        Draw.ctx.globalAlpha *= alpha;
+        Draw.ctx.drawImage(img, a.left, a.top, a.right - a.left, a.bottom - a.top);
+        Draw.ctx.restore();
+    }
+
+    drawGround(): void {
+        Building.drawGround(this.type, this.col, this.row, this.isMoving ? 0.3 : 1);
     }
 
     containsPoint(px: number, py: number): boolean {

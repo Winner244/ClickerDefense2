@@ -636,6 +636,9 @@ export class Game {
 		const occluders = [...Resources.allMined, ...(MapEditor.isActive ? [] : Buildings.all)];
 		const movers = [...Animals.all, ...(MapEditor.isActive ? [] : Units.villagers.filter(v => !v.isOnTower))]; //стрелок на вышке её не просвечивает
 		Occlusion.update(occluders, movers, drawsDiffMs);
+		if (!MapEditor.isActive) {
+			Buildings.drawGrounds(); //поля — на земле, под всеми
+		}
 		if (Sandbox.isActive) {
 			Sandbox.drawGround();
 		}

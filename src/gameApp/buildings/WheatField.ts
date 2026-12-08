@@ -1,29 +1,35 @@
 import { Building, BuildingType } from './Building';
 
-import WheatFieldImage from '../../assets/img/buildings/wheatField/wheat_field.png';
+import WindmillImage from '../../assets/img/buildings/wheatField/windmill.png';
+import WheatFieldGroundImage from '../../assets/img/buildings/wheatField/wheat_field_ground.png';
 
 const image = new Image();
+const groundImage = new Image();
 
-/** Строение (Земледелие): пшеничное поле с мельницей — приносит еду каждую секунду */
+/**
+ * Строение (Земледелие): мельница посреди пшеничного поля — приносит еду каждую секунду.
+ * Непроходима и просвечивает только мельница (основание в центре), поле — слой на земле: по нему ходят все.
+ */
 export const WheatFieldType: BuildingType = {
     key: 'wheatField',
-    imageUrl: WheatFieldImage,
+    imageUrl: WindmillImage,
     image,
-    cellsW: 24,
-    cellsH: 15,
-    displayWidth: 1020,
+    cellsW: 4,
+    cellsH: 4,
+    displayWidth: 260,
+    ground: { image: groundImage, cellsW: 24, cellsH: 24 },
     cost: { wood: 40, stone: 10 },
     population: 0,
     acceptsResources: false,
-    seeThroughArea: { left: 0.48, top: 0, right: 0.73, bottom: 0.56 }, //мельница
     foodPerSecond: 1,
     healthMax: Building.HEALTH_MAX * 10, //прочнее обычных строений в 10 раз
     create: (col: number, row: number) => new Building(WheatFieldType, col, row),
 };
 
-/** Ленивая загрузка картинки */
+/** Ленивая загрузка картинок */
 export function initWheatField(): void {
     if (!image.src) {
-        image.src = WheatFieldImage;
+        image.src = WindmillImage;
+        groundImage.src = WheatFieldGroundImage;
     }
 }
