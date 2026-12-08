@@ -131,8 +131,11 @@ def main():
         hx, hy = rot_point(kx, sy + (ky - sy) * k, sx, sy, aa)
         sw = sword.rotate(aa + sa, resample=Image.BICUBIC, center=(gx, gy),
                           translate=(hx - gx, hy - gy))
-        if i == 0:
-            sword0_bottom = sw.getbbox()[3]
+        if i == 0:  # низ видимой части меча (за корпусом — без закрытого корпусом)
+            vis = sw.getchannel("A")
+            if a.guard_behind:
+                vis = ImageChops.subtract(vis, body.getchannel("A"))
+            sword0_bottom = vis.point(lambda v: 255 if v > 60 else 0).getbbox()[3]
         ka = arm if k == 1 else arm.transform(size, Image.AFFINE, (1, 0, 0, 0, 1 / k, sy - sy / k), Image.BICUBIC)
         ra = ka.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
         if a.clip and i > 0:
