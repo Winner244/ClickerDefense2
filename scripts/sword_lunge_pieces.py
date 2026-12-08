@@ -7,7 +7,7 @@ python scripts/sword_lunge_pieces.py --guard src/assets/img/temp/slash3_front_0g
     --plate src/assets/img/temp/guard_nosword_cut.png \
     --arm 170,420,232,434,262,450,300,462,314,500,320,610,306,660,296,690,238,694,212,640,170,500 \
     --pad 160,320,340,320,340,478,300,468,262,456,236,442,226,330 --clip 120,400,238,440,240,520,120,560 \
-    --shoulder 266,430 --grip 262,618 --arm-angles 0,40,70 --sword-angles 0,-30,-40 \
+    --shoulder 266,430 --grip 262,618 --arm-angles 0,40,70 --sword-angles 0,-35,-52 \
     --scale 0.185 -o src/assets/img/units/villager/act_sword_front.png
 Углы — градусы против часовой на экране (рука висит вниз, 90 — горизонтально вправо).
 """
@@ -27,6 +27,12 @@ def load(path):
     im = Image.open(path).convert("RGBA")
     im.putalpha(im.getchannel("A").point(lambda v: 0 if v < 40 else v))
     return im
+
+
+def expand(im, m):
+    out = Image.new("RGBA", (im.width + 2 * m, im.height + 2 * m))
+    out.paste(im, (m, m))
+    return out
 
 
 def poly_mask(size, pts):
@@ -65,8 +71,14 @@ def main():
     a = p.parse_args()
 
     guard, plate = load(a.guard), load(a.plate)
+    # поля вокруг холста: повёрнутый меч выходит за края исходника и обрезался бы
+    m = 500
+    guard, plate = [expand(im, m) for im in (guard, plate)]
     size = guard.size
-    arm_m = poly_mask(size, nums(a.arm))
+    sh = lambda s: [v + m for v in nums(s)]  # noqa: E731 — координаты исходника → холст с полями
+    a.arm, a.pad, a.shoulder, a.grip = sh(a.arm), sh(a.pad), sh(a.shoulder), sh(a.grip)
+    a.clip = sh(a.clip) if a.clip else None
+    arm_m = poly_mask(size, a.arm)
     # меч: заметная разница стойки и подложки вне руки
     diff = np.array(ImageChops.difference(guard, plate).convert("L"))
     ga = np.array(guard.getchannel("A"))
@@ -84,10 +96,10 @@ def main():
     arm = masked(guard, arm_m)
     body = plate.copy()
     body.paste((0, 0, 0, 0), (0, 0), arm_m)  # висящей руки нет — она поднята
-    pad = masked(plate, poly_mask(size, nums(a.pad)))
+    pad = masked(plate, poly_mask(size, a.pad))
 
-    sx, sy = nums(a.shoulder)
-    gx, gy = nums(a.grip)
+    sx, sy = a.shoulder
+    gx, gy = a.grip
     frames = []
     for i, (aa, sa) in enumerate(zip(nums(a.arm_angles), nums(a.sword_angles))):
         if i == 0 and aa == 0 and sa == 0:
@@ -100,7 +112,7 @@ def main():
         f.alpha_composite(sw)
         ra = arm.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
         if a.clip:
-            ra.paste((0, 0, 0, 0), (0, 0), poly_mask(size, nums(a.clip)))
+            ra.paste((0, 0, 0, 0), (0, 0), poly_mask(size, a.clip))
         f.alpha_composite(ra)
         f.alpha_composite(pad)
         frames.append(f)
