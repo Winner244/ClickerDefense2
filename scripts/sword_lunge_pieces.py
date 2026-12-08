@@ -63,6 +63,8 @@ def main():
     p.add_argument("--clip", help="многоугольник, где поднятой руки быть не может (край плеча вне корпуса)")
     p.add_argument("--shoulder", required=True)
     p.add_argument("--grip", required=True, help="точка рукояти в кулаке")
+    p.add_argument("--hand", help="точка кулака, если меч в стойке не в руке (Qwen положил рядом) — меч переносится в кулак")
+    p.add_argument("--behind", action="store_true", help="рука и меч за корпусом (вид со спины: рука вытянута вперёд, от камеры)")
     p.add_argument("--arm-angles", required=True)
     p.add_argument("--sword-angles", required=True, help="поворот меча (сверх поворота руки)")
     p.add_argument("--scale", type=float, default=1.0)
@@ -78,6 +80,7 @@ def main():
     sh = lambda s: [v + m for v in nums(s)]  # noqa: E731 — координаты исходника → холст с полями
     a.arm, a.pad, a.shoulder, a.grip = sh(a.arm), sh(a.pad), sh(a.shoulder), sh(a.grip)
     a.clip = sh(a.clip) if a.clip else None
+    a.hand = sh(a.hand) if a.hand else a.grip
     arm_m = poly_mask(size, a.arm)
     # меч: заметная разница стойки и подложки вне руки
     diff = np.array(ImageChops.difference(guard, plate).convert("L"))
@@ -90,8 +93,9 @@ def main():
     lab, n = ndimage.label(np.array(sword_m) > 0)
     if n:
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
-        keep = 1 + int(np.argmax(sizes))
-        sword_m = Image.fromarray(((lab == keep) * 255).astype(np.uint8))
+        # самый большой кусок и крупные части, отрезанные кулаком (рукоять с навершием)
+        keep = [i + 1 for i, v in enumerate(sizes) if v >= max(sizes) * 0.04]
+        sword_m = Image.fromarray((np.isin(lab, keep) * 255).astype(np.uint8))
     sword = masked(guard, sword_m)
     arm = masked(guard, arm_m)
     body = plate.copy()
@@ -100,21 +104,30 @@ def main():
 
     sx, sy = a.shoulder
     gx, gy = a.grip
+    kx, ky = a.hand
     frames = []
     for i, (aa, sa) in enumerate(zip(nums(a.arm_angles), nums(a.sword_angles))):
-        if i == 0 and aa == 0 and sa == 0:
+        if i == 0 and aa == 0 and sa == 0 and a.hand == a.grip:
             frames.append(guard)
             continue
-        f = body.copy()
-        hx, hy = rot_point(gx, gy, sx, sy, aa)
+        hx, hy = rot_point(kx, ky, sx, sy, aa)
         sw = sword.rotate(aa + sa, resample=Image.BICUBIC, center=(gx, gy),
                           translate=(hx - gx, hy - gy))
-        f.alpha_composite(sw)
         ra = arm.rotate(aa, resample=Image.BICUBIC, center=(sx, sy))
-        if a.clip:
+        if a.clip and i > 0:
             ra.paste((0, 0, 0, 0), (0, 0), poly_mask(size, a.clip))
-        f.alpha_composite(ra)
-        f.alpha_composite(pad)
+        if a.behind and i > 0:
+            if a.clip:  # за корпусом: рукоять/навершие не должны торчать сбоку
+                sw.paste((0, 0, 0, 0), (0, 0), poly_mask(size, a.clip))
+            f = Image.new("RGBA", size)
+            f.alpha_composite(sw)
+            f.alpha_composite(ra)
+            f.alpha_composite(body)
+        else:
+            f = body.copy()
+            f.alpha_composite(sw)
+            f.alpha_composite(ra)
+            f.alpha_composite(pad)
         frames.append(f)
 
     boxes = [f.getbbox() for f in frames]
@@ -136,7 +149,9 @@ def main():
     for i, f in enumerate(frames):
         out.paste(f.crop((l, t, r, b)).resize((cw, ch), Image.LANCZOS), (i * cw, 0))
     out.save(a.out, optimize=True)
-    print(a.out, out.size, "cell", (cw, ch))
+    # клинок ниже ног: низ ячейки не на ногах — отступ вписать в Villager.FOOT_PAD для этого листа
+    foot_pad = round((b - (rows[-1] + 1)) * a.scale)
+    print(a.out, out.size, "cell", (cw, ch), "отступ под ногами", foot_pad)
 
 
 if __name__ == "__main__":
