@@ -184,8 +184,11 @@ export class Buildings {
         return img;
     })();
 
-    /** Поля приносят еду: раз в секунду игрового времени, над полем всплывает «+N» */
+    /** Поля приносят еду: раз в секунду игрового времени, над полем всплывает «+N». Только днём: вечером, ночью и утром — нет */
     static logic(drawsDiffMs: number): void {
+        if (DayNight.phase !== 'day') {
+            return;
+        }
         Buildings.all.forEach(b => {
             const perSecond = b.type.foodPerSecond ?? 0;
             if (perSecond <= 0) {
